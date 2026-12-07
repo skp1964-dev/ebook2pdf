@@ -36,6 +36,9 @@ ebook2pdf = "ebook2pdf.cli:main"
 
 [project.optional-dependencies]
 gui = ["pyside6>=6.7"]
+mcp = [
+    "mcp>=2.3.0",
+]
 
 [build-system]
 requires = ["setuptools>=69"]

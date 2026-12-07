@@ -75,6 +75,12 @@ def test_agent_prompt_file_missing(markdown_book: Path, tmp_path: Path) -> None:
     assert "Agent prompt file not found" in result.stdout
 
 
+def test_mcp_help() -> None:
+    result = runner.invoke(app, ["mcp", "--help"])
+    assert result.exit_code == 0
+    assert "MCP tools" in result.stdout
+
+
 def test_gui_backend_help() -> None:
     result = runner.invoke(app, ["gui", "--help"])
     assert result.exit_code == 0

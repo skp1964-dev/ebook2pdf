@@ -78,6 +78,13 @@ def checks() -> list[Check]:
     )
     result.append(
         Check(
+            "MCP server",
+            find_spec("mcp") is not None,
+            "mcp available" if find_spec("mcp") is not None else "optional — uv sync --extra mcp",
+        )
+    )
+    result.append(
+        Check(
             "Debian packaging",
             executable("dpkg-buildpackage") is not None and executable("dh") is not None,
             "dpkg-buildpackage + debhelper"

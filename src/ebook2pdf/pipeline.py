@@ -268,7 +268,9 @@ def inspect_source(
     workdir = Path(tempfile.mkdtemp(prefix="ebook2pdf-inspect-"))
     try:
         book = ingest_book(source_path, workdir, title=title, author=author)
-        return book
-    finally:
-        if cleanup:
-            shutil.rmtree(workdir, ignore_errors=True)
+    except Exception:
+        shutil.rmtree(workdir, ignore_errors=True)
+        raise
+    if cleanup:
+        shutil.rmtree(workdir, ignore_errors=True)
+    return book

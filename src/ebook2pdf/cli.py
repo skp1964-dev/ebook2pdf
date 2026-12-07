@@ -444,6 +444,23 @@ def doctor_command() -> None:
         raise typer.Exit(1)
 
 
+@_command("mcp")
+def mcp_command() -> None:
+    """Serve ebook2pdf's pipeline as MCP tools over stdio.
+
+    Add the server to an MCP host (OpenCode, Claude Desktop, etc.) with:
+      ebook2pdf mcp
+
+    Requires the optional MCP extra:
+      uv sync --extra mcp
+    """
+    try:
+        from .mcp_server import run
+    except ImportError:
+        _fail("MCP support is not installed. Install the extra:\n  uv sync --extra mcp")
+    run()
+
+
 @_command("gui")
 def gui_command(
     backend: str = typer.Option(

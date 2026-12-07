@@ -30,6 +30,7 @@ mise trust
 mise install
 uv sync
 uv sync --extra gui        # optional PySide6 GUI
+uv sync --extra mcp        # optional MCP agent-server tools
 uv run ebook2pdf --help
 ```
 
@@ -223,6 +224,31 @@ both the main command and every subcommand.
 
 Shows this complete guide. It uses the system pager when available.
 
+### `mcp`
+
+```text
+ebook2pdf mcp
+```
+
+Serves the ebook2pdf pipeline as MCP tools over stdio for OpenCode, Claude
+Desktop or another MCP host. Tools include `inspect_book`, `read_chapter`, `convert_book`,
+`convert_batch`, `verify_pdf`, `roundtrip_book`, `doctor` and `skill_info`;
+the complete user guide is available as `ebook2pdf://userguide`.
+
+Install the optional server:
+
+```bash
+uv sync --extra mcp
+```
+
+OpenCode configuration:
+
+```json
+{"mcpServers":{"ebook2pdf":{"type":"local","command":["ebook2pdf","mcp"],"enabled":true}}}
+```
+
+See `docs/MCP.md` for the full configuration and example flows.
+
 ### `gui`
 
 Launches the GUI. PySide6 is preferred; if it is not installed, Tk is used.
@@ -370,7 +396,23 @@ with a **Load feedback file…** button.
 
 ---
 
-## 9. Verification
+## 9. MCP / agent-shell mode
+
+For a full agent shell, use the optional MCP server rather than embedding a
+second agent loop:
+
+```bash
+uv sync --extra mcp
+ebook2pdf mcp
+```
+
+Add it to OpenCode as a local MCP server, then ask the host to inspect,
+convert, verify or round-trip books. The host owns the conversation and tool
+loop; ebook2pdf supplies deterministic pipeline tools. `inspect_book`,
+`convert_book`, `convert_batch`, `verify_pdf` and `roundtrip_book` are all
+available. See `docs/MCP.md`.
+
+## 10. Verification
 
 Every `convert` run verifies the generated PDF by default. The report includes:
 
@@ -390,7 +432,7 @@ Margins default to 2.35 cm top/bottom and 2.0 cm left/right for Manning, and
 
 ---
 
-## 10. Round-trip testing
+## 11. Round-trip testing
 
 `ebook2pdf roundtrip` measures source-to-PDF fidelity:
 
@@ -403,7 +445,7 @@ directory fixtures. It does not require network access.
 
 ---
 
-## 11. Work directories
+## 12. Work directories
 
 By default, intermediate HTML and assets are written to a temporary directory
 and deleted afterwards. Use `--keep-work` or `--work-dir` to inspect them. The
@@ -412,7 +454,7 @@ browser or inspect the generated CSS.
 
 ---
 
-## 12. Troubleshooting
+## 13. Troubleshooting
 
 **`ebook-convert` not found**
 
@@ -457,7 +499,7 @@ double-click for the note window; the note contains the saving instructions.
 
 ---
 
-## 13. Exit codes
+## 14. Exit codes
 
 | Code | Meaning |
 |------|---------|
@@ -467,7 +509,7 @@ double-click for the note window; the note contains the saving instructions.
 
 ---
 
-## 14. Environment variables
+## 15. Environment variables
 
 | Variable | Purpose |
 |----------|---------|
@@ -483,7 +525,7 @@ The project’s `mise.toml` loads `.env` automatically when using
 
 ---
 
-## 15. Debian packaging
+## 16. Debian packaging
 
 ```bash
 mise run deb
@@ -496,7 +538,7 @@ documentation. A source package can be built with `dpkg-buildpackage -S`.
 
 ---
 
-## 16. Limits
+## 17. Limits
 
 - Source truncations cannot be reconstructed.
 - PDF→EPUB through Calibre is convenience, not fidelity.
@@ -507,6 +549,6 @@ documentation. A source package can be built with `dpkg-buildpackage -S`.
 
 ---
 
-## 17. License
+## 18. License
 
 MIT. See `LICENSE` and `debian/copyright`.

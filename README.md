@@ -32,6 +32,7 @@ WeasyPrint.
 - **Calibre** (`ebook-convert`) for MOBI/AZW3/DOCX/ODT/RTF/TXT/PDF inputs.
 - **Pandoc** is optional; the built-in Markdown and Calibre paths do not need it.
 - PySide6 is the preferred GUI (`uv sync --extra gui`); Tk (`python3-tk`) is the fallback.
+- The optional MCP server needs `uv sync --extra mcp`; it is only required for agent-host integration.
 
 ## Install and run
 
@@ -102,6 +103,7 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `formats` | List supported extensions and their handling path. |
 | `styles` | Describe the Manning and O’Reilly layouts. |
 | `agent` | Convert with the optional repair agent; loads the `ebook2pdf` skill from `~/.config/opencode/skills/ebook2pdf/`. |
+| `mcp` | Serve the pipeline as MCP tools for OpenCode/Claude/etc. |
 | `doctor` | Check Python, libraries, Calibre, Pandoc, packaging tools and LLM/agent reachability. |
 | `help` | Show the main help or one command's help (`ebook2pdf help convert`). |
 | `userguide` | Show the complete guide through `$PAGER` (`--no-pager` prints it). |
@@ -199,6 +201,30 @@ It then:
 7. leaves genuine source truncations alone rather than inventing code.
 
 See `docs/DESIGN.md` for the full decision log.
+
+## MCP / agent-shell integration (optional)
+
+`ebook2pdf mcp` exposes the pipeline as MCP tools over stdio, so OpenCode or
+another MCP host can drive inspect → convert → verify → roundtrip in a normal
+agent shell. It is the recommended way to offload the whole flow to an LLM
+while keeping the deterministic pipeline as the execution layer.
+
+```bash
+uv sync --extra mcp
+ebook2pdf mcp
+```
+
+Add it to OpenCode as a local MCP server:
+
+```json
+{"mcpServers":{"ebook2pdf":{"type":"local","command":["ebook2pdf","mcp"],"enabled":true}}}
+```
+
+Tools: `list_formats`, `doctor`, `skill_info`, `inspect_book`,
+`read_chapter`,
+`convert_book`, `convert_batch`, `verify_pdf`, `roundtrip_book`; resource
+`ebook2pdf://userguide`. See `docs/MCP.md` for the full configuration and
+example flow.
 
 ## Agentic repair (optional)
 
@@ -308,6 +334,7 @@ src/ebook2pdf/
   llm.py            OpenAI-compatible + Ollama client
   agent.py          skill-guided JSON repair pass
   skill.py          locate/load the ebook2pdf skill
+  mcp_server.py     MCP tools for OpenCode/agent hosts
   AGENT_GUIDE.md    packaged fallback guide
   verify.py         margin/media checks
   roundtrip.py      source vs PDF coverage

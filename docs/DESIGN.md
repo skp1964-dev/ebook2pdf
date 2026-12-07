@@ -143,6 +143,15 @@ remains the authority.  `--agent-prompt`/`--agent-prompt-file` and the GUI
 guidance field are appended to the user message as authoritative feedback for
 the listed items.
 
+## MCP / agent shell
+
+`mcp_server.py` exposes the pipeline as MCP tools. This is deliberately a thin
+adapter: `inspect_book`, `convert_book`, `convert_batch`, `verify_pdf`,
+`roundtrip_book`, `doctor`, `skill_info` and `list_formats`, plus the
+`ebook2pdf://userguide` resource. The host owns the conversation and tool loop;
+ebook2pdf remains deterministic. MCP is an optional extra (`mcp`), and the
+stdio server writes diagnostics to stderr so stdout remains JSON-RPC.
+
 ## GUI
 
 `gui.py` selects the backend: PySide6 is preferred, Tk is the fallback.
