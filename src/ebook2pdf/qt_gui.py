@@ -77,16 +77,20 @@ class Ebook2PDFWindow(QMainWindow):
         super().__init__()
         self.show_dialogs = show_dialogs
         self.setWindowTitle("ebook2pdf")
+        self.setToolTip("ebook2pdf batch conversion window")
         self.resize(940, 680)
         self.worker: BatchWorker | None = None
 
         central = QWidget(self)
+        central.setToolTip("Add books, choose a layout and convert them to PDF")
         self.setCentralWidget(central)
         layout = QVBoxLayout(central)
 
         inputs_box = QGroupBox("Input books", central)
+        inputs_box.setToolTip("Books and HTML directories queued for conversion")
         inputs_layout = QHBoxLayout(inputs_box)
         self.input_list = QListWidget(inputs_box)
+        self.input_list.setToolTip("Queued books. Select several to remove them.")
         self.input_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         inputs_layout.addWidget(self.input_list, 1)
 
@@ -98,6 +102,14 @@ class Ebook2PDFWindow(QMainWindow):
             ("Clear", self.clear_inputs),
         ):
             button = QPushButton(text, inputs_box)
+            button.setToolTip(
+                {
+                    "Add files…": "Choose one or more EPUB/MOBI/PDF/HTML/Markdown files",
+                    "Add folder…": "Add an HTML directory or a folder of book sources",
+                    "Remove selected": "Remove the selected entries from the queue",
+                    "Clear": "Remove every book from the queue",
+                }[text]
+            )
             button.clicked.connect(slot)
             buttons.addWidget(button)
         buttons.addStretch(1)
@@ -105,24 +117,39 @@ class Ebook2PDFWindow(QMainWindow):
         layout.addWidget(inputs_box)
 
         form = QGridLayout()
-        form.addWidget(QLabel("Output folder"), 0, 0)
+        output_label = QLabel("Output folder")
+        output_label.setToolTip("Optional directory for generated PDFs")
+        form.addWidget(output_label, 0, 0)
         self.output_dir = QLineEdit()
+        self.output_dir.setToolTip(
+            "Optional output directory. Leave blank to write each PDF beside its source."
+        )
         self.output_dir.setPlaceholderText("Blank = write each PDF beside its source")
         form.addWidget(self.output_dir, 0, 1)
         browse_output = QPushButton("Browse…")
+        browse_output.setToolTip("Choose the output directory")
         browse_output.clicked.connect(self.choose_output_dir)
         form.addWidget(browse_output, 0, 2)
 
-        form.addWidget(QLabel("Style"), 1, 0)
+        style_label = QLabel("Style")
+        style_label.setToolTip("Layout template used for generated PDFs")
+        form.addWidget(style_label, 1, 0)
         self.style_combo = QComboBox()
+        self.style_combo.setToolTip(
+            "auto detects the publisher and falls back to Manning; choose a name to override it"
+        )
         self.style_combo.addItems(["auto", *[style.value for style in Style]])
         form.addWidget(self.style_combo, 1, 1)
 
         self.attachments = QCheckBox("Code attachments")
+        self.attachments.setToolTip("Embed every code block as a saveable file plus a ZIP index")
         self.verify = QCheckBox("Verify margins")
+        self.verify.setToolTip("Check text, images and drawings against page margins")
         self.verify.setChecked(True)
         self.llm = QCheckBox("Use LLM title pass")
+        self.llm.setToolTip("Use a model for suspicious chapter titles and headings")
         self.agent = QCheckBox("Use repair agent")
+        self.agent.setToolTip("Use the skill-guided repair agent for headings, code and layout")
         options = QHBoxLayout()
         options.addWidget(self.attachments)
         options.addWidget(self.verify)
@@ -133,8 +160,12 @@ class Ebook2PDFWindow(QMainWindow):
         layout.addLayout(form)
 
         prompt_box = QGroupBox("Agent guidance / feedback (optional)", central)
+        prompt_box.setToolTip("Optional corrections or guidance for the repair agent")
         prompt_layout = QVBoxLayout(prompt_box)
         self.agent_prompt = QPlainTextEdit(prompt_box)
+        self.agent_prompt.setToolTip(
+            "Paste feedback from a previous run or per-book guidance for the repair agent"
+        )
         self.agent_prompt.setPlaceholderText(
             "Paste corrections from a previous run, e.g. 'Treat short lowercase "
             "lines in this book as code', or 'use British spelling in headings'."
@@ -143,6 +174,7 @@ class Ebook2PDFWindow(QMainWindow):
         prompt_layout.addWidget(self.agent_prompt)
         prompt_buttons = QHBoxLayout()
         load_prompt = QPushButton("Load feedback file…", prompt_box)
+        load_prompt.setToolTip("Load agent guidance from a .txt or .md file")
         load_prompt.clicked.connect(self.load_agent_prompt)
         prompt_buttons.addWidget(load_prompt)
         prompt_buttons.addStretch(1)
@@ -152,11 +184,15 @@ class Ebook2PDFWindow(QMainWindow):
         action_row = QHBoxLayout()
         action_row.addStretch(1)
         self.convert_button = QPushButton("Convert all")
+        self.convert_button.setToolTip(
+            "Convert every queued book sequentially; disabled while a batch runs"
+        )
         self.convert_button.clicked.connect(self.start)
         action_row.addWidget(self.convert_button)
         layout.addLayout(action_row)
 
         self.log = QPlainTextEdit()
+        self.log.setToolTip("Progress, detected styles, warnings and verification summaries")
         self.log.setReadOnly(True)
         self.log.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
         layout.addWidget(self.log, 1)

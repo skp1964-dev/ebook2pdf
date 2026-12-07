@@ -628,7 +628,7 @@ flowchart LR
 - **Tk** is the fallback: listbox multi-select, worker thread and a
   queue polled from the Tk main loop.
 - Both expose output directory, style, attachments, verification, LLM/agent
-  options and batch progress.
+  options and batch progress, and every control has a hover tooltip.
 - GUI code never imports ingestion/rendering internals; it uses the pipeline.
 
 ---

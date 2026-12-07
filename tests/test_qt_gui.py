@@ -103,3 +103,32 @@ def test_qt_style_auto_default_and_explicit(monkeypatch, tmp_path: Path) -> None
     window = run_window("bpb")
     assert captured["options"].style is Style.BPB
     window.close()
+
+
+def test_qt_widgets_have_tooltips() -> None:
+    from PySide6.QtWidgets import QGroupBox, QLabel, QPushButton
+
+    from ebook2pdf.qt_gui import Ebook2PDFWindow
+
+    QApplication.instance() or QApplication([])
+    window = Ebook2PDFWindow(show_dialogs=False)
+    for widget in (
+        window.input_list,
+        window.output_dir,
+        window.style_combo,
+        window.attachments,
+        window.verify,
+        window.llm,
+        window.agent,
+        window.agent_prompt,
+        window.convert_button,
+        window.log,
+    ):
+        assert widget.toolTip(), widget
+    for widget in window.findChildren(QPushButton):
+        assert widget.toolTip(), widget.text()
+    for widget in window.findChildren(QLabel):
+        assert widget.toolTip(), widget.text()
+    for widget in window.findChildren(QGroupBox):
+        assert widget.toolTip(), widget.title()
+    window.close()

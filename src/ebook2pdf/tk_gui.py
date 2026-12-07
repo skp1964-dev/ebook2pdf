@@ -19,9 +19,62 @@ def launch_tk_gui() -> None:
             "Tk is not available. Install python3-tk to use the GUI, or use the CLI."
         ) from exc
 
+    class ToolTip:
+        def __init__(self, widget, text):
+            self.widget = widget
+            self.text = text
+            self.tip = None
+            self.after_id = None
+            widget.bind("<Enter>", self._schedule, add="+")
+            widget.bind("<Leave>", self._hide, add="+")
+            widget.bind("<ButtonPress>", self._hide, add="+")
+
+        def _schedule(self, _event=None):
+            self._cancel()
+            self.after_id = self.widget.after(500, self._show)
+
+        def _cancel(self):
+            if self.after_id is not None:
+                self.widget.after_cancel(self.after_id)
+                self.after_id = None
+
+        def _show(self):
+            if self.tip is not None:
+                return
+            x = self.widget.winfo_rootx() + 18
+            y = self.widget.winfo_rooty() + self.widget.winfo_height() + 6
+            self.tip = tk.Toplevel(self.widget)
+            self.tip.wm_overrideredirect(True)
+            self.tip.wm_geometry(f"+{x}+{y}")
+            label = tk.Label(
+                self.tip,
+                text=self.text,
+                justify="left",
+                background="#ffffe1",
+                relief="solid",
+                borderwidth=1,
+                wraplength=360,
+                padx=6,
+                pady=4,
+            )
+            label.pack()
+
+        def _hide(self, _event=None):
+            self._cancel()
+            if self.tip is not None:
+                self.tip.destroy()
+                self.tip = None
+
+    tooltips: list[ToolTip] = []
+
+    def tip(widget, text):
+        tooltips.append(ToolTip(widget, text))
+        return widget
+
     root = tk.Tk()
     root.title("ebook2pdf")
     root.geometry("900x650")
+    tip(root, "ebook2pdf batch conversion window")
 
     output_dir_var = tk.StringVar()
     style_var = tk.StringVar(value="auto")
@@ -34,9 +87,16 @@ def launch_tk_gui() -> None:
 
     frame = ttk.Frame(root, padding=12)
     frame.pack(fill="both", expand=True)
-    agent_prompt_text = tk.Text(frame, height=4, wrap="word")
+    tip(frame, "Add books, choose a layout and convert them to PDF")
+    agent_prompt_text = tip(
+        tk.Text(frame, height=4, wrap="word"),
+        "Paste feedback from a previous run or per-book guidance for the repair agent",
+    )
 
-    log = tk.Text(frame, height=16, wrap="word")
+    log = tip(
+        tk.Text(frame, height=16, wrap="word"),
+        "Progress, detected styles, warnings and verification summaries",
+    )
     log.configure(state="disabled")
 
     def append(message: str) -> None:
@@ -207,58 +267,94 @@ def launch_tk_gui() -> None:
         ).start()
 
     # Layout: every widget below is a child of `frame` and uses grid.
-    ttk.Label(frame, text="Input books").grid(row=0, column=0, sticky="nw")
+    tip(
+        ttk.Label(frame, text="Input books"), "Books and HTML directories queued for conversion"
+    ).grid(row=0, column=0, sticky="nw")
     list_frame = ttk.Frame(frame)
+    tip(list_frame, "Queued books. Select several to remove them.")
     list_frame.grid(row=0, column=1, rowspan=3, sticky="nsew", padx=(8, 8))
-    listbox = tk.Listbox(list_frame, selectmode=tk.EXTENDED, height=8)
-    scrollbar = ttk.Scrollbar(list_frame, orient="vertical", command=listbox.yview)
+    listbox = tip(
+        tk.Listbox(list_frame, selectmode=tk.EXTENDED, height=8),
+        "Queued books. Select several to remove them.",
+    )
+    scrollbar = tip(
+        ttk.Scrollbar(list_frame, orient="vertical", command=listbox.yview),
+        "Scroll the input list",
+    )
     listbox.configure(yscrollcommand=scrollbar.set)
     listbox.pack(side="left", fill="both", expand=True)
     scrollbar.pack(side="right", fill="y")
 
-    ttk.Button(frame, text="Add files…", command=add_files).grid(row=0, column=2, sticky="ew")
-    ttk.Button(frame, text="Add folder…", command=add_folder).grid(row=1, column=2, sticky="ew")
-    ttk.Button(frame, text="Remove selected", command=remove_selected).grid(
-        row=2, column=2, sticky="ew"
-    )
-    ttk.Button(frame, text="Clear", command=clear_inputs).grid(row=3, column=2, sticky="ew")
+    tip(
+        ttk.Button(frame, text="Add files…", command=add_files),
+        "Choose one or more EPUB/MOBI/PDF/HTML/Markdown files",
+    ).grid(row=0, column=2, sticky="ew")
+    tip(
+        ttk.Button(frame, text="Add folder…", command=add_folder),
+        "Add an HTML directory or a folder of book sources",
+    ).grid(row=1, column=2, sticky="ew")
+    tip(
+        ttk.Button(frame, text="Remove selected", command=remove_selected),
+        "Remove the selected entries from the queue",
+    ).grid(row=2, column=2, sticky="ew")
+    tip(
+        ttk.Button(frame, text="Clear", command=clear_inputs),
+        "Remove every book from the queue",
+    ).grid(row=3, column=2, sticky="ew")
 
-    ttk.Label(frame, text="Output folder").grid(row=4, column=0, sticky="w", pady=(10, 0))
-    ttk.Entry(frame, textvariable=output_dir_var).grid(
-        row=4, column=1, sticky="ew", pady=(10, 0), padx=(8, 8)
+    tip(ttk.Label(frame, text="Output folder"), "Optional directory for generated PDFs").grid(
+        row=4, column=0, sticky="w", pady=(10, 0)
     )
-    ttk.Button(frame, text="Browse…", command=choose_output_dir).grid(
-        row=4, column=2, sticky="ew", pady=(10, 0)
+    output_entry = tip(
+        ttk.Entry(frame, textvariable=output_dir_var),
+        "Optional output directory. Leave blank to write each PDF beside its source.",
     )
+    output_entry.grid(row=4, column=1, sticky="ew", pady=(10, 0), padx=(8, 8))
+    tip(
+        ttk.Button(frame, text="Browse…", command=choose_output_dir),
+        "Choose the output directory",
+    ).grid(row=4, column=2, sticky="ew", pady=(10, 0))
 
-    ttk.Label(frame, text="Style").grid(row=5, column=0, sticky="w")
-    ttk.Combobox(
-        frame,
-        textvariable=style_var,
-        values=["auto", *[style.value for style in Style]],
-        state="readonly",
-        width=18,
-    ).grid(row=5, column=1, sticky="w", padx=(8, 8))
+    tip(ttk.Label(frame, text="Style"), "Layout template used for generated PDFs").grid(
+        row=5, column=0, sticky="w"
+    )
+    style_combo = tip(
+        ttk.Combobox(
+            frame,
+            textvariable=style_var,
+            values=["auto", *[style.value for style in Style]],
+            state="readonly",
+            width=18,
+        ),
+        "auto detects the publisher and falls back to Manning; choose a name to override it",
+    )
+    style_combo.grid(row=5, column=1, sticky="w", padx=(8, 8))
 
-    ttk.Checkbutton(frame, text="Code attachments", variable=attachments_var).grid(
-        row=6, column=1, sticky="w", padx=(8, 8)
-    )
-    ttk.Checkbutton(frame, text="Verify margins", variable=verify_var).grid(
-        row=6, column=2, sticky="e"
-    )
-    ttk.Checkbutton(frame, text="Use LLM title pass", variable=llm_var).grid(
-        row=7, column=1, sticky="w", padx=(8, 8)
-    )
-    ttk.Checkbutton(frame, text="Use repair agent", variable=agent_var).grid(
-        row=7, column=2, sticky="e"
-    )
-    ttk.Label(frame, text="Agent guidance / feedback").grid(
-        row=8, column=0, sticky="nw", pady=(10, 0)
-    )
+    tip(
+        ttk.Checkbutton(frame, text="Code attachments", variable=attachments_var),
+        "Embed every code block as a saveable file plus a ZIP index",
+    ).grid(row=6, column=1, sticky="w", padx=(8, 8))
+    tip(
+        ttk.Checkbutton(frame, text="Verify margins", variable=verify_var),
+        "Check text, images and drawings against page margins",
+    ).grid(row=6, column=2, sticky="e")
+    tip(
+        ttk.Checkbutton(frame, text="Use LLM title pass", variable=llm_var),
+        "Use a model for suspicious chapter titles and headings",
+    ).grid(row=7, column=1, sticky="w", padx=(8, 8))
+    tip(
+        ttk.Checkbutton(frame, text="Use repair agent", variable=agent_var),
+        "Use the skill-guided repair agent for headings, code and layout",
+    ).grid(row=7, column=2, sticky="e")
+    tip(
+        ttk.Label(frame, text="Agent guidance / feedback"),
+        "Optional corrections or guidance for the repair agent",
+    ).grid(row=8, column=0, sticky="nw", pady=(10, 0))
     agent_prompt_text.grid(row=8, column=1, columnspan=2, sticky="ew", pady=(10, 0), padx=(8, 0))
-    ttk.Button(frame, text="Convert all", command=start).grid(
-        row=9, column=2, sticky="e", pady=(10, 0)
-    )
+    tip(
+        ttk.Button(frame, text="Convert all", command=start),
+        "Convert every queued book sequentially; disabled while a batch runs",
+    ).grid(row=9, column=2, sticky="e", pady=(10, 0))
 
     log.grid(row=10, column=0, columnspan=3, sticky="nsew", pady=(12, 0))
     frame.rowconfigure(10, weight=1)

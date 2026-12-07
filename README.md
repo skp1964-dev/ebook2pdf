@@ -179,7 +179,8 @@ is written beside its source. `--output`, `--title`, `--author`, `--cover` and
 
 The GUI supports the same workflow: add several files or folders, choose an
 optional output folder, choose **auto** (the default) or an explicit style, and
-press **Convert all**. The detected style is shown per book. PySide6 is preferred; use
+press **Convert all**. Every control has a hover tooltip explaining its purpose;
+the detected style is shown per book. PySide6 is preferred; use
 `--backend tk` to force Tk or `--backend qt` to require PySide6.
 
 ## Styles
