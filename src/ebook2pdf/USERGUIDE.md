@@ -110,6 +110,7 @@ Options:
 | `--author TEXT` | Override the author. |
 | `--cover PATH` | Explicit cover image. |
 | `--llm/--no-llm` | Enable optional model-assisted heading repair. |
+| `--agent/--no-agent` | Enable the skill-guided repair agent. |
 | `-h, --help` | Show command help. |
 
 Examples:
@@ -121,6 +122,18 @@ ebook2pdf convert ./docs --title "Internal Handbook" --toc-depth 3
 ebook2pdf convert book.epub --attachments --keep-work
 ebook2pdf convert book.epub --llm --strict
 ```
+
+### `agent`
+
+```text
+ebook2pdf agent SOURCE [OPTIONS]
+```
+
+Converts with the optional repair agent. It loads the `ebook2pdf` skill from
+`~/.config/opencode/skills/ebook2pdf/SKILL.md` (or
+`EBOOK2PDF_SKILL_PATH`) and asks a reachable model for JSON decisions about
+ambiguous headings and unknown code labels. It is equivalent to
+`ebook2pdf convert --agent`.
 
 ### `inspect`
 
@@ -280,9 +293,13 @@ mechanism.
 
 ---
 
-## 8. Optional model pass
+## 8. Agentic repair and the optional model pass
 
-Set:
+Two levels of model assistance are available.
+
+### `--llm`
+
+A conservative title/heading cleanup. Set:
 
 ```bash
 export EBOOK2PDF_API_KEY=...
@@ -292,13 +309,28 @@ export EBOOK2PDF_API_MODEL=...
 
 or put those in the project `.env`. Then use `--llm`.
 
+### `--agent` / `ebook2pdf agent`
+
+The repair agent loads the `ebook2pdf` skill guide and inspects a compact list
+of ambiguous items: suspicious headings, code blocks with unknown language
+labels, and paragraphs that strongly look like code. It returns JSON decisions
+(`set_text`, `set_language`, `make_code`, `keep`) which the pipeline applies.
+It never rewrites body prose and cannot change margins or layout.
+
+The agent looks for the skill in this order:
+
+1. `EBOOK2PDF_SKILL_PATH`
+2. `~/.config/opencode/skills/ebook2pdf/SKILL.md`
+3. `~/dotfiles/skills/ebook2pdf/SKILL.md`
+4. packaged `AGENT_GUIDE.md` fallback
+
+Set `EBOOK2PDF_SKILL_PATH` to a file or directory to override it.
+
 If the API variables are not set, ebook2pdf probes
 `http://127.0.0.1:11434/api/tags` (override with `EBOOK2PDF_OLLAMA_URL`) and
-uses the first non-embedding local model. The model pass only repairs
-suspicious chapter titles/headings; body prose is never rewritten. A malformed
-answer or unreachable model is a warning, not a failure.
-
-`ebook2pdf doctor` shows the provider, model and endpoint.
+uses the first non-embedding local model. A malformed answer or unreachable
+model is a warning, not a failure. `ebook2pdf doctor` shows the skill path,
+provider, model and endpoint.
 
 ---
 
@@ -371,10 +403,16 @@ The source may not mark it as code at all. `inspect` and the intermediate
 `book.html` show what was extracted. Add an issue with the source snippet if
 the deterministic repair missed a pattern.
 
-**LLM says no model**
+**LLM/agent says no model**
 
 Run `ebook2pdf doctor`. Set the three `EBOOK2PDF_API_*` variables or start
 Ollama and pull a chat model. Embedding-only models are ignored.
+
+**Agent uses the fallback guide**
+
+`ebook2pdf doctor` prints the skill path it found. If it reports the packaged
+fallback, set `EBOOK2PDF_SKILL_PATH` or restore
+`~/.config/opencode/skills/ebook2pdf/SKILL.md`.
 
 **Okular shows a Note instead of saving**
 
@@ -400,6 +438,7 @@ double-click for the note window; the note contains the saving instructions.
 | `EBOOK2PDF_API_KEY` | OpenAI-compatible API key. |
 | `EBOOK2PDF_API_URL` | OpenAI-compatible base URL. |
 | `EBOOK2PDF_API_MODEL` | Model name. |
+| `EBOOK2PDF_SKILL_PATH` | Override the `ebook2pdf` skill file/directory. |
 | `EBOOK2PDF_OLLAMA_URL` | Ollama base URL; default `http://127.0.0.1:11434`. |
 | `PAGER` | Pager used by `ebook2pdf userguide`. |
 

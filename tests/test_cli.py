@@ -21,6 +21,12 @@ def test_subcommand_help_aliases() -> None:
         assert "Convert one book to PDF" in result.stdout
 
 
+def test_agent_help() -> None:
+    result = runner.invoke(app, ["agent", "--help"])
+    assert result.exit_code == 0
+    assert "repair agent" in result.stdout
+
+
 def test_userguide_no_pager() -> None:
     result = runner.invoke(app, ["userguide", "--no-pager"])
     assert result.exit_code == 0

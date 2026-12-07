@@ -67,6 +67,9 @@ ebook2pdf convert notes.md --attachments
 # Inspect without rendering
 ebook2pdf inspect book.mobi
 
+# Agentic repair (loads the ebook2pdf skill)
+ebook2pdf agent book.epub
+
 # Help and the complete guide
 ebook2pdf -h
 ebook2pdf help convert
@@ -91,7 +94,8 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `roundtrip` | Convert, then compare source text/code with the PDF-extracted text. |
 | `formats` | List supported extensions and their handling path. |
 | `styles` | Describe the Manning and O’Reilly layouts. |
-| `doctor` | Check Python, libraries, Calibre, Pandoc, packaging tools and LLM reachability. |
+| `agent` | Convert with the optional repair agent; loads the `ebook2pdf` skill from `~/.config/opencode/skills/ebook2pdf/`. |
+| `doctor` | Check Python, libraries, Calibre, Pandoc, packaging tools and LLM/agent reachability. |
 | `help` | Show the main help or one command's help (`ebook2pdf help convert`). |
 | `userguide` | Show the complete guide through `$PAGER` (`--no-pager` prints it). |
 | `gui` | Launch the Tk front end over the same pipeline. |
@@ -113,6 +117,7 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `-f, --force` | Overwrite an existing PDF. |
 | `--title`, `--author`, `--cover` | Override metadata/cover. |
 | `--llm/--no-llm` | Enable optional model-assisted heading repair. |
+| `--agent/--no-agent` | Enable the repair agent; loads the `ebook2pdf` skill guide. |
 
 ## Supported formats
 
@@ -166,6 +171,19 @@ It then:
 7. leaves genuine source truncations alone rather than inventing code.
 
 See `docs/DESIGN.md` for the full decision log.
+
+## Agentic repair (optional)
+
+`ebook2pdf agent` (or `convert --agent`) loads the `ebook2pdf` skill from
+`~/.config/opencode/skills/ebook2pdf/SKILL.md` and gives an available model a
+narrow job: classify ambiguous headings and unknown code labels and return
+JSON decisions. The deterministic pipeline still does all parsing and layout;
+the agent cannot rewrite body prose or change margins.
+
+If the skill file is absent, the packaged `AGENT_GUIDE.md` fallback is used.
+Set `EBOOK2PDF_SKILL_PATH` to override the path. The agent requires a
+reachable OpenAI-compatible endpoint or Ollama chat model; otherwise it is
+skipped with a warning.
 
 ## LLM support (optional)
 
@@ -253,6 +271,9 @@ src/ebook2pdf/
   ingest/repair.py  PDF-derived EPUB reconstruction
   render/           HTML/TOC, Manning/O'Reilly CSS, WeasyPrint, attachments
   llm.py            OpenAI-compatible + Ollama client
+  agent.py          skill-guided JSON repair pass
+  skill.py          locate/load the ebook2pdf skill
+  AGENT_GUIDE.md    packaged fallback guide
   verify.py         margin/media checks
   roundtrip.py      source vs PDF coverage
   gui.py            Tk front end

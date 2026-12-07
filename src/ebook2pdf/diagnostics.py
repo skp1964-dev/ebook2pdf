@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from .config import SUPPORTED_EXTENSIONS, executable
 from .llm import LLMClient
+from .skill import find_skill_path
 
 
 @dataclass(slots=True)
@@ -65,6 +66,14 @@ def checks() -> list[Check]:
             "dpkg-buildpackage + debhelper"
             if executable("dpkg-buildpackage") and executable("dh")
             else "install dpkg-dev/debhelper to build .deb",
+        )
+    )
+    skill = find_skill_path()
+    result.append(
+        Check(
+            "Agent skill",
+            True,
+            str(skill) if skill else "using packaged AGENT_GUIDE.md fallback",
         )
     )
     llm = LLMClient().status()

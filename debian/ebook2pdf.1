@@ -25,6 +25,9 @@ Check a generated PDF against the page margins.
 .B roundtrip
 Convert and compare the source text/code with the text extracted from the PDF.
 .TP
+.B agent
+Convert with the optional skill-guided repair agent.
+.TP
 .B doctor
 Report Python, library, Calibre, Pandoc, packaging and LLM availability.
 .TP
@@ -48,6 +51,7 @@ Launch the optional Tk GUI.
 ebook2pdf convert book.epub
 ebook2pdf convert book.mobi -o book.pdf --style oreilly
 ebook2pdf roundtrip book.epub --min-text 0.97
+ebook2pdf agent book.epub
 ebook2pdf help convert
 ebook2pdf userguide
 ebook2pdf doctor
@@ -59,6 +63,9 @@ OpenAI-compatible endpoint used only when \fB--llm\fR is requested.
 .TP
 .B EBOOK2PDF_OLLAMA_URL
 Local Ollama base URL (default: http://127.0.0.1:11434).
+.TP
+.B EBOOK2PDF_SKILL_PATH
+Optional path to the ebook2pdf skill file or directory.
 .SH FILES
 .TP
 .I .env

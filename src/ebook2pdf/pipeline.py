@@ -32,6 +32,7 @@ class ConvertOptions:
     cover: Path | None = None
     engine: Engine = Engine.DETERMINISTIC
     llm: bool = False
+    agent: bool = False
     llm_apply: bool = False
 
 
@@ -107,7 +108,21 @@ def convert(
             book.cover_path = options.cover
         warnings.extend(book.warnings)
 
-        if options.llm or options.engine in (Engine.LLM, Engine.AUTO):
+        if options.agent:
+            from .agent import AgentReviewer
+
+            try:
+                review = AgentReviewer().review(book)
+                warnings.append(review.summary())
+                warnings.extend(f"agent fix: {c}" for c in review.changes)
+                if review.status and not review.status.reachable:
+                    warnings.append(
+                        "Agent requested but no model is reachable "
+                        f"({review.status.provider}: {review.status.detail or 'unavailable'})"
+                    )
+            except Exception as exc:
+                warnings.append(f"Agent pass skipped: {exc}")
+        elif options.llm or options.engine in (Engine.LLM, Engine.AUTO):
             client = LLMClient()
             status = client.status()
             if status.reachable and status.model:

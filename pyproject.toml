@@ -50,7 +50,7 @@ dev = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-ebook2pdf = ["styles/*.css", "USERGUIDE.md"]
+ebook2pdf = ["styles/*.css", "USERGUIDE.md", "AGENT_GUIDE.md"]
 
 [tool.ruff]
 target-version = "py312"
@@ -86,7 +86,7 @@ warn_redundant_casts = true
 warn_unused_ignores = true
 
 [[tool.mypy.overrides]]
-module = ["ebook2pdf.ingest.*", "ebook2pdf.render.*"]
+module = ["ebook2pdf.ingest.*", "ebook2pdf.render.*", "ebook2pdf.agent"]
 ignore_errors = true
 
 [tool.coverage.run]

@@ -106,6 +106,11 @@ def convert_command(
         "--llm/--no-llm",
         help="Use an available OpenAI-compatible or Ollama model to repair suspicious titles.",
     ),
+    agent: bool = typer.Option(
+        False,
+        "--agent/--no-agent",
+        help="Use the ebook2pdf repair agent (loads the ebook2pdf skill; implies --llm).",
+    ),
 ) -> None:
     """Convert one book to PDF.
 
@@ -133,6 +138,7 @@ def convert_command(
                 author=author,
                 cover=cover,
                 llm=llm,
+                agent=agent,
             ),
         )
     except Ebook2PDFError as exc:
@@ -303,6 +309,49 @@ def gui_command() -> None:
         launch_gui()
     except Exception as exc:
         _fail(str(exc))
+
+
+@_command("agent")
+def agent_command(
+    source: str = typer.Argument(..., help="Input file, HTML directory, or URL."),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Destination PDF."),
+    style: str = typer.Option("manning", "--style", "-s", help="manning or oreilly."),
+    page_size: str = typer.Option("A4", "--page-size", help="A4, Letter or Legal."),
+    toc_depth: int = typer.Option(2, "--toc-depth", min=1, max=3),
+    attachments: bool = typer.Option(False, "--attachments/--no-attachments"),
+    verify: bool = typer.Option(True, "--verify/--no-verify"),
+    strict: bool = typer.Option(False, "--strict"),
+    keep_work: bool = typer.Option(False, "--keep-work"),
+    work_dir: Path | None = typer.Option(None, "--work-dir"),
+    force: bool = typer.Option(False, "--force", "-f"),
+    title: str = typer.Option("", "--title"),
+    author: str = typer.Option("", "--author"),
+    cover: Path | None = typer.Option(None, "--cover"),
+) -> None:
+    """Convert using the ebook2pdf repair agent and its skill guide.
+
+    The agent inspects only ambiguous headings and code labels, returns JSON
+    decisions, and leaves normal prose untouched.  It requires a reachable
+    OpenAI-compatible endpoint or a local Ollama chat model.
+    """
+    convert_command(
+        source=source,
+        output=output,
+        style=style,
+        page_size=page_size,
+        toc_depth=toc_depth,
+        attachments=attachments,
+        verify=verify,
+        strict=strict,
+        keep_work=keep_work,
+        work_dir=work_dir,
+        force=force,
+        title=title,
+        author=author,
+        cover=cover,
+        llm=False,
+        agent=True,
+    )
 
 
 @_command("help")

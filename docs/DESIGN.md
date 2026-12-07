@@ -121,6 +121,18 @@ suspicious chapter titles/headings, asks for a JSON array of corrections, and
 applies only well-formed answers. Body prose is never rewritten. A malformed
 answer or unreachable model is a warning, not a failure.
 
+## Agentic repair
+
+`agent.py` is an optional pass between ingest and render. `skill.py` locates
+the opencode `ebook2pdf` skill (env override, user config, dotfiles, packaged
+fallback). The reviewer collects only ambiguous items: suspicious chapter
+titles/headings, code blocks with unknown languages, and paragraphs that
+strongly look like code. It sends them with the skill text as the system
+prompt and requires a JSON array of decisions (`set_text`, `set_language`,
+`make_code`, `keep`). Unknown ids, malformed JSON and `keep` are ignored. The
+agent cannot change prose, styles or margins; the deterministic pipeline
+remains the authority.
+
 ## GUI
 
 The Tk GUI is a thin wrapper around `pipeline.convert()` running in a worker
