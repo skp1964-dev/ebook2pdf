@@ -42,7 +42,7 @@ def _spine_docs(book: epub.EpubBook):
         if item is None or item.get_type() != ebooklib.ITEM_DOCUMENT:
             continue
         name = os.path.basename(item.get_name()) or item.get_id()
-        if name.lower().startswith(("nav", "toc", "cover")):
+        if name.lower().startswith(("nav", "toc", "cover", "titlepage")):
             continue
         docs.append((name, item))
     return docs
