@@ -7,8 +7,10 @@ Run ``ebook2pdf --help`` for the command list, and
 from __future__ import annotations
 
 import json
-import pydoc
+import os
+import shlex
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -347,7 +349,19 @@ def userguide_command(
     if no_pager or not sys.stdout.isatty():
         click.echo(guide)
         return
-    pydoc.pager(guide)
+    pager = (os.environ.get("PAGER") or os.environ.get("BAT_PAGER") or "less").strip()
+    if pager in ("", "cat"):
+        click.echo(guide)
+        return
+    try:
+        subprocess.run(
+            shlex.split(pager),
+            input=guide,
+            text=True,
+            check=False,
+        )
+    except (OSError, ValueError):
+        click.echo(guide)
 
 
 @_command("version")
