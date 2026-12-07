@@ -36,6 +36,7 @@ Depends: ${python3:Depends},
          python3-typer,
          python3-rich
 Recommends: calibre, pandoc
+Suggests: python3-tk
 Description: convert poorly formatted ebooks into clean, margin-safe PDFs
  ebook2pdf reads EPUB, PDF-derived EPUB, HTML, Markdown and other
  Calibre-supported ebook formats and rebuilds them as paginated PDFs.
