@@ -216,7 +216,7 @@ mise run lint         # ruff check
 mise run fmt          # ruff format
 mise run typecheck    # mypy
 mise run doctor       # environment report
-mise run roundtrip    # example round-trip task
+mise run roundtrip -- book.epub   # round-trip task
 mise run clean
 ```
 

@@ -63,15 +63,20 @@ class LLMClient:
         try:
             response = httpx.get(settings.ollama_url + "/api/tags", timeout=2)
             response.raise_for_status()
-            names = [m.get("name", "") for m in response.json().get("models", [])]
-            model = settings.model or (names[0] if names else "")
-            return LLMStatus(
-                "ollama",
-                model,
-                settings.ollama_url,
-                bool(model),
-                "models: " + ", ".join(names[:8]) if names else "no local models",
+            names = [m.get("name", "") for m in response.json().get("models", []) if m.get("name")]
+            embedding_markers = ("embed", "bge", "e5-", "minilm", "nomic-embed")
+            chat_models = [
+                name
+                for name in names
+                if not any(marker in name.lower() for marker in embedding_markers)
+            ]
+            model = settings.model or (chat_models[0] if chat_models else "")
+            detail = (
+                "chat models: " + ", ".join(chat_models[:8])
+                if chat_models
+                else "no local chat model (only embeddings found)"
             )
+            return LLMStatus("ollama", model, settings.ollama_url, bool(model), detail)
         except Exception as exc:
             return LLMStatus("none", "", "", False, str(exc))
 
