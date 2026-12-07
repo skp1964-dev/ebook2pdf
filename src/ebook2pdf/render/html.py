@@ -21,6 +21,28 @@ if TYPE_CHECKING:
     from ..verify import VerifyResult
 
 
+MEDIA_GUARD_CSS = """
+/* Post-render safety net: keep media inside the text box even when a source
+   document carries unusually large intrinsic dimensions or nested SVG. */
+figure {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    max-width: 100% !important;
+}
+figure img, figure svg, img, svg {
+    max-width: 100% !important;
+    width: auto !important;
+    height: auto !important;
+}
+figure img, figure svg {
+    max-height: 21.5cm !important;
+}
+table {
+    max-width: 100% !important;
+}
+"""
+
+
 @dataclass(slots=True)
 class RenderOptions:
     style: Style = Style.MANNING
@@ -31,6 +53,8 @@ class RenderOptions:
     strict: bool = False
     no_cover: bool = False
     no_toc: bool = False
+    media_guard: bool = False
+    defer_strict: bool = False
 
 
 @dataclass(slots=True)
@@ -310,6 +334,8 @@ def render_book(book: Book, output: Path, options: RenderOptions | None = None) 
     cover = "" if options.no_cover else _cover(book, workdir)
     toc = "" if options.no_toc else _toc(book)
     css = load_css(options.style, options.page_size)
+    if options.media_guard:
+        css += MEDIA_GUARD_CSS
     document = f"""<!DOCTYPE html>
 <html lang="{html.escape(book.language or "en")}">
 <head>
@@ -352,7 +378,7 @@ def render_book(book: Book, output: Path, options: RenderOptions | None = None) 
             else Margins(2.35, 2.35, 2.0, 2.0)
         )
         verification = verify_pdf(output, margins=margins, strict_media=True)
-        if options.strict and not verification.ok:
+        if options.strict and not verification.ok and not options.defer_strict:
             from ..errors import VerificationError
 
             raise VerificationError(verification.summary())

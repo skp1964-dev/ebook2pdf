@@ -97,7 +97,14 @@ def _result_summary(result) -> dict:
         "elapsed": round(result.elapsed, 2),
         "warnings": list(result.warnings),
         "verification": (
-            {"ok": verification.ok, "summary": verification.summary()}
+            {
+                "ok": verification.ok,
+                "summary": verification.summary(),
+                "media_outside": len(verification.media_out),
+                "images_outside": verification.images_outside,
+                "drawings_outside": verification.drawings_outside,
+                "pages_with_media_outside": verification.media_pages[:20],
+            }
             if verification is not None
             else None
         ),
@@ -275,6 +282,9 @@ def verify_pdf(
         "ok": result.ok,
         "pages": result.pages,
         "media_outside": len(result.media_out),
+        "images_outside": result.images_outside,
+        "drawings_outside": result.drawings_outside,
+        "pages_with_media_outside": result.media_pages[:20],
         "below_bottom": len(result.body_bottom),
         "beyond_right": len(result.beyond_right),
         "beyond_left": len(result.beyond_left),

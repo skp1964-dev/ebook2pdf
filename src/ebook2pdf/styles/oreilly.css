@@ -42,6 +42,24 @@ body {
 p { margin: 0 0 0.66em 0; orphans: 3; widows: 3; }
 p.lead { font-size: 1.04em; color: #25332b; font-style: italic; }
 
+figure {
+    margin: 1em 0;
+    padding: 0;
+    text-align: center;
+    page-break-inside: avoid;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+figure img, figure svg {
+    max-width: 100%;
+    max-height: 22cm;
+    width: auto;
+    height: auto;
+}
+figcaption { text-align: left; }
+img { max-width: 100%; height: auto; }
+svg { max-width: 100%; height: auto; }
+
 .cover-page { page: cover; page-break-after: always; text-align: center; height: 100%; }
 .cover-page img { max-width: 100%; max-height: 24.5cm; width: auto; height: auto; }
 
@@ -188,8 +206,7 @@ table.data-table th, table.data-table td {
 table.data-table thead th { background: #e8efe9; color: #101010; font-weight: 700; }
 table.data-table tbody tr:nth-child(even) td { background: #f7faf8; }
 
-figure.figure { margin: 1em 0; text-align: center; page-break-inside: avoid; width: 100%; max-width: 100%; }
-figure.figure img { max-width: 100%; max-height: 22cm; width: auto; height: auto; }
+figure.figure { width: 100%; }
 
 .toc-page .toc-l3 {
     font-size: 9.2pt; padding-left: 3.2em; color: #5b675f;

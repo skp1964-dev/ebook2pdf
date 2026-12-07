@@ -56,3 +56,9 @@ Examples:
 ```
 
 Never return markdown fences or commentary. If unsure, use `keep`.
+
+## Layout complaints
+
+Feedback about figures, images, scaling, centring or page margins is not a
+structural decision. Leave it to the post-render layout review, which can
+choose the safe `fit_media` action. Do not propose CSS or prose changes.

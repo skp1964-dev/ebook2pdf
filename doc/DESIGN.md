@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Document title | ebook2pdf Design |
-| Document version | 1.1 |
+| Document version | 1.2 |
 | Application version | 0.1.0 |
 | Status | Current |
 | Last updated | 2026-12-07 |
@@ -23,6 +23,7 @@ can be reviewed without forcing an application release.
 |-------------|-------------|------|--------|
 | 1.0 | 0.1.0 | 2026-12-07 | Initial UML design baseline: batch, PySide6/Tk GUI, agent feedback, MCP server. |
 | 1.1 | 0.1.0 | 2026-12-07 | Added the MCP tutorial and linked it from the traceability map. |
+| 1.2 | 0.1.0 | 2026-12-07 | Figure fitting/centring, media-overflow diagnostics and post-render layout reflection. |
 
 ---
 
@@ -380,6 +381,24 @@ sequenceDiagram
     P-->>U: ConversionResult
 ```
 
+### Figure and media layout
+
+Publisher EPUBs often ship `<figure><img .../></figure>` without a
+`figure.figure` class. The stylesheet therefore applies element-level rules,
+not class-only rules:
+
+- `figure` resets the user-agent `40px` side margins, centres its contents and
+  avoids page breaks inside the figure.
+- `figure img`, `figure svg`, `img` and `svg` are capped at `max-width: 100%`
+  and `max-height: 22cm`, with `width: auto`/`height: auto` to preserve aspect
+  ratio.
+- Figures from the publisher are not rewritten into a different class; the
+  element rules cover both generated and original figures.
+
+The verifier reports image and drawing overflow separately and lists the
+affected pages. This makes a media regression visible instead of collapsing
+into a single count.
+
 ### Batch
 
 `convert_many()` runs `convert()` sequentially. It records success, failure,
@@ -429,6 +448,47 @@ The agent is deliberately constrained:
   code-like paragraphs).
 - Malformed JSON, unknown ids and `keep` are ignored.
 - If no model is reachable, conversion continues with a warning.
+
+### Post-render layout reflection
+
+**UML sequence diagram — verification-driven layout repair.**
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as pipeline.convert
+    participant R as render_book
+    participant V as verify_pdf
+    participant AR as AgentReviewer
+    participant L as LLMClient
+    participant M as Model endpoint
+
+    P->>R: render (media_guard=false)
+    R->>V: verify media/text
+    V-->>R: VerifyResult(media_out=[...])
+    R-->>P: RenderResult
+    alt media outside and agent enabled
+        P->>AR: review_layout(verification, agent_prompt)
+        AR->>L: chat(layout policy, metrics)
+        L->>M: model call
+        M-->>L: ["fit_media"] or []
+        L-->>AR: safe action
+        AR-->>P: LayoutReviewResult
+        opt fit_media
+            P->>R: re-render with media_guard=true
+            R->>V: verify again
+            V-->>R: VerifyResult
+            R-->>P: guarded RenderResult
+        end
+    end
+    P-->>P: strict check, warnings, ConversionResult
+```
+
+The layout review is deliberately separate from the structural pass. It only
+receives post-render verification, may only choose the predefined `fit_media`
+action, and never edits prose or arbitrary CSS. `media_guard` is a second
+stylesheet safety net with `!important` media caps; it is applied only for the
+retry, so normal output keeps the base typography.
 
 ---
 

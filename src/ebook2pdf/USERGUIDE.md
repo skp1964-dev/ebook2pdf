@@ -379,6 +379,13 @@ labels, and paragraphs that strongly look like code. It returns JSON decisions
 (`set_text`, `set_language`, `make_code`, `keep`) which the pipeline applies.
 It never rewrites body prose and cannot change margins or layout.
 
+A second, post-render layout review runs only when verification finds media
+outside the text box. It can choose one safe action, `fit_media`, which applies
+a deterministic stylesheet that scales and centres figures, images and SVG,
+then re-renders once. It cannot rewrite prose, CSS or page geometry. This is
+why a hint such as "figures extend beyond the right margin" now produces a
+layout repair instead of being ignored by the structural agent.
+
 The agent looks for the skill in this order:
 
 1. `EBOOK2PDF_SKILL_PATH`
@@ -427,11 +434,14 @@ Every `convert` run verifies the generated PDF by default. The report includes:
 - text left of the left border;
 - spans at/over the page edge;
 - images and drawings outside the text box;
+- separate counts for image overflow and drawing overflow;
+- the pages affected by media overflow;
 - extracted text characters and image count;
 - contents pages found.
 
-`RESULT: OK` means all checks passed. Use `--strict` to make `convert` exit
-non-zero on a failure.
+Figures and images are constrained to the text box and centred by default,
+including figures that come from the publisher. `RESULT: OK` means all checks
+passed. Use `--strict` to make `convert` exit non-zero on a failure.
 
 Margins default to 2.35 cm top/bottom and 2.0 cm left/right for Manning, and
 2.4 cm / 2.1 cm for O’Reilly. `verify` accepts explicit margins.

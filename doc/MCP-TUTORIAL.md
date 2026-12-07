@@ -433,7 +433,11 @@ Example response:
   "warnings": [],
   "verification": {
     "ok": true,
-    "summary": "PDF: /books/fastapi.pdf\n  pages: 412\n ...\nRESULT: OK"
+    "summary": "PDF: /books/fastapi.pdf\n  pages: 412\n ...\nRESULT: OK",
+    "media_outside": 0,
+    "images_outside": 0,
+    "drawings_outside": 0,
+    "pages_with_media_outside": []
   },
   "book": {
     "title": "Build Web Applications with FastAPI, React, and MongoDB",
@@ -552,6 +556,9 @@ Response:
   "ok": true,
   "pages": 3,
   "media_outside": 0,
+  "images_outside": 0,
+  "drawings_outside": 0,
+  "pages_with_media_outside": [],
   "below_bottom": 0,
   "beyond_right": 0,
   "beyond_left": 0,
@@ -565,6 +572,8 @@ Interpretation:
 - `below_bottom` — text spans below the bottom margin.
 - `beyond_right` / `beyond_left` — text outside the side margins.
 - `media_outside` — images or drawings outside the text box.
+- `images_outside` / `drawings_outside` — the same overflow split by kind.
+- `pages_with_media_outside` — affected page numbers.
 - `toc_pages` — pages detected as contents pages.
 - `strict_media=false` relaxes media checks for decorative full-page images.
 

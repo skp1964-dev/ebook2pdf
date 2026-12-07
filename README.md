@@ -16,6 +16,8 @@ WeasyPrint.
 - **Output:** A4/Letter/Legal PDF with a cover, title page, linked table of
   contents with real page numbers, running footers, code panels, tables and
   notes.
+- **Figures:** publisher figures and images are capped to the text width,
+  keep their aspect ratio and are centred; oversized media is reported by page.
 - **Safety:** after rendering, text, images, table borders and code panels are
   checked against the page margins.
 - **Optional:** embed every code block as a saveable attachment plus one ZIP;
@@ -240,6 +242,13 @@ narrow job: classify ambiguous headings and unknown code labels and return
 JSON decisions. The deterministic pipeline still does all parsing and layout;
 the agent cannot rewrite body prose or change margins.
 
+After rendering, a second, narrower agent pass can react to margin
+verification. If images or drawings cross the text box, it may choose
+`fit_media`, a safe action that scales and centres figures inside the text box
+and re-renders once. A clean conversion makes no extra model call. Layout
+feedback such as "figures extend beyond the right margin" is handled by this
+pass instead of the structural heading/code pass.
+
 If the skill file is absent, the packaged `AGENT_GUIDE.md` fallback is used.
 Set `EBOOK2PDF_SKILL_PATH` to override the path. The agent requires a
 reachable OpenAI-compatible endpoint or Ollama chat model; otherwise it is
@@ -290,7 +299,12 @@ also appears in the viewer’s embedded-files panel.
 - body text below the bottom border;
 - text beyond the left/right border;
 - text at/over the page edge;
-- images, table borders and other drawings outside the text box.
+- images, table borders and other drawings outside the text box;
+- separate counts for images and drawings, plus the pages affected.
+
+Figures and images are constrained to the text box and centred by default,
+including figures supplied by the publisher. `--strict` turns any remaining
+media overflow into a failure.
 
 `roundtrip` compares source text and code blocks with text extracted from the
 PDF. Default thresholds are 95% token coverage and 90% code-block coverage. The

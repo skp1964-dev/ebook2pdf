@@ -6,11 +6,11 @@ import shutil
 import tempfile
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .config import Engine, PageSize, Style
-from .errors import Ebook2PDFError
+from .errors import Ebook2PDFError, VerificationError
 from .ingest import ingest_book
 from .llm import LLMClient, normalize_book_titles
 from .model import Book
@@ -231,18 +231,48 @@ def convert(
                     f"({status.provider}: {status.detail or 'unavailable'})"
                 )
 
-        render = render_book(
-            book,
-            target,
-            RenderOptions(
-                style=options.style,
-                page_size=options.page_size,
-                toc_depth=options.toc_depth,
-                attachments=options.attachments,
-                verify=options.verify,
-                strict=options.strict,
-            ),
+        render_options = RenderOptions(
+            style=options.style,
+            page_size=options.page_size,
+            toc_depth=options.toc_depth,
+            attachments=options.attachments,
+            verify=options.verify,
+            strict=options.strict,
+            defer_strict=options.agent,
         )
+        render = render_book(book, target, render_options)
+
+        if options.agent and render.verification is not None and render.verification.media_out:
+            from .agent import AgentReviewer
+
+            try:
+                layout = AgentReviewer().review_layout(
+                    render.verification,
+                    extra_prompt=options.agent_prompt,
+                )
+                warnings.append(layout.summary())
+                if "fit_media" in layout.actions:
+                    guarded = render_book(
+                        book,
+                        target,
+                        replace(render_options, media_guard=True),
+                    )
+                    before = len(render.verification.media_out)
+                    after = (
+                        len(guarded.verification.media_out)
+                        if guarded.verification is not None
+                        else 0
+                    )
+                    warnings.append(
+                        f"layout fix: fit media to the text box; media outside {before} -> {after}"
+                    )
+                    render = guarded
+            except Exception as exc:
+                warnings.append(f"Agent layout pass skipped: {exc}")
+
+        if options.strict and render.verification is not None and not render.verification.ok:
+            raise VerificationError(render.verification.summary())
+
         return ConversionResult(
             pdf=target,
             book=book,

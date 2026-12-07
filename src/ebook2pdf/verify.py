@@ -30,6 +30,8 @@ class VerifyResult:
     beyond_left: list[tuple[int, float, str]] = field(default_factory=list)
     page_edge: list[tuple[int, str]] = field(default_factory=list)
     media_out: list[tuple[int, str, tuple[float, ...]]] = field(default_factory=list)
+    images_outside: int = 0
+    drawings_outside: int = 0
     toc_pages: list[int] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     text_chars: int = 0
@@ -42,6 +44,11 @@ class VerifyResult:
         return not (
             self.body_bottom or self.beyond_right or self.beyond_left or self.page_edge or media_bad
         )
+
+    @property
+    def media_pages(self) -> list[int]:
+        """Pages with at least one image or drawing outside the text box."""
+        return sorted({row[0] for row in self.media_out})
 
     def summary(self) -> str:
         lines = [
@@ -57,6 +64,10 @@ class VerifyResult:
             f"  extracted text characters     : {self.text_chars}",
             f"  images drawn                  : {self.images}",
         ]
+        if self.media_out:
+            lines.append(f"  images outside box            : {self.images_outside}")
+            lines.append(f"  drawings outside box          : {self.drawings_outside}")
+            lines.append(f"  pages with media outside      : {self.media_pages[:20]}")
         if self.toc_pages:
             lines.append(f"  contents pages                : {self.toc_pages}")
         if self.warnings:
@@ -112,6 +123,7 @@ def verify_pdf(
         for im in page.get_image_info():
             x0, y0, x1, y1 = im["bbox"]
             if x0 < left - tol or x1 > right + tol or y0 < top - tol or y1 > bottom + tol:
+                result.images_outside += 1
                 result.media_out.append((pno + 1, "image", tuple(round(v, 1) for v in im["bbox"])))
         for drawing in page.get_drawings():
             x0, y0, x1, y1 = drawing["rect"]
@@ -119,6 +131,7 @@ def verify_pdf(
             if x0 > width or y0 > height or x1 < 0 or y1 < 0:
                 continue
             if x0 < left - tol or x1 > right + tol or y0 < top - tol or y1 > bottom + tol:
+                result.drawings_outside += 1
                 result.media_out.append(
                     (pno + 1, "drawing", tuple(round(v, 1) for v in drawing["rect"]))
                 )

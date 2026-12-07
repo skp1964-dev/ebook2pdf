@@ -21,6 +21,7 @@ from .ingest.text import canonical_lang
 from .llm import LLMClient, LLMStatus, _suspicious
 from .model import Book, Chapter
 from .skill import SkillGuide, load_skill_guide
+from .verify import VerifyResult
 
 
 class ChatClient(Protocol):
@@ -36,6 +37,17 @@ class Candidate:
     node: Any
     text: str
     current_language: str = ""
+
+
+@dataclass(slots=True)
+class LayoutReviewResult:
+    actions: list[str] = field(default_factory=list)
+    status: LLMStatus | None = None
+
+    def summary(self) -> str:
+        if self.actions:
+            return "agent layout: " + ", ".join(self.actions)
+        return "agent layout: no safe fix selected"
 
 
 @dataclass(slots=True)
@@ -66,8 +78,25 @@ No markdown fences, no commentary.  If unsure, use "keep".
 Operator feedback, when supplied, is authoritative for the listed ambiguous
 items, but never overrides the rule against rewriting normal prose.
 
+If operator feedback mentions figures, images, scaling, centering or page
+margins, ignore it in this structural pass: a separate post-render layout
+review handles those issues.
+
 SKILL GUIDE
 ===========
+"""
+
+LAYOUT_SYSTEM_PREFIX = """You are the optional ebook2pdf layout-repair agent.
+You receive a post-render margin verification report for a PDF.  Choose only
+safe, predefined layout actions; you cannot rewrite prose, styles, page size or
+margins.
+
+Allowed actions:
+  "fit_media" - scale and center figures, images and SVG inside the text box
+  "keep"      - leave the document unchanged
+
+Return ONLY a JSON array of action strings, for example ["fit_media"].
+No markdown fences and no commentary.  If unsure, return [].
 """
 
 
@@ -183,6 +212,53 @@ class AgentReviewer:
         return result
 
     # ------------------------------------------------------------------
+    def review_layout(
+        self,
+        verification: VerifyResult,
+        *,
+        extra_prompt: str = "",
+    ) -> LayoutReviewResult:
+        """Ask the model for a safe post-render layout action.
+
+        This pass exists because verification runs after the structural
+        review.  It is only invoked when media actually crosses the text box,
+        so a clean conversion never pays for an extra model call.
+        """
+        status = self.client.status()
+        result = LayoutReviewResult(status=status)
+        if not verification.media_out:
+            return result
+        if not status.reachable or not status.model:
+            return result
+
+        samples = [
+            {"page": page, "kind": kind, "bbox": list(bbox)}
+            for page, kind, bbox in verification.media_out[:12]
+        ]
+        payload = {
+            "pages_with_media_outside": verification.media_pages[:20],
+            "images_outside": verification.images_outside,
+            "drawings_outside": verification.drawings_outside,
+            "samples": samples,
+            "margins_cm": {
+                "top": verification.margins.top_cm,
+                "bottom": verification.margins.bottom_cm,
+                "left": verification.margins.left_cm,
+                "right": verification.margins.right_cm,
+            },
+        }
+        operator = extra_prompt.strip()
+        user = ""
+        if operator:
+            user += "Operator feedback:\n" + operator + "\n\n"
+        user += "Post-render verification:\n" + json.dumps(payload, ensure_ascii=False)
+        answer = self.client.chat(LAYOUT_SYSTEM_PREFIX, user)
+        actions = self._parse_actions(answer)
+        if "fit_media" in actions:
+            result.actions = ["fit_media"]
+        return result
+
+    # ------------------------------------------------------------------
     def _collect(
         self, book: Book, max_candidates: int
     ) -> tuple[list[Candidate], dict[int, BeautifulSoup]]:
@@ -248,6 +324,19 @@ class AgentReviewer:
                 ):
                     add("paragraph_code", chapter, paragraph, text)
         return candidates, soups
+
+    @staticmethod
+    def _parse_actions(answer: str) -> list[str]:
+        match = re.search(r"\[.*\]", answer, re.S)
+        if not match:
+            return []
+        try:
+            value = json.loads(match.group(0))
+        except json.JSONDecodeError:
+            return []
+        if not isinstance(value, list):
+            return []
+        return [str(item) for item in value]
 
     @staticmethod
     def _parse(answer: str) -> list[dict[str, Any]] | None:
