@@ -122,6 +122,9 @@ def style_summary() -> dict[str, str]:
     return {
         "manning": "Manning 'in Action' inspired: sans body, blue accents, code panels.",
         "oreilly": "O'Reilly Programming inspired: serif body, green/black accents, code panels.",
+        "packt": "Packt inspired: sans body, orange accents, warm code panels.",
+        "bpb": "BPB inspired: sans body, navy/teal accents, cool code panels.",
+        "rheinwerk": "Rheinwerk inspired: serif body, deep blue/orange accents.",
     }
 
 

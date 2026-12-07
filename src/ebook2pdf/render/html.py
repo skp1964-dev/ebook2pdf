@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from bs4 import BeautifulSoup, Tag
 from weasyprint import HTML
 
-from ..config import PageSize, Style
+from ..config import STYLE_ATTACHMENT_RIGHT_CM, STYLE_MARGINS_CM, PageSize, Style
 from ..ingest.text import canonical_lang, looks_like_prose
 from ..model import Book, Chapter, CodeBlock, TocEntry
 from .css import load_css
@@ -816,18 +816,14 @@ def render_book(book: Book, output: Path, options: RenderOptions | None = None) 
             output,
             rendered,
             all_blocks,
-            right_margin_cm=2.0 if options.style == Style.MANNING else 2.1,
+            right_margin_cm=STYLE_ATTACHMENT_RIGHT_CM[options.style],
         )
 
     verification = None
     if options.verify:
         from ..verify import Margins, verify_pdf
 
-        margins = (
-            Margins(2.4, 2.4, 2.1, 2.1)
-            if options.style == Style.OREILLY
-            else Margins(2.35, 2.35, 2.0, 2.0)
-        )
+        margins = Margins(*STYLE_MARGINS_CM[options.style])
         verification = verify_pdf(output, margins=margins, strict_media=True)
         if options.strict and not verification.ok and not options.defer_strict:
             from ..errors import VerificationError

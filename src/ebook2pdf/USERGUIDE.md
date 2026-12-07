@@ -6,9 +6,8 @@ were produced by a PDF extractor or a lossy ebook converter: code split into
 one paragraph per visual line, bullets represented by `●`, headings demoted
 to paragraphs, and publisher CSS that no longer makes sense.
 
-The default layout is Manning “in Action” inspired. `--style oreilly` selects
-an O’Reilly Programming inspired layout. Neither layout carries publisher
-branding.
+The default layout is Manning “in Action” inspired. `--style oreilly`, `packt`,
+`bpb` or `rheinwerk` selects another layout. None carries publisher branding.
 
 ---
 
@@ -56,8 +55,8 @@ ebook2pdf convert book.epub
 # Explicit output
 ebook2pdf convert book.epub -o book.pdf
 
-# O'Reilly layout
-ebook2pdf convert book.epub --style oreilly
+# Packt layout
+ebook2pdf convert book.epub --style packt
 
 # HTML directory
 ebook2pdf convert ./handbook --title "Internal Handbook"
@@ -101,7 +100,7 @@ Options:
 | `-o, --output PATH` | Destination PDF. Single input only. Default: input stem + `.pdf`. |
 | `-O, --output-dir PATH` | Directory for batch outputs (or one input's named output). |
 | `--fail-fast` | Stop a batch at the first failure. |
-| `-s, --style manning|oreilly` | Page layout. Default: `manning`. |
+| `-s, --style manning|oreilly|packt|bpb|rheinwerk` | Page layout. Default: `manning`. |
 | `--page-size A4|Letter|Legal` | Paper size. Default: `A4`. |
 | `--toc-depth 1..3` | Contents depth. Default: `2`. |
 | `--attachments/--no-attachments` | Embed each code panel and one ZIP. Default: off. |
@@ -201,7 +200,7 @@ Calibre paths.
 
 ### `styles`
 
-Describes the Manning and O’Reilly layouts.
+Describes every built-in layout.
 
 ### `doctor`
 
@@ -300,7 +299,24 @@ Serif body, green/black accents, left-aligned title page, sans-serif
 headings, green-edged code panels and warm note blocks. No O’Reilly branding
 is used.
 
-Both layouts use:
+### Packt
+
+Sans-serif body, orange accents, left-aligned title page with an orange top
+rule, warm code panels, orange table heads and note blocks. No Packt branding
+is used.
+
+### BPB
+
+Sans-serif body, navy/teal accents, centred title page, cool blue code panels
+and teal table heads. No BPB branding is used.
+
+### Rheinwerk
+
+Serif body, sans-serif headings, deep blue/orange accents, left-aligned title
+page, blue-edged code panels and cool note blocks. No Rheinwerk branding is
+used.
+
+All layouts use:
 
 - justified prose with hyphenation;
 - a small body inset so justified glyphs cannot cross the border;
@@ -479,8 +495,9 @@ Figures and images are constrained to the text box and centred by default,
 including figures that come from the publisher. `RESULT: OK` means all checks
 passed. Use `--strict` to make `convert` exit non-zero on a failure.
 
-Margins default to 2.35 cm top/bottom and 2.0 cm left/right for Manning, and
-2.4 cm / 2.1 cm for O’Reilly. `verify` accepts explicit margins.
+Margins default to 2.35 cm top/bottom and 2.0 cm left/right for Manning,
+Packt and BPB, and 2.4 cm / 2.1 cm for O’Reilly and Rheinwerk. `verify`
+accepts explicit margins.
 
 ---
 

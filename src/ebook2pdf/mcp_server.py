@@ -57,7 +57,11 @@ def _tool[F: Callable[..., Any]](fn: F) -> F:
 
 
 def _style(value: str) -> Style:
-    return Style(value.lower())
+    try:
+        return Style(value.lower())
+    except ValueError:
+        names = ", ".join(style.value for style in Style)
+        raise ValueError(f"style must be one of: {names}") from None
 
 
 def _page_size(value: str) -> PageSize:

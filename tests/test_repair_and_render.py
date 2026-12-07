@@ -1,5 +1,8 @@
 from pathlib import Path
 
+import pytest
+
+from ebook2pdf.config import Style
 from ebook2pdf.ingest import ingest_book
 from ebook2pdf.pipeline import ConvertOptions, convert
 from ebook2pdf.roundtrip import check_roundtrip
@@ -362,3 +365,17 @@ def test_flattened_c_code_becomes_a_code_block(tmp_path: Path) -> None:
     assert "#include <stdio.h>" in code
     assert "int main()" in code
     assert "Prose after." not in code
+
+
+@pytest.mark.parametrize("style", list(Style))
+def test_book_styles_render(style: Style, markdown_book: Path, tmp_path: Path) -> None:
+    pdf = tmp_path / f"{style.value}.pdf"
+    result = convert(
+        markdown_book,
+        pdf,
+        ConvertOptions(style=style, force=True, verify=True),
+    )
+    assert pdf.exists()
+    assert result.render.pages >= 3
+    assert result.render.verification is not None
+    assert result.render.verification.ok

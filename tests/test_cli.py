@@ -108,6 +108,9 @@ def test_formats_and_styles() -> None:
     assert styles.exit_code == 0
     assert "manning" in styles.stdout
     assert "oreilly" in styles.stdout
+    assert "packt" in styles.stdout
+    assert "bpb" in styles.stdout
+    assert "rheinwerk" in styles.stdout
 
 
 def test_version() -> None:

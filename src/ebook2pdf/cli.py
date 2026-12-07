@@ -39,11 +39,11 @@ app = typer.Typer(
     context_settings=HELP_CONTEXT,
     help=(
         "Convert ebooks of most formats into cleaned-up, well-formatted PDFs.\n\n"
-        "Default layout is Manning 'in Action' inspired; use --style oreilly for "
-        "an O'Reilly Programming inspired layout. Both are unbranded.\n\n"
+        "Default layout is Manning 'in Action' inspired; use --style oreilly, "
+        "packt, bpb or rheinwerk for other unbranded layouts.\n\n"
         "Examples:\n"
         "  [bold]ebook2pdf convert book.epub[/bold]\n"
-        "  [bold]ebook2pdf convert book.epub -o book.pdf --style oreilly --attachments[/bold]\n"
+        "  [bold]ebook2pdf convert book.epub -o book.pdf --style packt --attachments[/bold]\n"
         "  [bold]ebook2pdf inspect book.mobi[/bold]\n"
         "  [bold]ebook2pdf roundtrip book.epub --min-text 0.97[/bold]\n"
         "  [bold]ebook2pdf doctor[/bold]\n\n"
@@ -63,7 +63,8 @@ def _style(value: str) -> Style:
     try:
         return Style(value.lower())
     except ValueError:
-        raise typer.BadParameter("style must be 'manning' or 'oreilly'") from None
+        names = ", ".join(style.value for style in Style)
+        raise typer.BadParameter(f"style must be one of: {names}") from None
 
 
 def _page_size(value: str) -> PageSize:
@@ -224,7 +225,9 @@ def convert_command(
     fail_fast: bool = typer.Option(
         False, "--fail-fast", help="Stop batch conversion at the first failure."
     ),
-    style: str = typer.Option("manning", "--style", "-s", help="manning (default) or oreilly."),
+    style: str = typer.Option(
+        "manning", "--style", "-s", help="manning, oreilly, packt, bpb or rheinwerk."
+    ),
     page_size: str = typer.Option("A4", "--page-size", help="A4, Letter or Legal."),
     toc_depth: int = typer.Option(2, "--toc-depth", min=1, max=3, help="Contents depth (1-3)."),
     attachments: bool = typer.Option(
@@ -373,7 +376,9 @@ def verify_command(
 def roundtrip_command(
     source: str = typer.Argument(..., help="Input book."),
     output: Path | None = typer.Option(None, "--output", "-o", help="Keep the test PDF here."),
-    style: str = typer.Option("manning", "--style"),
+    style: str = typer.Option(
+        "manning", "--style", help="manning, oreilly, packt, bpb or rheinwerk."
+    ),
     min_text: float = typer.Option(0.95, "--min-text", help="Required source-token coverage."),
     min_code: float = typer.Option(0.90, "--min-code", help="Required code-block coverage."),
     force: bool = typer.Option(True, "--force/--no-force"),
@@ -491,7 +496,9 @@ def agent_command(
         None, "--output-dir", "-O", help="Directory for batch outputs."
     ),
     fail_fast: bool = typer.Option(False, "--fail-fast"),
-    style: str = typer.Option("manning", "--style", "-s", help="manning or oreilly."),
+    style: str = typer.Option(
+        "manning", "--style", "-s", help="manning, oreilly, packt, bpb or rheinwerk."
+    ),
     page_size: str = typer.Option("A4", "--page-size", help="A4, Letter or Legal."),
     toc_depth: int = typer.Option(2, "--toc-depth", min=1, max=3),
     attachments: bool = typer.Option(False, "--attachments/--no-attachments"),

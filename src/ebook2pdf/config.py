@@ -12,6 +12,9 @@ from pathlib import Path
 class Style(StrEnum):
     MANNING = "manning"
     OREILLY = "oreilly"
+    PACKT = "packt"
+    BPB = "bpb"
+    RHEINWERK = "rheinwerk"
 
 
 class Engine(StrEnum):
@@ -29,7 +32,29 @@ class PageSize(StrEnum):
 STYLE_LABELS = {
     Style.MANNING: "Manning 'in Action' inspired (no branding)",
     Style.OREILLY: "O'Reilly Programming inspired (no branding)",
+    Style.PACKT: "Packt inspired (no branding)",
+    Style.BPB: "BPB inspired (no branding)",
+    Style.RHEINWERK: "Rheinwerk inspired (no branding)",
 }
+
+STYLE_FILES = {
+    Style.MANNING: "manning.css",
+    Style.OREILLY: "oreilly.css",
+    Style.PACKT: "packt.css",
+    Style.BPB: "bpb.css",
+    Style.RHEINWERK: "rheinwerk.css",
+}
+
+# top, bottom, left, right in centimetres; keep in sync with the CSS @page rules.
+STYLE_MARGINS_CM = {
+    Style.MANNING: (2.35, 2.35, 2.0, 2.0),
+    Style.OREILLY: (2.4, 2.4, 2.1, 2.1),
+    Style.PACKT: (2.35, 2.35, 2.0, 2.0),
+    Style.BPB: (2.35, 2.35, 2.0, 2.0),
+    Style.RHEINWERK: (2.4, 2.4, 2.1, 2.1),
+}
+
+STYLE_ATTACHMENT_RIGHT_CM = {style: margins[3] for style, margins in STYLE_MARGINS_CM.items()}
 
 SUPPORTED_EXTENSIONS = {
     "epub": "EPUB (native)",

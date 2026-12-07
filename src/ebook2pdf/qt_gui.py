@@ -115,7 +115,7 @@ class Ebook2PDFWindow(QMainWindow):
 
         form.addWidget(QLabel("Style"), 1, 0)
         self.style_combo = QComboBox()
-        self.style_combo.addItems(["manning", "oreilly"])
+        self.style_combo.addItems([style.value for style in Style])
         form.addWidget(self.style_combo, 1, 1)
 
         self.attachments = QCheckBox("Code attachments")

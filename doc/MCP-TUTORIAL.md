@@ -411,7 +411,7 @@ Only `source` is required.
 | Parameter | Values | Meaning |
 |-----------|--------|---------|
 | `output` | path | Destination PDF. Omit to write beside the source. |
-| `style` | `manning`, `oreilly` | Page and typography style. |
+| `style` | `manning`, `oreilly`, `packt`, `bpb`, `rheinwerk` | Page and typography style. |
 | `page_size` | `A4`, `Letter`, `Legal` | Paper size. |
 | `toc_depth` | 1–3 | Depth of generated contents. Out-of-range values are clamped. |
 | `attachments` | boolean | Embed each code block as a file plus a ZIP. |
@@ -767,7 +767,8 @@ Notes:
 - `toc_depth` is clamped to 1–3.
 - Invalid style or page size values produce a descriptive error.
 - The output directory is created if needed.
-- `manning` is the default; use `oreilly` for the O'Reilly look.
+- `manning` is the default; `oreilly`, `packt`, `bpb` and `rheinwerk` are the
+  other layouts.
 
 ---
 
@@ -1284,7 +1285,7 @@ Error executing tool convert_book: Output already exists: /books/fastapi.pdf
 | Host shows no `ebook2pdf` server | Wrong config file or stale process | Check `opencode mcp list`, restart the host, use an absolute path |
 | `chapter must be between 1 and N` | Wrong 1-based chapter index | Call `inspect_book` first |
 | `Output already exists` | `force=false` | Ask the user, then set `force=true` |
-| `'foo' is not a valid Style` | Bad `style` | Use `manning` or `oreilly` |
+| `style must be one of: ...` | Bad `style` | Use `manning`, `oreilly`, `packt`, `bpb` or `rheinwerk` |
 | `page_size must be A4, Letter or Legal` | Bad `page_size` | Use one of those three |
 | `Unsupported input: ...` | No native reader and no Calibre path | Install Calibre or convert the file first |
 | `Calibre's 'ebook-convert' is required` | Calibre missing | Install Calibre or use EPUB/HTML/Markdown |

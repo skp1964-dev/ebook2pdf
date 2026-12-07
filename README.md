@@ -11,8 +11,8 @@ WeasyPrint.
 - **Inputs:** EPUB, PDF-derived EPUB, HTML/XHTML, Markdown, directories, ZIPs,
   URLs, and the formats Calibre can read (MOBI, AZW3, FB2, LIT, PDB, DOCX, ODT,
   RTF, TXT, PDF, CBZ, …).
-- **Layouts:** Manning “in Action” inspired (default) and O’Reilly Programming
-  inspired. Both are unbranded.
+- **Layouts:** Manning “in Action” inspired (default), O’Reilly Programming,
+  Packt, BPB and Rheinwerk inspired. All are unbranded.
 - **Output:** A4/Letter/Legal PDF with a cover, title page, linked table of
   contents with real page numbers, running footers, code panels, tables and
   notes.
@@ -74,8 +74,8 @@ After a Debian package is built and installed, the `ebook2pdf` command is on
 # EPUB -> PDF in the same directory
 ebook2pdf convert book.epub
 
-# Explicit output and O'Reilly layout
-ebook2pdf convert book.epub -o book.pdf --style oreilly
+# Explicit output and Packt layout
+ebook2pdf convert book.epub -o book.pdf --style packt
 
 # A folder of HTML chapters, with a custom title
 ebook2pdf convert ./handbook --title "Internal Handbook" --toc-depth 3
@@ -116,7 +116,7 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `verify` | Re-check a generated PDF against explicit margins. |
 | `roundtrip` | Convert, then compare source text/code with the PDF-extracted text. |
 | `formats` | List supported extensions and their handling path. |
-| `styles` | Describe the Manning and O’Reilly layouts. |
+| `styles` | Describe every built-in layout. |
 | `agent` | Convert with the optional repair agent; loads the `ebook2pdf` skill from `~/.config/opencode/skills/ebook2pdf/`. |
 | `mcp` | Serve the pipeline as MCP tools for OpenCode/Claude/etc. |
 | `doctor` | Check Python, libraries, Calibre, Pandoc, packaging tools and LLM/agent reachability. |
@@ -133,7 +133,7 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `-o, --output` | Destination PDF for a single input (default: input stem + `.pdf`). |
 | `-O, --output-dir` | Directory for batch outputs, or one input's named output. |
 | `--fail-fast` | Stop a batch at the first failure. |
-| `-s, --style` | `manning` (default) or `oreilly`. |
+| `-s, --style` | `manning` (default), `oreilly`, `packt`, `bpb` or `rheinwerk`. |
 | `--page-size` | `A4` (default), `Letter`, `Legal`. |
 | `--toc-depth` | 1–3; level 2 is the default. |
 | `--attachments` | Embed each code panel as a file plus `code_examples.zip`. |
@@ -193,6 +193,24 @@ inspired by Manning’s “in Action” books but carries **no Manning branding*
 Serif body, green/black accents, left-aligned title page, serif prose with
 sans-serif headings, green-edged code panels and warm note blocks. It is
 inspired by O’Reilly Programming books but carries **no O’Reilly branding**.
+
+### Packt
+
+Sans-serif body, orange accents, a left-aligned title page with an orange top
+rule, warm code panels, orange table heads and note blocks. It is inspired by
+Packt books but carries **no Packt branding**.
+
+### BPB
+
+Sans-serif body, navy/teal accents, a centred title page, cool blue code
+panels, teal table heads and note blocks. It is inspired by BPB Publications
+books but carries **no BPB branding**.
+
+### Rheinwerk
+
+Serif body with sans-serif headings, deep blue and orange accents, a
+left-aligned title page, blue-edged code panels and cool note blocks. It is
+inspired by Rheinwerk Computing books but carries **no Rheinwerk branding**.
 
 ## Code reconstruction
 
@@ -362,7 +380,7 @@ src/ebook2pdf/
   model.py          Book/Chapter/CodeBlock model
   ingest/           format detection, EPUB/HTML/Markdown/Calibre readers
   ingest/repair.py  PDF-derived EPUB reconstruction
-  render/           HTML/TOC, Manning/O'Reilly CSS, WeasyPrint, attachments
+  render/           HTML/TOC, style CSS, WeasyPrint, attachments
   llm.py            OpenAI-compatible + Ollama client
   agent.py          skill-guided JSON repair pass
   skill.py          locate/load the ebook2pdf skill
@@ -373,7 +391,7 @@ src/ebook2pdf/
   gui.py            backend selection (PySide6 first, Tk fallback)
   qt_gui.py         PySide6 front end, single and batch
   tk_gui.py         Tk front end, single and batch
-  styles/           manning.css, oreilly.css
+  styles/           manning.css, oreilly.css, packt.css, bpb.css, rheinwerk.css
 tests/              unit, repair, render, round-trip, CLI tests
 debian/             Debian source packaging
 doc/               design and testing notes

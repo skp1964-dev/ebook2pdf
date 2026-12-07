@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Document title | ebook2pdf Design |
-| Document version | 1.4 |
+| Document version | 1.5 |
 | Application version | 0.1.0 |
 | Status | Current |
 | Last updated | 2026-12-07 |
@@ -26,6 +26,7 @@ can be reviewed without forcing an application release.
 | 1.2 | 0.1.0 | 2026-12-07 | Figure fitting/centring, media-overflow diagnostics and post-render layout reflection. |
 | 1.3 | 0.1.0 | 2026-12-07 | Equation detection, centred equations, right-aligned numbers and equation verification. |
 | 1.4 | 0.1.0 | 2026-12-07 | EPUB recovery, code-run and flattened-code repair, MathML wrapping and validation hardening. |
+| 1.5 | 0.1.0 | 2026-12-07 | Added Packt, BPB and Rheinwerk layout templates. |
 
 ---
 
@@ -630,6 +631,28 @@ flowchart LR
 
 ---
 
+### Layout templates
+
+`config.Style` is the single source of truth for the five built-in layouts.
+Each style maps to:
+
+- a CSS file in `src/ebook2pdf/styles/`;
+- a human label used by the `styles` command;
+- its page margins in `STYLE_MARGINS_CM`;
+- its attachment right margin in `STYLE_ATTACHMENT_RIGHT_CM`.
+
+`render/css.py` loads the file from `STYLE_FILES`; `render/book` uses the margin
+maps for verification and PDF annotation placement. Adding a sixth layout is a
+new enum value, CSS file, labels/margins entry, and a rendering test.
+
+| Style | Typography | Accent |
+|-------|------------|--------|
+| Manning | sans body | blue |
+| O'Reilly | serif body, sans headings | green/black |
+| Packt | sans body, left title page | orange |
+| BPB | sans body, centred title page | navy/teal |
+| Rheinwerk | serif body, sans headings, left title page | deep blue/orange |
+
 ## 11. Conversion lifecycle
 
 **UML state diagram.** Failure at any stage returns a typed error or a batch
@@ -803,7 +826,7 @@ When changing behavior:
 | Input detection/readers | `src/ebook2pdf/ingest/` |
 | PDF-derived repair | `src/ebook2pdf/ingest/repair.py` |
 | HTML preparation/ToC | `src/ebook2pdf/render/html.py` |
-| Styles | `src/ebook2pdf/styles/manning.css`, `oreilly.css` |
+| Styles | `src/ebook2pdf/styles/manning.css`, `oreilly.css`, `packt.css`, `bpb.css`, `rheinwerk.css` |
 | Attachments | `src/ebook2pdf/render/attachments.py` |
 | LLM + agent | `src/ebook2pdf/llm.py`, `agent.py`, `skill.py` |
 | Margin checks | `src/ebook2pdf/verify.py` |

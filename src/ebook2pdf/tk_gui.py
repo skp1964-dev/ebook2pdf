@@ -232,7 +232,7 @@ def launch_tk_gui() -> None:
     ttk.Combobox(
         frame,
         textvariable=style_var,
-        values=["manning", "oreilly"],
+        values=[style.value for style in Style],
         state="readonly",
         width=18,
     ).grid(row=5, column=1, sticky="w", padx=(8, 8))
