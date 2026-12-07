@@ -15,6 +15,11 @@ class Style(StrEnum):
     PACKT = "packt"
     BPB = "bpb"
     RHEINWERK = "rheinwerk"
+    WILEY = "wiley"
+    CRC = "crc"
+    IOP = "iop"
+    LEANPUB = "leanpub"
+    ZAVORA = "zavora"
 
 
 class Engine(StrEnum):
@@ -35,7 +40,14 @@ STYLE_LABELS = {
     Style.PACKT: "Packt inspired (no branding)",
     Style.BPB: "BPB inspired (no branding)",
     Style.RHEINWERK: "Rheinwerk inspired (no branding)",
+    Style.WILEY: "Wiley inspired (no branding)",
+    Style.CRC: "CRC Press inspired (no branding)",
+    Style.IOP: "IOP Publishing inspired (no branding)",
+    Style.LEANPUB: "Leanpub inspired (no branding)",
+    Style.ZAVORA: "Zavora inspired (no branding)",
 }
+
+STYLE_NAMES = ", ".join(style.value for style in Style)
 
 STYLE_FILES = {
     Style.MANNING: "manning.css",
@@ -43,6 +55,11 @@ STYLE_FILES = {
     Style.PACKT: "packt.css",
     Style.BPB: "bpb.css",
     Style.RHEINWERK: "rheinwerk.css",
+    Style.WILEY: "wiley.css",
+    Style.CRC: "crc.css",
+    Style.IOP: "iop.css",
+    Style.LEANPUB: "leanpub.css",
+    Style.ZAVORA: "zavora.css",
 }
 
 # top, bottom, left, right in centimetres; keep in sync with the CSS @page rules.
@@ -52,6 +69,11 @@ STYLE_MARGINS_CM = {
     Style.PACKT: (2.35, 2.35, 2.0, 2.0),
     Style.BPB: (2.35, 2.35, 2.0, 2.0),
     Style.RHEINWERK: (2.4, 2.4, 2.1, 2.1),
+    Style.WILEY: (2.4, 2.4, 2.1, 2.1),
+    Style.CRC: (2.35, 2.35, 2.0, 2.0),
+    Style.IOP: (2.4, 2.4, 2.1, 2.1),
+    Style.LEANPUB: (2.35, 2.35, 2.0, 2.0),
+    Style.ZAVORA: (2.35, 2.35, 2.0, 2.0),
 }
 
 STYLE_ATTACHMENT_RIGHT_CM = {style: margins[3] for style, margins in STYLE_MARGINS_CM.items()}

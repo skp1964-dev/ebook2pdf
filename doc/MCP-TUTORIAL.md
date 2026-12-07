@@ -411,7 +411,7 @@ Only `source` is required.
 | Parameter | Values | Meaning |
 |-----------|--------|---------|
 | `output` | path | Destination PDF. Omit to write beside the source. |
-| `style` | `auto`, `manning`, `oreilly`, `packt`, `bpb`, `rheinwerk` | Page style. `auto` detects the publisher and falls back to Manning. |
+| `style` | `auto`, `manning`, `oreilly`, `packt`, `bpb`, `rheinwerk`, `wiley`, `crc`, `iop`, `leanpub`, `zavora` | Page style. `auto` detects the publisher and falls back to Manning. |
 | `page_size` | `A4`, `Letter`, `Legal` | Paper size. |
 | `toc_depth` | 1–3 | Depth of generated contents. Out-of-range values are clamped. |
 | `attachments` | boolean | Embed each code block as a file plus a ZIP. |
@@ -768,8 +768,9 @@ Notes:
 - `toc_depth` is clamped to 1–3.
 - Invalid style or page size values produce a descriptive error.
 - The output directory is created if needed.
-- `auto` is the default; it selects Manning, O’Reilly, Packt, BPB or Rheinwerk
-  from publisher/title/path metadata and falls back to Manning.
+- `auto` is the default; it selects Manning, O’Reilly, Packt, BPB, Rheinwerk,
+  Wiley, CRC Press, IOP Publishing, Leanpub or Zavora from publisher/title/path
+  metadata and falls back to Manning.
 
 ---
 
@@ -1286,7 +1287,7 @@ Error executing tool convert_book: Output already exists: /books/fastapi.pdf
 | Host shows no `ebook2pdf` server | Wrong config file or stale process | Check `opencode mcp list`, restart the host, use an absolute path |
 | `chapter must be between 1 and N` | Wrong 1-based chapter index | Call `inspect_book` first |
 | `Output already exists` | `force=false` | Ask the user, then set `force=true` |
-| `style must be one of: ...` | Bad `style` | Use `auto`, `manning`, `oreilly`, `packt`, `bpb` or `rheinwerk` |
+| `style must be one of: ...` | Bad `style` | Use `auto` or one of the ten template names |
 | `page_size must be A4, Letter or Legal` | Bad `page_size` | Use one of those three |
 | `Unsupported input: ...` | No native reader and no Calibre path | Install Calibre or convert the file first |
 | `Calibre's 'ebook-convert' is required` | Calibre missing | Install Calibre or use EPUB/HTML/Markdown |

@@ -7,10 +7,10 @@ one paragraph per visual line, bullets represented by `●`, headings demoted
 to paragraphs, and publisher CSS that no longer makes sense.
 
 By default `--style auto` detects the publisher from embedded metadata (with
-title, author, filename and remaining metadata as fallbacks) and selects
-Manning, O’Reilly, Packt, BPB or Rheinwerk. If detection fails, Manning is
-used. An explicit `--style` always wins. None of the layouts carries publisher
-branding.
+title, author, filename, stylesheet names and remaining metadata as fallbacks)
+and selects Manning, O’Reilly, Packt, BPB, Rheinwerk, Wiley, CRC Press, IOP
+Publishing, Leanpub or Zavora. If detection fails, Manning is used. An explicit
+`--style` always wins. None of the layouts carries publisher branding.
 
 ---
 
@@ -103,7 +103,7 @@ Options:
 | `-o, --output PATH` | Destination PDF. Single input only. Default: input stem + `.pdf`. |
 | `-O, --output-dir PATH` | Directory for batch outputs (or one input's named output). |
 | `--fail-fast` | Stop a batch at the first failure. |
-| `-s, --style auto|manning|oreilly|packt|bpb|rheinwerk` | Page layout. Default: `auto`. |
+| `-s, --style auto|manning|oreilly|packt|bpb|rheinwerk|wiley|crc|iop|leanpub|zavora` | Page layout. Default: `auto`. |
 | `--page-size A4|Letter|Legal` | Paper size. Default: `A4`. |
 | `--toc-depth 1..3` | Contents depth. Default: `2`. |
 | `--attachments/--no-attachments` | Embed each code panel and one ZIP. Default: off. |
@@ -319,6 +319,31 @@ and teal table heads. No BPB branding is used.
 Serif body, sans-serif headings, deep blue/orange accents, left-aligned title
 page, blue-edged code panels and cool note blocks. No Rheinwerk branding is
 used.
+
+### Wiley
+
+Serif body with Source Sans headings, navy/blue accents and pale blue panels.
+No Wiley branding is used.
+
+### CRC Press
+
+Serif body, scholarly blue accents and grey code/table panels. No CRC Press
+branding is used.
+
+### IOP Publishing
+
+Serif body with Franklin Gothic-style headings, teal accents and cool technical
+panels. No IOP branding is used.
+
+### Leanpub
+
+Sans-serif body, orange accents, simple code panels and a clean title page. No
+Leanpub branding is used.
+
+### Zavora
+
+Sans-serif body, green accents, dark technical headings and pale green panels.
+No Zavora branding is used.
 
 The GUI style selector defaults to **auto** and logs the style selected for
 each book. All layouts use:

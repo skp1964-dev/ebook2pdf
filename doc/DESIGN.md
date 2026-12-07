@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Document title | ebook2pdf Design |
-| Document version | 1.6 |
+| Document version | 1.7 |
 | Application version | 0.1.0 |
 | Status | Current |
 | Last updated | 2026-12-07 |
@@ -28,6 +28,7 @@ can be reviewed without forcing an application release.
 | 1.4 | 0.1.0 | 2026-12-07 | EPUB recovery, code-run and flattened-code repair, MathML wrapping and validation hardening. |
 | 1.5 | 0.1.0 | 2026-12-07 | Added Packt, BPB and Rheinwerk layout templates. |
 | 1.6 | 0.1.0 | 2026-12-07 | Publisher/style auto-detection and GUI Auto option. |
+| 1.7 | 0.1.0 | 2026-12-07 | Added Wiley, CRC Press, IOP, Leanpub and Zavora templates and detection. |
 
 ---
 
@@ -658,6 +659,11 @@ Manning. An explicit `ConvertOptions.style` bypasses detection.
 | Packt | sans body, left title page | orange |
 | BPB | sans body, centred title page | navy/teal |
 | Rheinwerk | serif body, sans headings, left title page | deep blue/orange |
+| Wiley | serif body, Source Sans headings | navy/blue |
+| CRC Press | serif body | scholarly blue |
+| IOP Publishing | serif body, Franklin Gothic headings | teal |
+| Leanpub | sans body | orange |
+| Zavora | sans body | green |
 
 ## 11. Conversion lifecycle
 
@@ -832,7 +838,7 @@ When changing behavior:
 | Input detection/readers | `src/ebook2pdf/ingest/` |
 | PDF-derived repair | `src/ebook2pdf/ingest/repair.py` |
 | HTML preparation/ToC | `src/ebook2pdf/render/html.py` |
-| Styles | `src/ebook2pdf/styles/manning.css`, `oreilly.css`, `packt.css`, `bpb.css`, `rheinwerk.css` |
+| Styles | `src/ebook2pdf/styles/*.css` — Manning, O'Reilly, Packt, BPB, Rheinwerk, Wiley, CRC, IOP, Leanpub, Zavora |
 | Style detection | `src/ebook2pdf/style_detect.py` |
 | Attachments | `src/ebook2pdf/render/attachments.py` |
 | LLM + agent | `src/ebook2pdf/llm.py`, `agent.py`, `skill.py` |

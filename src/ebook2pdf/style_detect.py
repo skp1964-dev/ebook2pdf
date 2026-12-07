@@ -16,6 +16,11 @@ _STYLE_PATTERNS: tuple[tuple[Style, re.Pattern[str]], ...] = (
     (Style.PACKT, re.compile(r"\bpackt\b", re.I)),
     (Style.BPB, re.compile(r"\bbpb\b", re.I)),
     (Style.RHEINWERK, re.compile(r"\brheinwerk\b", re.I)),
+    (Style.WILEY, re.compile(r"\bwiley(?:-blackwell)?|\bjohn wiley\b", re.I)),
+    (Style.CRC, re.compile(r"\bcrc press\b|\btaylor\s*&\s*francis\b|\bcrc\b", re.I)),
+    (Style.IOP, re.compile(r"\biop publishing\b|\binstitute of physics\b|\biop\b", re.I)),
+    (Style.LEANPUB, re.compile(r"\bleanpub\b", re.I)),
+    (Style.ZAVORA, re.compile(r"\bzavora\b", re.I)),
 )
 
 

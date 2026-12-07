@@ -125,6 +125,11 @@ def style_summary() -> dict[str, str]:
         "packt": "Packt inspired: sans body, orange accents, warm code panels.",
         "bpb": "BPB inspired: sans body, navy/teal accents, cool code panels.",
         "rheinwerk": "Rheinwerk inspired: serif body, deep blue/orange accents.",
+        "wiley": "Wiley inspired: serif body, navy/blue accents, pale blue panels.",
+        "crc": "CRC Press inspired: serif body, scholarly blue accents, grey panels.",
+        "iop": "IOP Publishing inspired: serif body, teal accents, Franklin Gothic headings.",
+        "leanpub": "Leanpub inspired: sans body, orange accents, simple code panels.",
+        "zavora": "Zavora inspired: sans body, green accents, dark technical panels.",
     }
 
 

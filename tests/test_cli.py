@@ -111,6 +111,11 @@ def test_formats_and_styles() -> None:
     assert "packt" in styles.stdout
     assert "bpb" in styles.stdout
     assert "rheinwerk" in styles.stdout
+    assert "wiley" in styles.stdout
+    assert "crc" in styles.stdout
+    assert "iop" in styles.stdout
+    assert "leanpub" in styles.stdout
+    assert "zavora" in styles.stdout
 
 
 def test_version() -> None:

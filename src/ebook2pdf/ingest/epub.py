@@ -333,6 +333,12 @@ def read_epub(
     report = pdf_derived_report(docs)
     use_repair = report["pdf_derived"] if force_repair is None else force_repair
     metadata = _metadata(epub_book)
+    stylesheets = [
+        item.get_name()
+        for item in epub_book.get_items()
+        if item.get_type() == ebooklib.ITEM_STYLE or item.get_name().lower().endswith(".css")
+    ]
+    metadata["format:stylesheets"] = " ".join(stylesheets)
     book = Book(
         title=book_title,
         author=book_author,

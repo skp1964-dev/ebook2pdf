@@ -15,7 +15,12 @@ from ebook2pdf.style_detect import detect_style
         ("Packt Publishing", Style.PACKT),
         ("BPB Online", Style.BPB),
         ("Rheinwerk Publishing", Style.RHEINWERK),
-        ("CRC Press", None),
+        ("John Wiley & Sons, Inc.", Style.WILEY),
+        ("CRC Press", Style.CRC),
+        ("IOP Publishing", Style.IOP),
+        ("leanpub.com", Style.LEANPUB),
+        ("Zavora Technologies Ltd", Style.ZAVORA),
+        ("Unknown Publisher", None),
         ("", None),
     ],
 )
@@ -29,6 +34,12 @@ def test_detect_style_from_title_or_path() -> None:
         detect_style(Book(title="Untitled", source_path=Path("/books/BPB-Guide.epub"))) is Style.BPB
     )
     assert detect_style(Book(title="Rheinwerk Computing Guide")) is Style.RHEINWERK
+
+
+def test_detect_style_from_stylesheet_signature() -> None:
+    book = Book(title="System Requirements Engineering")
+    book.metadata["format:stylesheets"] = "OPS/WileyTemplate_v5.5.css"
+    assert detect_style(book) is Style.WILEY
 
 
 def test_detect_style_prefers_publisher_over_title() -> None:

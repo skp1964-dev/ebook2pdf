@@ -11,8 +11,9 @@ WeasyPrint.
 - **Inputs:** EPUB, PDF-derived EPUB, HTML/XHTML, Markdown, directories, ZIPs,
   URLs, and the formats Calibre can read (MOBI, AZW3, FB2, LIT, PDB, DOCX, ODT,
   RTF, TXT, PDF, CBZ, …).
-- **Layouts:** Manning “in Action” inspired (fallback default), O’Reilly Programming,
-  Packt, BPB and Rheinwerk inspired. All are unbranded.
+- **Layouts:** Manning “in Action” inspired (fallback default), O’Reilly
+  Programming, Packt, BPB, Rheinwerk, Wiley, CRC Press, IOP Publishing, Leanpub
+  and Zavora inspired. All are unbranded.
 - **Output:** A4/Letter/Legal PDF with a cover, title page, linked table of
   contents with real page numbers, running footers, code panels, tables and
   notes.
@@ -133,7 +134,7 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `-o, --output` | Destination PDF for a single input (default: input stem + `.pdf`). |
 | `-O, --output-dir` | Directory for batch outputs, or one input's named output. |
 | `--fail-fast` | Stop a batch at the first failure. |
-| `-s, --style` | `auto` (default), `manning`, `oreilly`, `packt`, `bpb` or `rheinwerk`. |
+| `-s, --style` | `auto` (default) or any template: `manning`, `oreilly`, `packt`, `bpb`, `rheinwerk`, `wiley`, `crc`, `iop`, `leanpub`, `zavora`. |
 | `--page-size` | `A4` (default), `Letter`, `Legal`. |
 | `--toc-depth` | 1–3; level 2 is the default. |
 | `--attachments` | Embed each code panel as a file plus `code_examples.zip`. |
@@ -217,6 +218,32 @@ books but carries **no BPB branding**.
 Serif body with sans-serif headings, deep blue and orange accents, a
 left-aligned title page, blue-edged code panels and cool note blocks. It is
 inspired by Rheinwerk Computing books but carries **no Rheinwerk branding**.
+
+### Wiley
+
+Serif body with Source Sans headings, navy/blue accents, pale blue note and
+code panels. It is inspired by Wiley technical books but carries **no Wiley
+branding**.
+
+### CRC Press
+
+Serif body, scholarly blue accents, grey code and table panels. It is inspired
+by CRC Press books but carries **no CRC Press branding**.
+
+### IOP Publishing
+
+Serif body with Franklin Gothic-style headings, teal accents and cool technical
+panels. It is inspired by IOP Publishing books but carries **no IOP branding**.
+
+### Leanpub
+
+Sans-serif body, orange accents, simple code panels and a clean title page. It
+is inspired by Leanpub books but carries **no Leanpub branding**.
+
+### Zavora
+
+Sans-serif body, green accents, dark technical headings and pale green panels.
+It is inspired by Zavora Technologies books but carries **no Zavora branding**.
 
 ## Code reconstruction
 
@@ -397,7 +424,7 @@ src/ebook2pdf/
   gui.py            backend selection (PySide6 first, Tk fallback)
   qt_gui.py         PySide6 front end, single and batch
   tk_gui.py         Tk front end, single and batch
-  styles/           manning.css, oreilly.css, packt.css, bpb.css, rheinwerk.css
+  styles/           ten template stylesheets
 tests/              unit, repair, render, round-trip, CLI tests
 debian/             Debian source packaging
 doc/               design and testing notes

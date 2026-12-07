@@ -21,7 +21,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from .config import PageSize, Style
+from .config import STYLE_NAMES, PageSize, Style
 from .diagnostics import checks, formats, style_summary, version_info
 from .errors import Ebook2PDFError
 from .ingest import detect_source
@@ -233,7 +233,7 @@ def convert_command(
         "auto",
         "--style",
         "-s",
-        help="auto (default), manning, oreilly, packt, bpb or rheinwerk.",
+        help=f"auto (default), {STYLE_NAMES}.",
     ),
     page_size: str = typer.Option("A4", "--page-size", help="A4, Letter or Legal."),
     toc_depth: int = typer.Option(2, "--toc-depth", min=1, max=3, help="Contents depth (1-3)."),
@@ -386,7 +386,7 @@ def roundtrip_command(
     style: str = typer.Option(
         "auto",
         "--style",
-        help="auto (default), manning, oreilly, packt, bpb or rheinwerk.",
+        help=f"auto (default), {STYLE_NAMES}.",
     ),
     min_text: float = typer.Option(0.95, "--min-text", help="Required source-token coverage."),
     min_code: float = typer.Option(0.90, "--min-code", help="Required code-block coverage."),
@@ -509,7 +509,7 @@ def agent_command(
         "auto",
         "--style",
         "-s",
-        help="auto (default), manning, oreilly, packt, bpb or rheinwerk.",
+        help=f"auto (default), {STYLE_NAMES}.",
     ),
     page_size: str = typer.Option("A4", "--page-size", help="A4, Letter or Legal."),
     toc_depth: int = typer.Option(2, "--toc-depth", min=1, max=3),
