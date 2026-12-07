@@ -57,7 +57,12 @@ class LLMClient:
                     timeout=5,
                 )
                 reachable = response.status_code < 500
-                return LLMStatus("openai", settings.model, settings.api_url, reachable)
+                detail = (
+                    "OpenAI-compatible endpoint"
+                    if response.status_code < 400
+                    else f"HTTP {response.status_code}"
+                )
+                return LLMStatus("openai", settings.model, settings.api_url, reachable, detail)
             except Exception as exc:
                 return LLMStatus("openai", settings.model, settings.api_url, False, str(exc))
         try:
