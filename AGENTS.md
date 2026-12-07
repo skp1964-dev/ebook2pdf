@@ -5,7 +5,7 @@
   and layedout PDF format.
 - Able to use Manning "in Action" series (without the branding) and O'Reilly
   Programming book formats. Manning as default, O'Reilly format as an option
-- Able to use the skills from ~/.config/opencode/skills/ebook-to-pdf/ as a guide
+- Able to use the skills from ~/.config/opencode/skills/ebook2pdf/ as a guide
   to the design and feature set / requirements.
 - Implemented as deterministic python algorithms to the extent possible, but
   able to make use of LLM models when available.

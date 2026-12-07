@@ -3,7 +3,7 @@
 Such EPUBs have no real ``<pre>``: every visual code line is a paragraph and
 indentation lives in CSS classes.  This module reconstructs chapters, code
 blocks, bullets, notes and headings using the heuristics documented in the
-``ebook-to-pdf`` skill.
+``ebook2pdf`` skill.
 """
 
 from __future__ import annotations
