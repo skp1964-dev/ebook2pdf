@@ -200,7 +200,7 @@ It then:
    broken `vs..NET`-style text;
 7. leaves genuine source truncations alone rather than inventing code.
 
-See `docs/DESIGN.md` for the full decision log.
+See `doc/DESIGN.md` for the full decision log.
 
 ## MCP / agent-shell integration (optional)
 
@@ -223,7 +223,7 @@ Add it to OpenCode as a local MCP server:
 Tools: `list_formats`, `doctor`, `skill_info`, `inspect_book`,
 `read_chapter`,
 `convert_book`, `convert_batch`, `verify_pdf`, `roundtrip_book`; resource
-`ebook2pdf://userguide`. See `docs/MCP.md` for the full configuration and
+`ebook2pdf://userguide`. See `doc/MCP.md` for the full configuration and
 example flow.
 
 ## Agentic repair (optional)
@@ -344,7 +344,7 @@ src/ebook2pdf/
   styles/           manning.css, oreilly.css
 tests/              unit, repair, render, round-trip, CLI tests
 debian/             Debian source packaging
-docs/               design and testing notes
+doc/               design and testing notes
 ```
 
 ## Limitations
