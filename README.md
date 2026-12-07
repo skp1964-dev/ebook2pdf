@@ -48,6 +48,10 @@ uv sync --extra gui
 # Run from the checkout
 uv run ebook2pdf --help
 uv run ebook2pdf convert book.epub
+uv run ebook2pdf gui
+
+# The installed shortcut is equivalent to the last command
+qEbook2pdf
 ```
 
 After a Debian package is built and installed, the `ebook2pdf` command is on
@@ -108,6 +112,7 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `help` | Show the main help or one command's help (`ebook2pdf help convert`). |
 | `userguide` | Show the complete guide through `$PAGER` (`--no-pager` prints it). |
 | `gui` | Launch the PySide6 GUI (Tk fallback) over the same pipeline. |
+| `qEbook2pdf` | Installed shortcut for `ebook2pdf gui`; extra options are forwarded. |
 | `version` | Print version and platform details. |
 
 ### `convert` options

@@ -493,6 +493,8 @@ flowchart LR
 - **PySide6** is preferred: `QListWidget` multi-select, `QFileDialog`,
   `QThread`/signals for batch conversion, and an agent-guidance editor with a
   feedback-file loader.
+- The `qEbook2pdf` console script forwards to `ebook2pdf gui`, so the GUI can
+  be launched without the subcommand.
 - **Tk** is the fallback: listbox multi-select, worker thread and a
   queue polled from the Tk main loop.
 - Both expose output directory, style, attachments, verification, LLM/agent

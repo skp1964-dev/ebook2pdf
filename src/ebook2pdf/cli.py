@@ -609,6 +609,15 @@ def version_command() -> None:
     console.print(version_info())
 
 
+def gui_shortcut() -> None:
+    """Launch the GUI directly; equivalent to ``ebook2pdf gui``.
+
+    Installed as the ``qEbook2pdf`` console script so the GUI can be started
+    without remembering the subcommand.
+    """
+    app(args=["gui", *sys.argv[1:]])
+
+
 def main() -> None:
     app()
 

@@ -33,6 +33,7 @@ dependencies = [
 
 [project.scripts]
 ebook2pdf = "ebook2pdf.cli:main"
+qEbook2pdf = "ebook2pdf.cli:gui_shortcut"
 
 [project.optional-dependencies]
 gui = ["pyside6>=6.7"]

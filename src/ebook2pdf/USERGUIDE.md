@@ -258,6 +258,10 @@ multiple selected files/folders, an optional output directory, layout, code
 attachments, verification, optional LLM/agent passes and an agent guidance
 field. The CLI and GUI share the same pipeline.
 
+The package also installs `qEbook2pdf`, a shortcut for `ebook2pdf gui`.
+Options are forwarded, so `qEbook2pdf --backend tk` works the same as
+`ebook2pdf gui --backend tk`.
+
 ### `version`
 
 Prints the package version, Python version and platform.

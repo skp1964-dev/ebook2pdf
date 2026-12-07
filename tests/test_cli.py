@@ -114,3 +114,25 @@ def test_version() -> None:
     result = runner.invoke(app, ["version"])
     assert result.exit_code == 0
     assert "ebook2pdf" in result.stdout
+
+
+def test_gui_shortcut_forwards_to_gui(monkeypatch) -> None:
+    from ebook2pdf import cli
+
+    seen: dict[str, object] = {}
+
+    def fake_app(*args: object, **kwargs: object) -> None:
+        seen["args"] = kwargs.get("args")
+
+    monkeypatch.setattr(cli, "app", fake_app)
+    monkeypatch.setattr(cli.sys, "argv", ["qEbook2pdf", "--backend", "tk"])
+    cli.gui_shortcut()
+    assert seen["args"] == ["gui", "--backend", "tk"]
+
+
+def test_gui_shortcut_entry_point_declared() -> None:
+    import tomllib
+
+    project = Path(__file__).resolve().parents[1]
+    data = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
+    assert data["project"]["scripts"]["qEbook2pdf"] == "ebook2pdf.cli:gui_shortcut"

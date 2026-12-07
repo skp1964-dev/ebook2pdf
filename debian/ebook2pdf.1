@@ -1,9 +1,12 @@
 .TH EBOOK2PDF 1 "2026-12-07" "ebook2pdf 0.1.0" "User Commands"
 .SH NAME
-ebook2pdf \- convert ebooks to clean, margin-safe PDFs
+ebook2pdf, qEbook2pdf \- convert ebooks to clean, margin-safe PDFs
 .SH SYNOPSIS
 .B ebook2pdf
 .I command
+.RI [ options ]
+.br
+.B qEbook2pdf
 .RI [ options ]
 .SH DESCRIPTION
 .B ebook2pdf
@@ -60,6 +63,12 @@ or
 .B --backend tk
 to force a backend.  The GUI has an agent guidance/feedback field and a
 feedback-file loader.
+.SH SHORTCUTS
+.TP
+.B qEbook2pdf
+Equivalent to
+.B ebook2pdf gui
+with any options forwarded.
 .SH EXAMPLES
 .PP
 .nf
@@ -72,6 +81,8 @@ ebook2pdf convert a.epub b.mobi c.md -O out/
 ebook2pdf help convert
 ebook2pdf userguide
 ebook2pdf doctor
+qEbook2pdf
+qEbook2pdf --backend tk
 .fi
 .SH ENVIRONMENT
 .TP
