@@ -13,7 +13,7 @@ from bs4 import BeautifulSoup, Tag
 from weasyprint import HTML
 
 from ..config import PageSize, Style
-from ..ingest.text import canonical_lang
+from ..ingest.text import canonical_lang, looks_like_prose
 from ..model import Book, Chapter, CodeBlock, TocEntry
 from .css import load_css
 
@@ -296,36 +296,28 @@ def _math_content(figure: Tag) -> Tag | None:
     return images[0] if images else None
 
 
-def _prepare_math(soup: BeautifulSoup) -> None:
-    """Tag equation figures so equations centre and numbers right-align.
+def _find_equation_label(container: Tag) -> tuple[Tag | None, str]:
+    for node in container.find_all(["p", "div", "span"]):
+        text = _equation_label(node)
+        if text:
+            return node, text
+    return None, ""
 
-    Publisher EPUBs use several conventions (``figure.BS_math``,
-    ``p.BS_mathImage``/``p.BS_mathLabel``, or a figure containing only an
-    image and a parenthesised number).  Normalise all of them into
-    ``figure.math-figure`` with ``.math-image`` and ``.math-label`` cells.
-    """
-    for figure in list(soup.find_all("figure")):
-        content = _math_content(figure)
-        if content is None:
-            continue
-        label_node = None
-        label_text = ""
-        for node in figure.find_all(["p", "div", "span"]):
-            text = _equation_label(node)
-            if text:
-                label_node = node
-                label_text = text
-                break
 
-        is_math = _is_math_class(figure) or _is_math_class(content) or content.name == "math"
-        if not is_math and label_text:
-            # Structural fallback: exactly one image/math and no other text.
-            parts = len(figure.find_all("img")) + len(figure.find_all("math"))
-            if parts == 1 and _text(figure) == label_text:
-                is_math = True
-        if not is_math:
-            continue
+def _is_inline_math(node: Tag) -> bool:
+    classes = " ".join(str(name) for name in node.get("class", [])).lower()
+    return "inline" in classes
 
+
+def _normalise_math(
+    soup: BeautifulSoup,
+    container: Tag,
+    content: Tag,
+    label_node: Tag | None,
+    label_text: str,
+) -> None:
+    if container.name == "figure":
+        figure = container
         _add_class(figure, "math-figure")
         figcaption = figure.find("figcaption")
         if figcaption is None:
@@ -342,27 +334,101 @@ def _prepare_math(soup: BeautifulSoup) -> None:
             content.wrap(image_para)
         _add_class(image_para, "math-image")
 
+        if not label_text:
+            return
+        if label_node is not None and label_node.name == "p":
+            label_para = label_node
+        elif (
+            label_node is not None
+            and isinstance(label_node.parent, Tag)
+            and label_node.parent.name == "p"
+            and _text(label_node.parent) == label_text
+        ):
+            label_para = label_node.parent
+        else:
+            label_para = soup.new_tag("p")
+            if label_node is not None:
+                label_node.extract()
+            label_para.string = label_text
+            image_para.insert_after(label_para)
+        _add_class(label_para, "math-label")
+        if figcaption.find("span", class_="math-spacer") is None:
+            spacer = soup.new_tag("span")
+            spacer["class"] = ["math-spacer"]
+            figcaption.insert(0, spacer)
+        return
+
+    # A non-figure display equation (for example Wiley's
+    # ``div.informalEquation``) becomes the same normalised figure structure.
+    figure = soup.new_tag("figure")
+    _add_class(figure, "math-figure")
+    figcaption = soup.new_tag("figcaption")
+    if label_text:
+        spacer = soup.new_tag("span")
+        spacer["class"] = ["math-spacer"]
+        figcaption.append(spacer)
+    image_para = soup.new_tag("p")
+    _add_class(image_para, "math-image")
+    image_para.append(content.extract())
+    figcaption.append(image_para)
+    if label_text:
+        label_para = soup.new_tag("p")
+        _add_class(label_para, "math-label")
+        label_para.string = label_text
+        figcaption.append(label_para)
+        if label_node is not None:
+            label_node.decompose()
+    figure.append(figcaption)
+    container.replace_with(figure)
+
+
+def _prepare_math(soup: BeautifulSoup) -> None:
+    """Normalise display equations so equations centre and numbers right-align.
+
+    Publisher EPUBs use several conventions (``figure.BS_math``,
+    ``p.BS_mathImage``/``p.BS_mathLabel``, ``div.informalEquation`` with an
+    ``equationNumber`` span, MathML, or a figure containing only an image and a
+    parenthesised number).  All become ``figure.math-figure`` with
+    ``.math-image`` and ``.math-label`` cells.  Inline math is left alone.
+    """
+    for figure in list(soup.find_all("figure")):
+        content = _math_content(figure)
+        if content is None or _is_inline_math(figure):
+            continue
+        label_node, label_text = _find_equation_label(figure)
+        is_math = _is_math_class(figure) or _is_math_class(content) or content.name == "math"
+        if not is_math and label_text:
+            parts = len(figure.find_all("img")) + len(figure.find_all("math"))
+            if parts == 1 and _text(figure) == label_text:
+                is_math = True
+        if is_math:
+            _normalise_math(soup, figure, content, label_node, label_text)
+
+    for node in list(soup.find_all(["div", "p"])):
+        if node.parent is None or node.find_parent("figure", class_="math-figure"):
+            continue
+        if _is_inline_math(node):
+            continue
+        content = _math_content(node)
+        if content is None or node.find(["figure", "table"]) is not None:
+            continue
+        parts = len(node.find_all("img")) + len(node.find_all("math"))
+        if parts != 1:
+            continue
+        label_node, label_text = _find_equation_label(node)
+        text = _text(node)
+        is_math = _is_math_class(node)
+        if not is_math and label_text and text == label_text:
+            # Structural fallback for a class-stripped display equation.
+            is_math = True
+        if not is_math:
+            continue
         if label_text:
-            if label_node is not None and label_node.name == "p":
-                label_para = label_node
-            elif (
-                label_node is not None
-                and isinstance(label_node.parent, Tag)
-                and label_node.parent.name == "p"
-                and _text(label_node.parent) == label_text
-            ):
-                label_para = label_node.parent
-            else:
-                label_para = soup.new_tag("p")
-                if label_node is not None:
-                    label_node.extract()
-                label_para.string = label_text
-                image_para.insert_after(label_para)
-            _add_class(label_para, "math-label")
-            if figcaption.find("span", class_="math-spacer") is None:
-                spacer = soup.new_tag("span")
-                spacer["class"] = ["math-spacer"]
-                figcaption.insert(0, spacer)
+            if text != label_text:
+                continue
+        elif text:
+            continue
+        _normalise_math(soup, node, content, label_node, label_text)
 
 
 def _prepare_images(soup: BeautifulSoup) -> None:
@@ -372,6 +438,221 @@ def _prepare_images(soup: BeautifulSoup) -> None:
         figure = soup.new_tag("figure")
         figure["class"] = ["figure"]
         img.wrap(figure)
+
+
+def _prepare_mathml_blocks(soup: BeautifulSoup) -> None:
+    """Render block MathML as wrappable centred text.
+
+    WeasyPrint does not lay out all MathML tables; without this, a long
+    formula becomes one unbreakable line and runs off the page.
+    """
+    for math in list(soup.find_all("math")):
+        if str(math.get("display", "")).lower() != "block":
+            continue
+        text = _text(math)
+        if not text:
+            continue
+        block = soup.new_tag("span")
+        block["class"] = ["math-block"]
+        block.string = text
+        math.replace_with(block)
+
+
+def _normalise_nbsp(soup: BeautifulSoup) -> None:
+    """Turn non-breaking spaces into normal spaces so long lines can wrap."""
+    for node in soup.find_all(string=True):
+        if "\u00a0" in str(node):
+            node.replace_with(str(node).replace("\u00a0", " "))
+
+
+def _prepare_link_rows(soup: BeautifulSoup) -> None:
+    """Let dense rows of navigation links wrap instead of overflowing.
+
+    Indexes often separate dozens of links with non-breaking spaces, making the
+    whole row one unbreakable word.  Normal spaces restore normal line breaking.
+    """
+    for node in list(soup.find_all(["p", "div"])):
+        links = node.find_all("a")
+        if len(links) < 6:
+            continue
+        text = _text(node)
+        link_text = " ".join(_text(link) for link in links)
+        if len(text) > len(link_text) + 20:
+            continue
+        for text_node in node.find_all(string=True):
+            if "\u00a0" in str(text_node):
+                text_node.replace_with(str(text_node).replace("\u00a0", " "))
+        _add_class(node, "link-row")
+
+
+CODE_LINE_START_RE = re.compile(
+    r"^(?:struct|class|def|fn|fun|impl|import|from|return|yield|raise|for|if|"
+    r"else|elif|while|switch|case|pass|break|continue|with|as|except|finally|"
+    r"assert|del|global|nonlocal|lambda|public|private|protected|static|void|"
+    r"int|float|double|char|bool|string|list|dict|var|let|const|async|await|"
+    r"function|new|delete|try|catch|throw|#include|#define|//|/\*|\*/|@)"
+)
+CODE_PUNCT_RE = re.compile(r"[{}();=<>]")
+CODE_CLASS_RE = re.compile(r"(?:^|[-_])(?:code|source|listing|program)(?:$|[-_])", re.I)
+
+
+def _code_class_density(node: Tag) -> float:
+    total = len(node.get_text(strip=True))
+    if not total:
+        return 0.0
+    code_chars = 0
+    for tag in node.find_all(True):
+        classes = " ".join(str(name) for name in tag.get("class", []))
+        if CODE_CLASS_RE.search(classes):
+            code_chars += len(tag.get_text(strip=True))
+    return min(1.0, code_chars / total)
+
+
+def _code_continuation(node: Tag) -> bool:
+    text = node.get_text()
+    stripped = text.strip()
+    if not stripped:
+        return True
+    if _code_paragraph(node):
+        return True
+    if looks_like_prose(stripped):
+        return False
+    leading = len(text) - len(text.lstrip(" \t"))
+    if leading >= 2:
+        return True
+    if re.match(r"^[fF]?[\"']", stripped) or stripped[:1] in ")]}":
+        return True
+    return stripped.endswith((",", "\\"))
+
+
+def _code_paragraph(node: Tag) -> bool:
+    text = node.get_text()
+    stripped = text.strip()
+    if not stripped:
+        return False
+    if _code_class_density(node) >= 0.6:
+        return True
+    leading = len(text) - len(text.lstrip(" \t"))
+    if leading >= 4:
+        return True
+    if CODE_LINE_START_RE.match(stripped):
+        return True
+    if stripped[0] in ")]}":
+        return True
+    if re.match(r"^[A-Za-z_][\w.]*\(", stripped):
+        return True
+    if re.match(r"^[A-Za-z_][\w, .\[\]'\"]*\s*=\s*\S", stripped) and len(stripped.split()) <= 12:
+        return True
+    return stripped.endswith((";", "{", "}")) and bool(CODE_PUNCT_RE.search(stripped))
+
+
+FLATTENED_CODE_START_RE = re.compile(r"^(?:#include|#define)\b")
+C_CODE_KEYWORD_RE = re.compile(
+    r"\s+(?=(?:#include|#define|void|int|float|double|char|bool|class|struct|"
+    r"public:|private:|protected:|for|while|if|else|return|switch|case|break|"
+    r"continue|std::|using|namespace)\b)"
+)
+
+
+def _reflow_c_code(text: str) -> str:
+    text = re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"\s+(?=(?:#include|#define|//))", "\n", text)
+    text = re.sub(r"([;{}]) ", r"\1\n", text)
+    text = C_CODE_KEYWORD_RE.sub("\n", text)
+    lines: list[str] = []
+    level = 0
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        pieces = [line]
+        if line.startswith("//"):
+            pieces = re.split(
+                r"\s+(?=(?:[A-Za-z_]\w*\s*\([^;{}]*\)\s*[;{]|[{};]))",
+                line,
+                maxsplit=1,
+            )
+        for piece in pieces:
+            piece = piece.strip()
+            if not piece:
+                continue
+            if piece.startswith("}"):
+                level = max(0, level - 1)
+            lines.append("    " * level + piece)
+            if piece.endswith("{"):
+                level += 1
+    return "\n".join(lines)
+
+
+def _prepare_flattened_c_code(soup: BeautifulSoup) -> None:
+    """Rebuild C/C++ code that a publisher flattened into one paragraph."""
+    for para in list(soup.find_all("p")):
+        if para.find_parent("div", class_="code-block"):
+            continue
+        text = _text(para)
+        if not FLATTENED_CODE_START_RE.match(text):
+            continue
+        if text.count(";") + text.count("{") + text.count("}") < 2:
+            continue
+        wrapper = soup.new_tag("div")
+        wrapper["class"] = ["code-block"]
+        wrapper["data-lang"] = "C++"
+        pre = soup.new_tag("pre")
+        code = soup.new_tag("code")
+        code.string = _reflow_c_code(text)
+        pre.append(code)
+        wrapper.append(pre)
+        para.replace_with(wrapper)
+
+
+def _prepare_code_runs(soup: BeautifulSoup) -> None:
+    """Rejoin code that a publisher split into one paragraph per visual line."""
+    for parent in list(soup.find_all(["div", "section", "body"])):
+        children = parent.find_all(recursive=False)
+        runs: list[list[Tag]] = []
+        i = 0
+        while i < len(children):
+            child = children[i]
+            if child.name != "p" or not _code_paragraph(child):
+                i += 1
+                continue
+            run = [child]
+            j = i + 1
+            while j < len(children):
+                nxt = children[j]
+                if nxt.name != "p":
+                    break
+                if not nxt.get_text(strip=True):
+                    run.append(nxt)
+                    j += 1
+                    continue
+                if _code_paragraph(nxt):
+                    run.append(nxt)
+                    j += 1
+                    continue
+                if sum(1 for item in run if item.get_text(strip=True)) >= 2 and _code_continuation(
+                    nxt
+                ):
+                    run.append(nxt)
+                    j += 1
+                    continue
+                break
+            if sum(1 for item in run if item.get_text(strip=True)) >= 3:
+                runs.append(run)
+            i = j
+        for run in runs:
+            code_text = "\n".join(item.get_text().rstrip() for item in run).strip("\n")
+            wrapper = soup.new_tag("div")
+            wrapper["class"] = ["code-block"]
+            wrapper["data-lang"] = detect_language(code_text)
+            pre = soup.new_tag("pre")
+            code = soup.new_tag("code")
+            code.string = code_text
+            pre.append(code)
+            wrapper.append(pre)
+            run[0].insert_before(wrapper)
+            for item in run:
+                item.decompose()
 
 
 def _prepare_notes(soup: BeautifulSoup) -> None:
@@ -388,7 +669,12 @@ def _prepare_chapter(
 ) -> tuple[str, list[TocEntry], list[CodeBlock]]:
     soup = BeautifulSoup(chapter.html, "lxml")
     _prepare_math(soup)
+    _prepare_code_runs(soup)
+    _prepare_flattened_c_code(soup)
     _strip_attrs(soup)
+    _prepare_mathml_blocks(soup)
+    _normalise_nbsp(soup)
+    _prepare_link_rows(soup)
     _prepare_images(soup)
     _prepare_tables(soup, chapter_number)
     _prepare_notes(soup)

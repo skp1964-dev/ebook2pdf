@@ -12,6 +12,11 @@ from ..model import Book, Chapter
 from .assets import rewrite_images
 from .text import clean_heading, heading_label, norm_space
 
+MATH_CLASS_RE = re.compile(
+    r"(?:math|equation|formula|mathml|eqn)(?![a-z])|(?<![a-z])eq(?![a-z])", re.I
+)
+CODE_CLASS_RE = re.compile(r"(?:^|[-_])(?:code|source|listing|program)(?:$|[-_])", re.I)
+
 CHROME_SELECTORS = (
     "nav",
     "aside",
@@ -72,11 +77,15 @@ def _clean_fragment(root: Tag) -> None:
             el.decompose()
             continue
         classes = el.get("class", [])
-        keep_class = el.name == "code" and any(c.startswith("language-") for c in classes)
+        language_class = el.name == "code" and any(c.startswith("language-") for c in classes)
+        math_class = any(MATH_CLASS_RE.search(str(c)) for c in classes)
+        keep_class = language_class or math_class
         for attr in ("class", "style", "id"):
             el.attrs.pop(attr, None)
         if keep_class:
-            el["class"] = [c for c in classes if c.startswith("language-")]
+            el["class"] = [
+                c for c in classes if c.startswith("language-") or MATH_CLASS_RE.search(str(c))
+            ]
         for attr in ("width", "height"):
             el.attrs.pop(attr, None)
 

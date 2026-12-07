@@ -161,6 +161,10 @@ def test_equations_center_and_numbers_right(tmp_path: Path) -> None:
           <p><img alt="eq2" src="equation.png"/></p>
           <p>(A.1)</p>
         </figcaption></figure>
+        <div class="informalEquation">
+          <span class="equationNumber">(2.1)</span>
+          <img alt="eq5" src="equation.png"/>
+        </div>
         <ul class="bullet-list"><li>A listed property:
           <figure class="formula"><figcaption>
             <p><img alt="eq3" src="equation.png"/></p>
@@ -183,7 +187,7 @@ def test_equations_center_and_numbers_right(tmp_path: Path) -> None:
     verification = result.render.verification
     assert verification is not None
     assert verification.ok
-    assert len(verification.equation_labels) >= 4
+    assert len(verification.equation_labels) >= 5
     assert verification.equation_issues == []
 
     import pymupdf
@@ -196,13 +200,13 @@ def test_equations_center_and_numbers_right(tmp_path: Path) -> None:
         for block in page.get_text("dict")["blocks"]:
             for line in block.get("lines", []):
                 text = "".join(span["text"] for span in line["spans"]).strip()
-                if text in {"(0.1)", "(0.2)", "(A.1)", "[B-2]"}:
+                if text in {"(0.1)", "(0.2)", "(A.1)", "[B-2]", "(2.1)"}:
                     labels.append((text, line["bbox"][2], right))
         for image_info in page.get_image_info():
             x0, _y0, x1, _y1 = image_info["bbox"]
             if x1 - x0 > 50:
                 centres.append(((x0 + x1) / 2, page.rect.width / 2))
-    assert len(labels) >= 4
+    assert len(labels) >= 5
     for _text, x1, right in labels:
         assert x1 >= right - 8
     assert centres
@@ -257,3 +261,104 @@ def test_agent_equation_retry_uses_math_guard(
     assert calls[1].math_guard is True
     assert calls[1].media_guard is False
     assert any("align_equations" in warning for warning in result.warnings)
+
+
+def test_code_paragraph_runs_become_one_block(tmp_path: Path) -> None:
+    source = tmp_path / "html"
+    source.mkdir()
+    (source / "index.html").write_text(
+        """<html><body>
+        <h1>Code</h1>
+        <p>Prose before the listing.</p>
+        <p>Exploratory (inference) Attacks: this remains prose.</p>
+        <p class="Code-Block"><span>import os</span></p>
+        <p class="Code-Block"><span>VALUE = 1</span></p>
+        <p class="Code-Block"><span>def main():</span></p>
+        <p class="Code-Block"><span>    return VALUE</span></p>
+        <p class="Code-Block"><span>raise RuntimeError("failed")</span></p>
+        <p>Prose after the listing.</p>
+        </body></html>""",
+        encoding="utf-8",
+    )
+    pdf = tmp_path / "code.pdf"
+    result = convert(source, pdf, ConvertOptions(force=True, verify=True))
+    assert len(result.render.code_blocks) == 1
+    code = result.render.code_blocks[0].text
+    assert "VALUE = 1" in code
+    assert "raise RuntimeError" in code
+    assert "Prose after the listing." not in code
+    assert "Exploratory (inference) Attacks" not in code
+    assert "Prose after the listing." in result.book.plain_text()
+
+
+def test_epub_with_missing_manifest_file_is_sanitized(normal_epub: Path, tmp_path: Path) -> None:
+    import zipfile
+
+    broken = tmp_path / "missing-js.epub"
+    with zipfile.ZipFile(normal_epub) as source, zipfile.ZipFile(broken, "w") as target:
+        for info in source.infolist():
+            data = source.read(info.filename)
+            if info.filename.endswith(".opf"):
+                text = data.decode("utf-8")
+                text = text.replace(
+                    "</manifest>",
+                    '<item id="missing-js" href="js/missing.js" '
+                    'media-type="application/javascript"/></manifest>',
+                )
+                data = text.encode("utf-8")
+            target.writestr(info, data)
+    pdf = tmp_path / "missing-js.pdf"
+    result = convert(broken, pdf, ConvertOptions(force=True, verify=True))
+    assert result.render.pages >= 2
+    assert any("sanitized" in warning for warning in result.warnings)
+
+
+def test_nbsp_code_line_wraps_inside_margins(tmp_path: Path) -> None:
+    source = tmp_path / "html"
+    source.mkdir()
+    line = "\u00a0".join(["CREATE INDEX idx_order_status ON orders"] * 4)
+    (source / "index.html").write_text(
+        f"<html><body><h1>SQL</h1><p>{line}</p></body></html>",
+        encoding="utf-8",
+    )
+    pdf = tmp_path / "nbsp.pdf"
+    result = convert(source, pdf, ConvertOptions(force=True, verify=True))
+    verification = result.render.verification
+    assert verification is not None
+    assert verification.ok
+    assert verification.beyond_right == []
+
+
+def test_block_math_wraps_inside_margins(tmp_path: Path) -> None:
+    source = tmp_path / "html"
+    source.mkdir()
+    long_formula = "".join(f"∂fi∂xj{i}" for i in range(40))
+    (source / "index.html").write_text(
+        "<html><body><h1>Math</h1><p><math display='block'>"
+        f"<mtext>{long_formula}</mtext></math></p></body></html>",
+        encoding="utf-8",
+    )
+    pdf = tmp_path / "mathml.pdf"
+    result = convert(source, pdf, ConvertOptions(force=True, verify=True))
+    verification = result.render.verification
+    assert verification is not None
+    assert verification.ok
+    assert verification.beyond_right == []
+
+
+def test_flattened_c_code_becomes_a_code_block(tmp_path: Path) -> None:
+    source = tmp_path / "html"
+    source.mkdir()
+    (source / "index.html").write_text(
+        """<html><body><h1>Code</h1>
+        <p>#include &lt;stdio.h&gt; int main() { printf("hi"); return 0; }</p>
+        <p>Prose after.</p></body></html>""",
+        encoding="utf-8",
+    )
+    pdf = tmp_path / "flattened.pdf"
+    result = convert(source, pdf, ConvertOptions(force=True, verify=True))
+    assert len(result.render.code_blocks) == 1
+    code = result.render.code_blocks[0].text
+    assert "#include <stdio.h>" in code
+    assert "int main()" in code
+    assert "Prose after." not in code

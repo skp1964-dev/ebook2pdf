@@ -353,6 +353,24 @@ PDF. When an associated image is present, it checks that the image is centred
 on the page and that the label's right edge is on the text margin. A failure is
 reported as an equation alignment issue and makes `--strict` fail.
 
+Block MathML is converted to wrappable centred text because WeasyPrint does not
+lay out every MathML table. Long formulas therefore wrap inside the text box
+instead of extending past the right margin.
+
+### Code recovery
+
+Two common EPUB defects are repaired before rendering:
+
+- code split into one paragraph per visual code line is rejoined into a single
+  code block;
+- flattened C/C++ snippets that start with `#include`/`#define` are split back
+  into readable lines and indented from braces.
+
+Non-breaking spaces are normalised to ordinary spaces in prose and code lines.
+Dense index navigation rows can wrap instead of forming one unbreakable line.
+If an EPUB manifest lists files that are absent from the archive, ebook2pdf
+reads a sanitized copy and records a warning instead of aborting.
+
 ## 7. Code attachments
 
 `--attachments` embeds each code panel as a real file and adds one
@@ -453,6 +471,7 @@ Every `convert` run verifies the generated PDF by default. The report includes:
 - the pages affected by media overflow;
 - equation labels checked;
 - equation-image centring and equation-number right justification;
+- justified-text overhang up to 3 pt is tolerated; real overflow still fails;
 - extracted text characters and image count;
 - contents pages found.
 

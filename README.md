@@ -19,7 +19,14 @@ WeasyPrint.
 - **Figures:** publisher figures and images are capped to the text width,
   keep their aspect ratio and are centred; oversized media is reported by page.
 - **Equations:** display equations are centred and their numbers are justified
-  to the right margin, including equations inside bullet lists.
+  to the right margin, including equations inside bullet lists. Long MathML is
+  rendered as wrappable centred text so it cannot run off the page.
+- **Code recovery:** code split into one paragraph per line is rejoined into a
+  code block; flattened C/C++ snippets are rebuilt from preprocessor markers.
+- **Robust EPUBs:** manifest entries whose files are missing are skipped from a
+  sanitized working copy instead of aborting ingestion.
+- **Long lines:** non-breaking spaces in navigation rows, code lines and prose
+  are normalised so lines can wrap inside the text box.
 - **Safety:** after rendering, text, images, table borders and code panels are
   checked against the page margins.
 - **Optional:** embed every code block as a saveable attachment plus one ZIP;
@@ -304,7 +311,8 @@ also appears in the viewer’s embedded-files panel.
 - text at/over the page edge;
 - images, table borders and other drawings outside the text box;
 - separate counts for images and drawings, plus the pages affected;
-- equation labels, equation-number alignment and equation-image centring.
+- equation labels, equation-number alignment and equation-image centring;
+- justified-text overhang up to 3 pt is tolerated, while real overflow fails.
 
 Figures and images are constrained to the text box and centred by default,
 including figures supplied by the publisher. `--strict` turns any remaining

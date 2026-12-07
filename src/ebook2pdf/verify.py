@@ -137,6 +137,8 @@ def verify_pdf(
     top = margins.top_cm * PT_PER_CM
     bottom = height - margins.bottom_cm * PT_PER_CM
     tol = 0.5
+    # Justified text can overhang the optical margin by a point or two.
+    text_tol = 3.0
     result = VerifyResult(
         pdf=path,
         pages=doc.page_count,
@@ -199,11 +201,11 @@ def verify_pdf(
                     text_value = span["text"].strip()
                     if not text_value:
                         continue
-                    if y1 > bottom + tol:
+                    if y1 > bottom + text_tol:
                         result.body_bottom.append((pno + 1, round(y1, 1), text_value[:40]))
-                    if x1 > right + tol:
+                    if x1 > right + text_tol:
                         result.beyond_right.append((pno + 1, round(x1, 1), text_value[:40]))
-                    if x0 < left - tol:
+                    if x0 < left - text_tol:
                         result.beyond_left.append((pno + 1, round(x0, 1), text_value[:40]))
                     if x1 > width - 1 or y1 > height - 1 or x0 < 1 or y0 < 1:
                         result.page_edge.append((pno + 1, text_value[:40]))

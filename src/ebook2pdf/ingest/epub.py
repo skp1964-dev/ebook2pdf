@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import os
+import posixpath
 import warnings
+import zipfile
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 import ebooklib
 from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
@@ -33,6 +36,88 @@ def _meta(book: epub.EpubBook, namespace: str, name: str) -> str:
     return norm_space(str(value)) if value else ""
 
 
+def _opf_path(archive: zipfile.ZipFile) -> str | None:
+    container = "META-INF/container.xml"
+    if container in archive.namelist():
+        try:
+            root = ET.fromstring(archive.read(container))
+            for node in root.iter():
+                if node.tag.rsplit("}", 1)[-1] == "rootfile":
+                    path = node.get("full-path")
+                    if path:
+                        return path
+        except ET.ParseError:
+            pass
+    return next((name for name in archive.namelist() if name.lower().endswith(".opf")), None)
+
+
+def _sanitize_epub(path: Path, workdir: Path) -> Path | None:
+    """Copy an EPUB without manifest entries whose files are missing.
+
+    Some retail EPUBs list optional JavaScript/CSS that is absent from the
+    archive.  EbookLib reads every manifest entry eagerly and raises KeyError;
+    removing the dangling entries lets the readable documents through.
+    """
+    try:
+        with zipfile.ZipFile(path) as source:
+            names = set(source.namelist())
+            opf_name = _opf_path(source)
+            if not opf_name:
+                return None
+            root = ET.fromstring(source.read(opf_name))
+            parents = {child: parent for parent in root.iter() for child in parent}
+            opf_dir = posixpath.dirname(opf_name)
+            missing_ids: set[str] = set()
+            changed = False
+            for item in list(root.iter()):
+                if item.tag.rsplit("}", 1)[-1] != "item":
+                    continue
+                href = item.get("href") or ""
+                if not href or href.startswith(("http://", "https://", "data:")):
+                    continue
+                target = posixpath.normpath(posixpath.join(opf_dir, href))
+                if target in names:
+                    continue
+                item_id = item.get("id")
+                if item_id:
+                    missing_ids.add(item_id)
+                parent = parents.get(item)
+                if parent is not None:
+                    parent.remove(item)
+                changed = True
+            if not changed:
+                return None
+            for itemref in list(root.iter()):
+                if itemref.tag.rsplit("}", 1)[-1] != "itemref":
+                    continue
+                if itemref.get("idref") in missing_ids:
+                    parent = parents.get(itemref)
+                    if parent is not None:
+                        parent.remove(itemref)
+            namespace = root.tag[1:].split("}", 1)[0] if root.tag.startswith("{") else ""
+            if namespace:
+                ET.register_namespace("", namespace)
+            opf_bytes = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    except (OSError, ET.ParseError, zipfile.BadZipFile):
+        return None
+
+    workdir.mkdir(parents=True, exist_ok=True)
+    target = workdir / f"{path.stem}.sanitized.epub"
+    try:
+        with (
+            zipfile.ZipFile(path) as source,
+            zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as output,
+        ):
+            for info in source.infolist():
+                if info.filename == opf_name:
+                    output.writestr(info, opf_bytes)
+                else:
+                    output.writestr(info, source.read(info.filename))
+    except (OSError, zipfile.BadZipFile):
+        return None
+    return target
+
+
 def _spine_docs(book: epub.EpubBook):
     items = {item.get_id(): item for item in book.get_items()}
     docs = []
@@ -49,26 +134,38 @@ def _spine_docs(book: epub.EpubBook):
 
 
 def pdf_derived_report(docs: list[tuple[str, BeautifulSoup]]) -> dict[str, int | bool]:
-    pre = codeish = bullets = multi_h1 = 0
+    pre = codeish = bullets = multi_h1 = h2 = 0
     for _, soup in docs:
         pre += len(soup.find_all("pre"))
         multi_h1 += sum(1 for _ in soup.find_all("h1")) > 1
+        h2 += len(soup.find_all("h2"))
         for p in soup.find_all("p"):
             classes = p.get("class", [])
             text = p.get_text(" ", strip=True)
-            if text.startswith(("\u25cf", "\u2022")):
+            # PDF extractors use a literal black circle; a normal publisher
+            # bullet (U+2022) is not evidence of a damaged source.
+            if text.startswith("\u25cf"):
                 bullets += 1
             if any(
                 c.startswith(("class_s9", "class_sAB", "class_sM1", "class_sAR")) for c in classes
             ):
                 codeish += 1
+    # A single document with multiple h1 elements, or a handful of bullets, is
+    # normal publishing markup.  PDF-derived EPUBs have a much stronger
+    # signature: no real <pre> code, plus many PDF-style code paragraphs,
+    # hundreds of literal bullet paragraphs, or multiple multi-h1 documents.
+    code_signature = pre == 0 and codeish >= 5
+    bullet_signature = pre == 0 and bullets >= 50
+    # Flat PDF-derived documents can have several h1 headings and no h2, but
+    # a normal book with a real h2 hierarchy is not treated as damaged.
+    heading_signature = pre == 0 and h2 == 0 and multi_h1 >= 2
     return {
         "documents": len(docs),
         "pre": pre,
         "codeish_paragraphs": codeish,
         "bullet_paragraphs": bullets,
         "docs_with_multiple_h1": multi_h1,
-        "pdf_derived": bool((pre == 0 and codeish >= 50) or multi_h1 or bullets >= 20),
+        "pdf_derived": bool(code_signature or bullet_signature or heading_signature),
     }
 
 
@@ -191,7 +288,15 @@ def read_epub(
     """Read a normal or PDF-derived EPUB."""
     workdir.mkdir(parents=True, exist_ok=True)
     assets_dir = workdir / "assets"
-    epub_book = epub.read_epub(str(path))
+    recovery_warning = ""
+    try:
+        epub_book = epub.read_epub(str(path))
+    except KeyError as exc:
+        sanitized = _sanitize_epub(path, workdir)
+        if sanitized is None:
+            raise
+        epub_book = epub.read_epub(str(sanitized))
+        recovery_warning = f"EPUB manifest referenced missing files; read a sanitized copy ({exc})."
     book_title = title or _meta(epub_book, "DC", "title") or path.stem
     subtitle = ""
     if not title and ": " in book_title and len(book_title) > 70:
@@ -220,6 +325,8 @@ def read_epub(
         source_path=path,
         workdir=workdir,
     )
+    if recovery_warning:
+        book.add_warning(recovery_warning)
     if cover and cover.exists():
         book.cover_path = cover
     else:

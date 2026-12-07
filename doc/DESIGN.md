@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Document title | ebook2pdf Design |
-| Document version | 1.3 |
+| Document version | 1.4 |
 | Application version | 0.1.0 |
 | Status | Current |
 | Last updated | 2026-12-07 |
@@ -25,6 +25,7 @@ can be reviewed without forcing an application release.
 | 1.1 | 0.1.0 | 2026-12-07 | Added the MCP tutorial and linked it from the traceability map. |
 | 1.2 | 0.1.0 | 2026-12-07 | Figure fitting/centring, media-overflow diagnostics and post-render layout reflection. |
 | 1.3 | 0.1.0 | 2026-12-07 | Equation detection, centred equations, right-aligned numbers and equation verification. |
+| 1.4 | 0.1.0 | 2026-12-07 | EPUB recovery, code-run and flattened-code repair, MathML wrapping and validation hardening. |
 
 ---
 
@@ -434,6 +435,37 @@ it finds the associated image (same line, or immediately above/below), then
 checks that the label's right edge is on the text margin and the image centre
 is on the page centre. Failures populate `equation_issues` and make `ok` false.
 
+Block MathML is converted to a `span.math-block` with wrappable centred text.
+WeasyPrint does not lay out every MathML table, and the plain text fallback
+would otherwise become one unbreakable line that runs past the page edge.
+
+### Code recovery and long-line normalisation
+
+`render/html.py` repairs three publisher defects before styling:
+
+- runs of consecutive code-like paragraphs become one `div.code-block`;
+- a single flattened paragraph beginning with `#include`/`#define` is reflowed
+  into C/C++ lines with brace-based indentation;
+- non-breaking spaces are normalised to ordinary spaces, and dense rows of
+  navigation links receive a `link-row` class so they wrap.
+
+`ingest/epub.py` also sanitizes a working copy when the OPF manifest references
+files absent from the archive, removing the dangling manifest and spine
+entries. The book then renders with a warning instead of failing with a
+`KeyError`.
+
+### PDF-derived detection
+
+The repair path is only selected for a strong signature:
+
+- no real `<pre>` code plus at least five PDF-style code paragraphs; or
+- at least 50 literal `●` paragraph bullets; or
+- no `<h2>` hierarchy and multiple `<h1>` documents.
+
+A normal publisher bullet (`•`) is not evidence of a damaged PDF-derived
+source. This prevents ordinary books with large bullet lists or multiple
+heading levels from being incorrectly reconstructed.
+
 ### Batch
 
 `convert_many()` runs `convert()` sequentially. It records success, failure,
@@ -702,7 +734,8 @@ flowchart TD
 
 - `verify_pdf` checks text spans, images, table borders and other drawings
   against the configured margins. Annotation appearance streams outside the page
-  are ignored.
+  are ignored. Justified text is allowed a 3 pt optical overhang; media and
+  page-edge checks keep the tighter 0.5 pt tolerance.
 - `roundtrip` compares normalized source tokens and code-block samples with text
   extracted by PyMuPDF. Default thresholds: 95% text, 90% code.
 - Test fixtures are synthetic and deterministic; the default suite needs no

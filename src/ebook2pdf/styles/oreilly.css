@@ -42,6 +42,38 @@ body {
 p { margin: 0 0 0.66em 0; orphans: 3; widows: 3; }
 p.lead { font-size: 1.04em; color: #25332b; font-style: italic; }
 
+p.link-row, div.link-row {
+    text-align: left;
+    text-indent: 0;
+    line-height: 1.9;
+    word-spacing: 0.15em;
+    overflow-wrap: break-word;
+}
+p.link-row a, div.link-row a { white-space: normal; }
+
+span.math-block {
+    display: block;
+    max-width: 100%;
+    margin: 0.8em 0;
+    text-align: center;
+    font-size: 0.9em;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+    hyphens: none;
+}
+
+math {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+math[display="block"] {
+    display: block;
+    text-align: center;
+    margin: 0.8em 0;
+}
+
 figure {
     margin: 1em 0;
     padding: 0;
