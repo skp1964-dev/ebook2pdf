@@ -285,8 +285,10 @@ classDiagram
 
 EPUB 3 often nests the real heading inside `<section><header><h1>`. The reader
 first looks for direct-child `h1`/`h2` headings, then falls back to the first
-nested heading. Structured classes such as `chapnum`/`chaptitle` are read
-separately so split words and letter-spaced labels reconstruct correctly.
+nested heading. Structured classes such as `chapnum`/`chaptitle` and Manning’s
+`chapter-title-numbering`/`chapter-title-text` are read separately, so split
+words, letter-spaced labels and numeric-only chapter numbers reconstruct
+correctly.
 
 Document roles (`epub:type`/`role`) are captured when present, with filename
 fallbacks for EPUBs that omit them. Source title/copyright/contents/colophon

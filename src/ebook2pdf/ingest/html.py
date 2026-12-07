@@ -109,6 +109,12 @@ def _title_and_label(heading: Tag | None, following: Tag | None) -> tuple[str, s
     label, title = heading_label(text)
     if label:
         return label, title
+    numeric = re.match(r"^(\d+)\s+(.+)$", text)
+    if numeric:
+        return f"Chapter {numeric.group(1)}", clean_heading(numeric.group(2))
+    part = re.match(r"^Part\s+(\d+)\s*[:\-—.]?\s*(.*)$", text, re.I)
+    if part and part.group(2):
+        return f"Part {part.group(1)}", clean_heading(part.group(2))
     return "", text
 
 
@@ -196,17 +202,25 @@ def document_role(soup: BeautifulSoup, source: str = "", *, infer_from_name: boo
 
 
 def _heading_text(heading: Tag) -> str:
+    generic = clean_heading(heading.get_text(" ", strip=True))
     label = heading.find(class_=HEADING_LABEL_CLASS_RE)
     title = heading.find(class_=HEADING_TITLE_CLASS_RE)
-    if label is not None or title is not None:
-        parts: list[str] = []
-        if label is not None:
-            parts.append(label.get_text(" ", strip=True))
-        if title is not None:
-            parts.append(title.get_text("", strip=True))
-        text = clean_heading(" ".join(part for part in parts if part))
+    if label is not None and title is not None:
+        text = clean_heading(
+            " ".join(
+                [
+                    label.get_text(" ", strip=True),
+                    title.get_text("", strip=True),
+                ]
+            )
+        )
+    elif title is not None:
+        title_text = title.get_text("", strip=True)
+        # A merged title span may contain only the label ("appendix B");
+        # keep the full heading text when the span is just its prefix.
+        text = generic if generic and title_text.lower() in generic.lower() else title_text
     else:
-        text = clean_heading(heading.get_text(" ", strip=True))
+        text = generic
     # PDF/EPUB converters sometimes split a word into adjacent spans, e.g.
     # "C HAPTER 1".  Rejoin a single capital followed by a capitalised word.
     return re.sub(r"\b([A-Z])\s+([A-Z]{2,})\b", r"\1\2", text)

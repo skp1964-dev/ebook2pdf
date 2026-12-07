@@ -292,8 +292,10 @@ than pretending the original layout can be recovered.
 
 Chapter titles are taken from the first real `h1` or `h2`, including headings
 nested inside EPUB 3 `<section>`/`<header>` wrappers. Structured publisher
-markup such as `chapnum`/`chaptitle` is understood, and split words are rejoined
-(`C HAPTER 3`, `Move ment` → `Chapter 3`, `Movement`).
+markup such as `chapnum`/`chaptitle` and Manning’s
+`chapter-title-numbering`/`chapter-title-text` is understood. Split words and
+numeric-only labels are repaired (`C HAPTER 3`, `Move ment`, `7` + title →
+`Chapter 3`, `Movement`, `Chapter 7`).
 
 The generated contents page is deliberately selective:
 

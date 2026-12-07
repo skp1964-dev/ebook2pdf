@@ -528,3 +528,42 @@ def test_source_contents_document_is_skipped() -> None:
         )
         == []
     )
+
+
+def test_manning_chapter_number_and_title_classes() -> None:
+    from bs4 import BeautifulSoup
+
+    from ebook2pdf.ingest.html import chapters_from_soup
+
+    soup = BeautifulSoup(
+        """<html><body>
+        <h1 class="readable-text-h1">
+          <span class="chapter-title-numbering"><span class="num-string">7</span></span>
+          <span class="chapter-title-text">Building robust agents with evaluation</span>
+        </h1>
+        <p>Body text.</p></body></html>""",
+        "lxml",
+    )
+    chapters = chapters_from_soup(soup, "Section 1", "chapter-7.html", allow_untitled=True)
+    assert len(chapters) == 1
+    assert chapters[0].label == "Chapter 7"
+    assert chapters[0].title == "Building robust agents with evaluation"
+    assert chapters[0].include_in_toc is True
+
+
+def test_manning_appendix_merged_title_keeps_heading_text() -> None:
+    from bs4 import BeautifulSoup
+
+    from ebook2pdf.ingest.html import chapters_from_soup
+
+    soup = BeautifulSoup(
+        """<html><body><h1 class="readable-text-h1">
+        <span class="chapter-title-merged">appendix B</span>
+        Node.js setup for local MCP servers</h1>
+        <p>Body text.</p></body></html>""",
+        "lxml",
+    )
+    chapters = chapters_from_soup(soup, "Section 1", "appendix-b.html")
+    assert len(chapters) == 1
+    assert chapters[0].label == "Appendix B"
+    assert chapters[0].title == "Node.js setup for local MCP servers"
