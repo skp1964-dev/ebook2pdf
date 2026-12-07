@@ -738,8 +738,11 @@ def _copyright_page(book: Book) -> str:
 
 
 def _toc(book: Book) -> str:
+    included = [chapter for chapter in book.chapters if chapter.include_in_toc]
+    if not included:
+        return ""
     rows = ['<nav class="toc-page"><h1>Contents</h1><ul>']
-    for chapter in book.chapters:
+    for chapter in included:
         display = f"{chapter.label} · {chapter.title}" if chapter.label else chapter.title
         rows.append(
             f'<li class="toc-l1"><a href="#{chapter.anchor}">'
@@ -773,10 +776,13 @@ def render_book(book: Book, output: Path, options: RenderOptions | None = None) 
             if chapter.label
             else ""
         )
-        body_parts.append(
-            f'<section class="chapter" id="{chapter.anchor}">'
+        heading = (
             f'<div class="chapter-head">{label}<h1>{html.escape(chapter.title)}</h1></div>'
-            f"{content}</section>"
+            if chapter.title
+            else (f'<div class="chapter-head">{label}</div>' if label else "")
+        )
+        body_parts.append(
+            f'<section class="chapter" id="{chapter.anchor}">{heading}{content}</section>'
         )
     book.code_blocks = all_blocks
 
@@ -830,7 +836,9 @@ def render_book(book: Book, output: Path, options: RenderOptions | None = None) 
 
             raise VerificationError(verification.summary())
 
-    toc_entries = 0 if options.no_toc else sum(1 + len(c.toc) for c in book.chapters)
+    toc_entries = (
+        0 if options.no_toc else sum(1 + len(c.toc) for c in book.chapters if c.include_in_toc)
+    )
     return RenderResult(
         pdf=output,
         pages=len(rendered.pages),

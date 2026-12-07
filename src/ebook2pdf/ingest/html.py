@@ -93,7 +93,7 @@ def _clean_fragment(root: Tag) -> None:
 def _title_and_label(heading: Tag | None, following: Tag | None) -> tuple[str, str]:
     if heading is None:
         return "", ""
-    text = clean_heading(heading.get_text(" ", strip=True))
+    text = _heading_text(heading)
     if (
         re.match(r"^Chapter\s+\d+$", text, re.I)
         and following is not None
@@ -120,31 +120,234 @@ def _fragment_html(nodes: list[Tag]) -> str:
     return holder.decode_contents().strip()
 
 
-def chapters_from_soup(soup: BeautifulSoup, fallback_title: str, source: str = "") -> list[Chapter]:
-    """Split a document at its top-level h1 (or h2) headings."""
+ROLE_SKIP = {"titlepage", "copyright-page", "toc", "colophon"}
+ROLE_NO_UNTITLED = {"dedication", "contributors", "acknowledgments", "preface", "foreword", "index"}
+ROLE_TOC = {
+    "chapter",
+    "part",
+    "appendix",
+    "preface",
+    "foreword",
+    "introduction",
+    "prologue",
+    "epilogue",
+    "afterword",
+}
+HEADING_LABEL_CLASS_RE = re.compile(r"(?:chapnum|chapter[-_]?number|chapternumber)", re.I)
+HEADING_TITLE_CLASS_RE = re.compile(r"(?:chaptitle|chapter[-_]?title|chaptertitle)", re.I)
+
+
+def document_role(soup: BeautifulSoup, source: str = "", *, infer_from_name: bool = False) -> str:
+    """Return the primary EPUB/HTML role for a spine document."""
+    roles: list[str] = []
+    candidates = []
+    if soup.body is not None:
+        candidates.append(soup.body)
+    candidates.extend(soup.find_all(["section", "article"]))
+    for node in candidates:
+        for key in ("epub:type", "{http://www.idpf.org/2007/ops}type", "role"):
+            value = node.get(key)
+            if not value:
+                continue
+            for token in str(value).split():
+                token = token.lower()
+                if token.startswith("doc-"):
+                    token = token[4:]
+                if token not in roles:
+                    roles.append(token)
+    for role in (
+        "titlepage",
+        "copyright-page",
+        "colophon",
+        "chapter",
+        "part",
+        "appendix",
+        "preface",
+        "foreword",
+        "introduction",
+        "prologue",
+        "epilogue",
+        "afterword",
+        "dedication",
+        "contributors",
+        "acknowledgments",
+        "toc",
+        "index",
+    ):
+        if role in roles:
+            return role
+    if infer_from_name and source:
+        stem = Path(source).stem.lower()
+        if stem in {"copyright", "copyright-page"} or "copyright" in stem:
+            return "copyright-page"
+        if stem in {"title", "titlepage"}:
+            return "titlepage"
+        if stem in {"toc", "contents"} or stem.endswith("contents"):
+            return "toc"
+        if "dedication" in stem:
+            return "dedication"
+        if "acknowledg" in stem:
+            return "acknowledgments"
+        if "preface" in stem:
+            return "preface"
+        if stem == "index":
+            return "index"
+    return ""
+
+
+def _heading_text(heading: Tag) -> str:
+    label = heading.find(class_=HEADING_LABEL_CLASS_RE)
+    title = heading.find(class_=HEADING_TITLE_CLASS_RE)
+    if label is not None or title is not None:
+        parts: list[str] = []
+        if label is not None:
+            parts.append(label.get_text(" ", strip=True))
+        if title is not None:
+            parts.append(title.get_text("", strip=True))
+        text = clean_heading(" ".join(part for part in parts if part))
+    else:
+        text = clean_heading(heading.get_text(" ", strip=True))
+    # PDF/EPUB converters sometimes split a word into adjacent spans, e.g.
+    # "C HAPTER 1".  Rejoin a single capital followed by a capitalised word.
+    return re.sub(r"\b([A-Z])\s+([A-Z]{2,})\b", r"\1\2", text)
+
+
+def is_spurious_front_title(title: str) -> bool:
+    text = title.strip()
+    return bool(
+        re.fullmatch(
+            r"(?:(?:brief\s+)?(?:table\s+of\s+)?contents|da?isclaimer)"
+            r"(?:\s*\([^)]*\))?",
+            text,
+            re.I,
+        )
+    )
+
+
+def is_toc_worthy(title: str, label: str, role: str) -> bool:
+    if role:
+        return role in ROLE_TOC
+    if label:
+        return True
+    text = title.strip()
+    if re.match(r"^(?:chapter|part|appendix)\b", text, re.I):
+        return True
+    return bool(re.match(r"^\d+(?:\.\d+)*[.)]?\s+\S", text))
+
+
+def _title_from_blocks(container: Tag) -> tuple[str, str, list[Tag]]:
+    """Recover a removed chapter title from the first title-like paragraphs."""
+    blocks = [
+        node
+        for node in container.find_all(["p", "h2", "h3"])
+        if norm_space(node.get_text(" ", strip=True))
+    ]
+    if not blocks:
+        return "", "", []
+    first = blocks[0]
+    text = norm_space(first.get_text(" ", strip=True))
+    match = re.match(
+        r"^(Chapter|Appendix|Part)\s+([0-9A-Z]+)\s*(?:[:\-—.]\s*)?(.*)$",
+        text,
+        re.I,
+    )
+    if match is None:
+        return "", "", []
+    kind, number, rest = match.groups()
+    label = f"{kind.title()} {number.upper() if kind.lower() == 'appendix' else number}"
+    title = clean_heading(rest)
+    used = [first]
+    if not title and len(blocks) > 1:
+        candidate = blocks[1]
+        candidate_text = norm_space(candidate.get_text(" ", strip=True))
+        if candidate_text and len(candidate_text) < 160:
+            title = clean_heading(candidate_text)
+            used.append(candidate)
+    return label, title, used if title else []
+
+
+def chapters_from_soup(
+    soup: BeautifulSoup,
+    fallback_title: str,
+    source: str = "",
+    *,
+    role: str = "",
+    allow_untitled: bool = True,
+    use_fallback_title: bool = True,
+) -> list[Chapter]:
+    """Split a document at its top-level h1 (or h2) headings.
+
+    Nested chapter sections (common in EPUB 3) are handled by finding the first
+    real heading recursively.  Synthetic/untitled sections are skipped for
+    EPUBs unless the caller explicitly allows them.
+    """
     container = _pick_container(soup)
     _remove_chrome(container)
+    if role in ROLE_SKIP:
+        return []
+    include_in_toc = role in ROLE_TOC if role else True
     children = [el for el in container.find_all(recursive=False) if isinstance(el, Tag)]
 
     starts = [i for i, el in enumerate(children) if el.name == "h1"]
     if not starts:
         starts = [i for i, el in enumerate(children) if el.name == "h2"]
+
     if not starts:
+        heading = container.find("h1") or container.find("h2")
+        if heading is not None:
+            label, title = _title_and_label(heading, None)
+            heading.extract()
+            if not title:
+                extra_label, extra_title, extra_nodes = _title_from_blocks(container)
+                if extra_title:
+                    label = extra_label or label
+                    title = extra_title
+                    for node in extra_nodes:
+                        node.extract()
+            html = _fragment_html(list(children) or [container])
+            if not title:
+                title = fallback_title if use_fallback_title and allow_untitled else ""
+            if not title and role in ROLE_NO_UNTITLED:
+                return []
+            if is_spurious_front_title(title):
+                return []
+            if not html:
+                return []
+            return [
+                Chapter(
+                    title=title,
+                    label=label,
+                    html=html,
+                    source=source,
+                    include_in_toc=include_in_toc and is_toc_worthy(title, label, role),
+                )
+            ]
+        if not allow_untitled or role in ROLE_NO_UNTITLED:
+            return []
         text = norm_space(container.get_text(" ", strip=True))
         if not text:
             return []
         html = _fragment_html(list(children) or [container])
-        return [Chapter(title=fallback_title, html=html, source=source)]
+        title = fallback_title if use_fallback_title and allow_untitled else ""
+        return [
+            Chapter(
+                title=title,
+                html=html,
+                source=source,
+                include_in_toc=include_in_toc and bool(title),
+            )
+        ]
 
     chapters: list[Chapter] = []
     prefix = children[: starts[0]]
     prefix_text = norm_space(" ".join(el.get_text(" ", strip=True) for el in prefix))
-    if prefix_text:
+    if prefix_text and allow_untitled:
         chapters.append(
             Chapter(
                 title="Front Matter",
                 html=_fragment_html(prefix),
                 source=source,
+                include_in_toc=False,
             )
         )
 
@@ -155,12 +358,23 @@ def chapters_from_soup(soup: BeautifulSoup, fallback_title: str, source: str = "
         following = segment[1] if len(segment) > 1 and segment[1].name in ("h2", "h3") else None
         label, title = _title_and_label(heading, following)
         consumed = 2 if following is not None and label.startswith(("Chapter", "Appendix")) else 1
-        if si == 0 and not label and not title:
-            title = fallback_title
-        title = title or fallback_title
+        if not title:
+            title = fallback_title if use_fallback_title and allow_untitled else ""
+        if not title and role in ROLE_NO_UNTITLED:
+            continue
+        if is_spurious_front_title(title):
+            continue
         html = _fragment_html(segment[consumed:])
         if html:
-            chapters.append(Chapter(title=title, label=label, html=html, source=source))
+            chapters.append(
+                Chapter(
+                    title=title,
+                    label=label,
+                    html=html,
+                    source=source,
+                    include_in_toc=include_in_toc and is_toc_worthy(title, label, role),
+                )
+            )
     return chapters
 
 
@@ -180,7 +394,7 @@ def _read_path(
     fallback = title or norm_space(
         (soup.find("title").get_text() if soup.find("title") else "") or path.stem
     )
-    chapters = chapters_from_soup(soup, fallback, str(path))
+    chapters = chapters_from_soup(soup, fallback, str(path), role=document_role(soup))
     book = Book(
         title=title or fallback,
         author=author,
@@ -220,7 +434,7 @@ def read_html(
                 (soup.find("title").get_text() if soup.find("title") else "")
                 or source.rstrip("/").rsplit("/", 1)[-1]
             )
-            chapters = chapters_from_soup(soup, fallback, source)
+            chapters = chapters_from_soup(soup, fallback, source, role=document_role(soup))
             return Book(
                 title=title or fallback,
                 author=author,

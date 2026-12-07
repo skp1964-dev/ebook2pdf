@@ -14,7 +14,13 @@ from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
 from ebooklib import epub
 
 from ..model import Book
-from .html import chapters_from_soup
+from .html import (
+    ROLE_SKIP,
+    chapters_from_soup,
+    document_role,
+    is_spurious_front_title,
+    is_toc_worthy,
+)
 from .repair import Repairer
 from .text import norm_space
 
@@ -360,8 +366,15 @@ def read_epub(
         book.add_warning(
             "PDF-derived EPUB detected; reconstructing code blocks, bullets and chapters."
         )
+        roles = {name: document_role(soup, name, infer_from_name=True) for name, soup in docs}
         repairer = Repairer()
-        book.chapters = repairer.parse(docs)
+        repaired = repairer.parse(docs)
+        for chapter in repaired:
+            role = roles.get(chapter.source, "")
+            if role in ROLE_SKIP or is_spurious_front_title(chapter.title):
+                continue
+            chapter.include_in_toc = is_toc_worthy(chapter.title, chapter.label, role)
+            book.chapters.append(chapter)
         book.warnings.extend(repairer.warnings)
         book.source_format = "pdf-epub"
     else:
@@ -370,7 +383,14 @@ def read_epub(
             title_tag = soup.find("title")
             if title_tag and title_tag.get_text(strip=True):
                 fallback = title_tag.get_text(" ", strip=True)
-            chapters = chapters_from_soup(soup, fallback, name)
+            chapters = chapters_from_soup(
+                soup,
+                fallback,
+                name,
+                role=document_role(soup, name, infer_from_name=True),
+                allow_untitled=True,
+                use_fallback_title=False,
+            )
             book.chapters.extend(chapters)
         if not docs:
             book.add_warning("EPUB spine contained no readable documents.")

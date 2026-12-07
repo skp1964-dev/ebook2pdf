@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Document title | ebook2pdf Design |
-| Document version | 1.7 |
+| Document version | 1.8 |
 | Application version | 0.1.0 |
 | Status | Current |
 | Last updated | 2026-12-07 |
@@ -29,6 +29,7 @@ can be reviewed without forcing an application release.
 | 1.5 | 0.1.0 | 2026-12-07 | Added Packt, BPB and Rheinwerk layout templates. |
 | 1.6 | 0.1.0 | 2026-12-07 | Publisher/style auto-detection and GUI Auto option. |
 | 1.7 | 0.1.0 | 2026-12-07 | Added Wiley, CRC Press, IOP, Leanpub and Zavora templates and detection. |
+| 1.8 | 0.1.0 | 2026-12-07 | Prune synthetic sections, source contents pages and front-matter ToC entries. |
 
 ---
 
@@ -279,6 +280,25 @@ classDiagram
 ---
 
 ## 6. Ingestion and repair
+
+### Chapter and contents heuristics
+
+EPUB 3 often nests the real heading inside `<section><header><h1>`. The reader
+first looks for direct-child `h1`/`h2` headings, then falls back to the first
+nested heading. Structured classes such as `chapnum`/`chaptitle` are read
+separately so split words and letter-spaced labels reconstruct correctly.
+
+Document roles (`epub:type`/`role`) are captured when present, with filename
+fallbacks for EPUBs that omit them. Source title/copyright/contents/colophon
+documents are skipped. About/acknowledgements/contributors/index documents may
+render as front/back matter but are excluded from the generated contents.
+`Chapter.include_in_toc` controls the generated contents page; entries without a
+trustworthy title are rendered unheaded and excluded. No synthetic
+“Section N” title is created.
+
+PDF-derived repair uses the same title/role filtering on its reconstructed
+chapters.
+
 
 **UML activity diagram.** The decision tree is deliberately ordered: repair
 only when the PDF-converter signature is present, otherwise preserve publisher

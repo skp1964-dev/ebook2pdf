@@ -288,7 +288,27 @@ than pretending the original layout can be recovered.
 
 ---
 
-## 5. Layouts
+## 5. Chapter and contents detection
+
+Chapter titles are taken from the first real `h1` or `h2`, including headings
+nested inside EPUB 3 `<section>`/`<header>` wrappers. Structured publisher
+markup such as `chapnum`/`chaptitle` is understood, and split words are rejoined
+(`C HAPTER 3`, `Move ment` → `Chapter 3`, `Movement`).
+
+The generated contents page is deliberately selective:
+
+- source title pages, copyright pages, source contents pages and colophons are
+  not rendered as chapters;
+- entries that are only “Section 1”, “Section 2”, etc. are never synthesized;
+- about-the-author/reviewer, acknowledgements, contributors and index pages are
+  rendered without appearing in the generated contents;
+- chapter, part, appendix and preface entries are included;
+- untitled sections are rendered without a heading and are excluded from the
+  generated contents.
+
+This avoids duplicate contents pages and empty “Section” headings.
+
+## 6. Layouts
 
 ### Manning
 
@@ -360,7 +380,7 @@ can be retried with another template. All layouts use:
 
 ---
 
-## 6. What happens to a PDF-derived EPUB
+## 7. What happens to a PDF-derived EPUB
 
 The repair pass recognises:
 
@@ -419,7 +439,7 @@ Dense index navigation rows can wrap instead of forming one unbreakable line.
 If an EPUB manifest lists files that are absent from the archive, ebook2pdf
 reads a sanitized copy and records a warning instead of aborting.
 
-## 7. Code attachments
+## 8. Code attachments
 
 `--attachments` embeds each code panel as a real file and adds one
 `code_examples.zip` containing every listing and a README index.
@@ -435,7 +455,7 @@ mechanism.
 
 ---
 
-## 8. Agentic repair and the optional model pass
+## 9. Agentic repair and the optional model pass
 
 Two levels of model assistance are available.
 
@@ -489,7 +509,7 @@ with a **Load feedback file…** button.
 
 ---
 
-## 9. MCP / agent-shell mode
+## 10. MCP / agent-shell mode
 
 For a full agent shell, use the optional MCP server rather than embedding a
 second agent loop:
@@ -506,7 +526,7 @@ loop; ebook2pdf supplies deterministic pipeline tools. `inspect_book`,
 available. See `doc/MCP.md` for the configuration reference and
 `doc/MCP-TUTORIAL.md` for a step-by-step tutorial with examples.
 
-## 10. Verification
+## 11. Verification
 
 Every `convert` run verifies the generated PDF by default. The report includes:
 
@@ -533,7 +553,7 @@ accepts explicit margins.
 
 ---
 
-## 11. Round-trip testing
+## 12. Round-trip testing
 
 `ebook2pdf roundtrip` measures source-to-PDF fidelity:
 
@@ -546,7 +566,7 @@ directory fixtures. It does not require network access.
 
 ---
 
-## 12. Work directories
+## 13. Work directories
 
 By default, intermediate HTML and assets are written to a temporary directory
 and deleted afterwards. Use `--keep-work` or `--work-dir` to inspect them. The
@@ -555,7 +575,7 @@ browser or inspect the generated CSS.
 
 ---
 
-## 13. Troubleshooting
+## 14. Troubleshooting
 
 **`ebook-convert` not found**
 
@@ -600,7 +620,7 @@ double-click for the note window; the note contains the saving instructions.
 
 ---
 
-## 14. Exit codes
+## 15. Exit codes
 
 | Code | Meaning |
 |------|---------|
@@ -610,7 +630,7 @@ double-click for the note window; the note contains the saving instructions.
 
 ---
 
-## 15. Environment variables
+## 16. Environment variables
 
 | Variable | Purpose |
 |----------|---------|
@@ -626,7 +646,7 @@ The project’s `mise.toml` loads `.env` automatically when using
 
 ---
 
-## 16. Debian packaging
+## 17. Debian packaging
 
 ```bash
 mise run deb
@@ -639,7 +659,7 @@ documentation. A source package can be built with `dpkg-buildpackage -S`.
 
 ---
 
-## 17. Limits
+## 18. Limits
 
 - Source truncations cannot be reconstructed.
 - PDF→EPUB through Calibre is convenience, not fidelity.
@@ -650,6 +670,6 @@ documentation. A source package can be built with `dpkg-buildpackage -S`.
 
 ---
 
-## 18. License
+## 19. License
 
 MIT. See `LICENSE` and `debian/copyright`.

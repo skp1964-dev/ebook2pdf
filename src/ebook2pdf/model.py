@@ -28,6 +28,7 @@ class Chapter:
     source: str = ""
     anchor: str = ""
     toc: list[TocEntry] = field(default_factory=list)
+    include_in_toc: bool = True
 
     def text(self) -> str:
         """Return visible text, mainly for round-trip checks."""
@@ -76,5 +77,7 @@ class Book:
 
     def iter_toc(self) -> Iterable[TocEntry]:
         for chapter in self.chapters:
+            if not chapter.include_in_toc:
+                continue
             yield TocEntry(1, chapter.title, chapter.anchor)
             yield from chapter.toc

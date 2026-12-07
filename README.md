@@ -16,7 +16,8 @@ WeasyPrint.
   and Zavora inspired. All are unbranded.
 - **Output:** A4/Letter/Legal PDF with a cover, title page, linked table of
   contents with real page numbers, running footers, code panels, tables and
-  notes.
+  notes. Source title pages, source contents pages and synthetic “Section N”
+  placeholders are not copied into the generated contents.
 - **Figures:** publisher figures and images are capped to the text width,
   keep their aspect ratio and are centred; oversized media is reported by page.
 - **Equations:** display equations are centred and their numbers are justified

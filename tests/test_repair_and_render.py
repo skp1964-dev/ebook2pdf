@@ -408,3 +408,123 @@ def test_pipeline_auto_detects_style(normal_epub: Path, tmp_path: Path) -> None:
     )
     assert explicit.style is Style.OREILLY
     assert explicit.style_auto is False
+
+
+def test_nested_epub_heading_and_toc_roles() -> None:
+    from bs4 import BeautifulSoup
+
+    from ebook2pdf.ingest.html import chapters_from_soup, document_role
+    from ebook2pdf.model import Book, Chapter
+    from ebook2pdf.render.html import _toc
+
+    chapter_html = """<html><body>
+    <section epub:type="chapter"><header>
+      <h1 class="chaplabel">
+        <span class="chapnum"><span>C</span><span class="chsmall">HAPTER</span><span> 3</span></span>
+        <span class="chaptitle"><span>Move</span><span>ment Classification</span></span>
+      </h1>
+    </header><p>Chapter body.</p><h2>Introduction</h2></section>
+    </body></html>"""
+    chapter_soup = BeautifulSoup(chapter_html, "lxml")
+    chapters = chapters_from_soup(
+        chapter_soup,
+        "Section 2",
+        "ch03.xhtml",
+        role=document_role(chapter_soup),
+        allow_untitled=False,
+    )
+    assert len(chapters) == 1
+    assert chapters[0].label == "Chapter 3"
+    assert chapters[0].title == "Movement Classification"
+    assert chapters[0].include_in_toc is True
+
+    toc_soup = BeautifulSoup(
+        '<html><body><section epub:type="toc"><h1>Table of Contents</h1>'
+        "<p>Contents body.</p></section></body></html>",
+        "lxml",
+    )
+    assert (
+        chapters_from_soup(
+            toc_soup,
+            "Section 1",
+            "contents.xhtml",
+            role=document_role(toc_soup),
+            allow_untitled=False,
+        )
+        == []
+    )
+
+    index_soup = BeautifulSoup(
+        '<html><body><section epub:type="index"><h1>Index</h1><p>A</p></section></body></html>',
+        "lxml",
+    )
+    index_chapters = chapters_from_soup(
+        index_soup,
+        "Section 18",
+        "index.xhtml",
+        role=document_role(index_soup),
+        allow_untitled=False,
+    )
+    assert len(index_chapters) == 1
+    assert index_chapters[0].include_in_toc is False
+
+    book = Book(
+        title="Test",
+        chapters=[
+            Chapter(title="Front Matter", html=""),
+            Chapter(title="Body", label="Chapter 1", html=""),
+        ],
+    )
+    book.chapters[0].include_in_toc = False
+    toc = _toc(book)
+    assert "Front Matter" not in toc
+    assert "Chapter 1 · Body" in toc
+
+
+def test_empty_heading_recovers_title_from_blocks() -> None:
+    from bs4 import BeautifulSoup
+
+    from ebook2pdf.ingest.html import chapters_from_soup
+
+    soup = BeautifulSoup(
+        """<html><body><div>
+        <h1></h1>
+        <p>Chapter 7</p>
+        <p>Advanced Routing</p>
+        <p>Body text.</p>
+        </div></body></html>""",
+        "lxml",
+    )
+    chapters = chapters_from_soup(
+        soup,
+        "Section 2",
+        "chapter.xhtml",
+        allow_untitled=True,
+        use_fallback_title=False,
+    )
+    assert len(chapters) == 1
+    assert chapters[0].label == "Chapter 7"
+    assert chapters[0].title == "Advanced Routing"
+    assert chapters[0].include_in_toc is True
+
+
+def test_source_contents_document_is_skipped() -> None:
+    from bs4 import BeautifulSoup
+
+    from ebook2pdf.ingest.html import chapters_from_soup
+
+    soup = BeautifulSoup(
+        "<html><body><section><h1>Table of Contents</h1>"
+        "<p>1. Introduction</p></section></body></html>",
+        "lxml",
+    )
+    assert (
+        chapters_from_soup(
+            soup,
+            "Section 1",
+            "contents.xhtml",
+            allow_untitled=True,
+            use_fallback_title=False,
+        )
+        == []
+    )
