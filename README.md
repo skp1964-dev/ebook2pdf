@@ -31,7 +31,7 @@ WeasyPrint.
   `debian/control`.
 - **Calibre** (`ebook-convert`) for MOBI/AZW3/DOCX/ODT/RTF/TXT/PDF inputs.
 - **Pandoc** is optional; the built-in Markdown and Calibre paths do not need it.
-- Tk (`python3-tk`) only for `ebook2pdf gui`.
+- PySide6 is the preferred GUI (`uv sync --extra gui`); Tk (`python3-tk`) is the fallback.
 
 ## Install and run
 
@@ -40,6 +40,9 @@ cd /home/sysadmin/Projects/00-local/ebook2pdf
 mise trust
 mise install
 uv sync
+
+# Optional PySide6 GUI (otherwise Tk fallback is used)
+uv sync --extra gui
 
 # Run from the checkout
 uv run ebook2pdf --help
@@ -98,7 +101,7 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `doctor` | Check Python, libraries, Calibre, Pandoc, packaging tools and LLM/agent reachability. |
 | `help` | Show the main help or one command's help (`ebook2pdf help convert`). |
 | `userguide` | Show the complete guide through `$PAGER` (`--no-pager` prints it). |
-| `gui` | Launch the Tk front end over the same pipeline. |
+| `gui` | Launch the PySide6 GUI (Tk fallback) over the same pipeline. |
 | `version` | Print version and platform details. |
 
 ### `convert` options
@@ -150,7 +153,8 @@ is written beside its source. `--output`, `--title`, `--author`, `--cover` and
 `--work-dir` are single-book options.
 
 The GUI supports the same workflow: add several files or folders, choose an
-optional output folder, and press **Convert all**.
+optional output folder, and press **Convert all**. PySide6 is preferred; use
+`--backend tk` to force Tk or `--backend qt` to require PySide6.
 
 ## Styles
 
@@ -294,7 +298,9 @@ src/ebook2pdf/
   AGENT_GUIDE.md    packaged fallback guide
   verify.py         margin/media checks
   roundtrip.py      source vs PDF coverage
-  gui.py            Tk front end, single and batch
+  gui.py            backend selection (PySide6 first, Tk fallback)
+  qt_gui.py         PySide6 front end, single and batch
+  tk_gui.py         Tk front end, single and batch
   styles/           manning.css, oreilly.css
 tests/              unit, repair, render, round-trip, CLI tests
 debian/             Debian source packaging
@@ -307,7 +313,7 @@ docs/               design and testing notes
   cannot be recovered and are left untouched.
 - WeasyPrint has no JavaScript. A true one-click save button is not portable,
   which is why attachments are used.
-- The GUI is intentionally small; the CLI is the primary interface.
+- The GUI is intentionally small; PySide6 is preferred, Tk is the fallback, and the CLI remains primary.
 - Calibre’s PDF→EPUB conversion is not a layout reconstruction tool. It is a
   convenience path, not a promise of fidelity.
 

@@ -6,6 +6,7 @@ import importlib.metadata
 import platform
 import sys
 from dataclasses import dataclass
+from importlib.util import find_spec
 
 from .config import SUPPORTED_EXTENSIONS, executable
 from .llm import LLMClient
@@ -57,6 +58,22 @@ def checks() -> list[Check]:
             "Output fonts",
             executable("fc-list") is not None,
             "fontconfig available" if executable("fc-list") else "fontconfig not found",
+        )
+    )
+    result.append(
+        Check(
+            "GUI (PySide6)",
+            find_spec("PySide6") is not None,
+            "PySide6 available"
+            if find_spec("PySide6") is not None
+            else "optional — uv sync --extra gui / python3-pyside6.qtwidgets",
+        )
+    )
+    result.append(
+        Check(
+            "GUI (Tk)",
+            find_spec("tkinter") is not None,
+            "tkinter available" if find_spec("tkinter") is not None else "optional",
         )
     )
     result.append(

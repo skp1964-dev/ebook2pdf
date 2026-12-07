@@ -20,7 +20,7 @@ Requirements:
 - WeasyPrint and its native libraries (Pango, cairo, gdk-pixbuf) on Linux.
 - Calibre (`ebook-convert`) for MOBI/AZW3/DOCX/ODT/RTF/TXT/PDF/CBZ inputs.
 - Pandoc is optional.
-- Tk (`python3-tk`) is needed only for the GUI.
+- PySide6 is the preferred GUI (`uv sync --extra gui`); Tk (`python3-tk`) is the fallback.
 
 From the project checkout:
 
@@ -29,6 +29,7 @@ cd /home/sysadmin/Projects/00-local/ebook2pdf
 mise trust
 mise install
 uv sync
+uv sync --extra gui        # optional PySide6 GUI
 uv run ebook2pdf --help
 ```
 
@@ -212,9 +213,11 @@ Shows this complete guide. It uses the system pager when available.
 
 ### `gui`
 
-Launches the Tk front end. It supports multiple selected files/folders, an
-optional output directory, layout, code attachments, verification and optional
-LLM/agent passes. The CLI and GUI share the same pipeline.
+Launches the GUI. PySide6 is preferred; if it is not installed, Tk is used.
+`--backend qt` requires PySide6, `--backend tk` forces Tk. The window supports
+multiple selected files/folders, an optional output directory, layout, code
+attachments, verification and optional LLM/agent passes. The CLI and GUI share
+the same pipeline.
 
 ### `version`
 
@@ -481,7 +484,7 @@ documentation. A source package can be built with `dpkg-buildpackage -S`.
 - Source truncations cannot be reconstructed.
 - PDF→EPUB through Calibre is convenience, not fidelity.
 - WeasyPrint has no JavaScript; attachments are the portable save mechanism.
-- The GUI is intentionally small; the CLI is the primary interface.
+- The GUI is intentionally small; PySide6 is preferred, Tk is the fallback, and the CLI remains primary.
 - Publisher-specific CSS is intentionally discarded in favour of a consistent
   book layout.
 

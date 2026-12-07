@@ -55,6 +55,12 @@ def test_batch_continues_after_failure(markdown_book: Path, tmp_path: Path) -> N
     assert (output_dir / "notes.pdf").exists()
 
 
+def test_gui_backend_help() -> None:
+    result = runner.invoke(app, ["gui", "--help"])
+    assert result.exit_code == 0
+    assert "--backend" in result.stdout
+
+
 def test_agent_help() -> None:
     result = runner.invoke(app, ["agent", "--help"])
     assert result.exit_code == 0

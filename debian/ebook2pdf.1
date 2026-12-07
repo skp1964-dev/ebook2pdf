@@ -50,7 +50,11 @@ List supported input extensions.
 Describe the built-in layouts.
 .TP
 .B gui
-Launch the optional Tk GUI.
+Launch the optional GUI. PySide6 is preferred; Tk is the fallback. Use
+.B --backend qt
+or
+.B --backend tk
+to force a backend.
 .SH EXAMPLES
 .PP
 .nf

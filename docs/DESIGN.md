@@ -143,9 +143,12 @@ remains the authority.
 
 ## GUI
 
-The Tk GUI is a thin wrapper around `pipeline.convert()` running in a worker
-thread. It exposes input/output, style, attachments, verification and optional
-LLM. It is deliberately not a second implementation.
+`gui.py` selects the backend: PySide6 is preferred, Tk is the fallback.
+`qt_gui.py` uses a `QThread` and queued signals for batch conversion; `tk_gui.py`
+uses a worker thread and a queue polled by the Tk main loop. Both expose the
+same inputs (multi-select), output directory, style, attachments, verification
+and optional LLM/agent passes, and both call `pipeline.convert_many()`. They are
+not a second implementation.
 
 ## Packaging
 

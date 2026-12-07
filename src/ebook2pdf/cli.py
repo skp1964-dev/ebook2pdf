@@ -418,12 +418,19 @@ def doctor_command() -> None:
 
 
 @_command("gui")
-def gui_command() -> None:
-    """Launch the Tk GUI (same pipeline as the CLI)."""
+def gui_command(
+    backend: str = typer.Option(
+        "auto",
+        "--backend",
+        "-b",
+        help="GUI backend: auto (Qt if installed, else Tk), qt, or tk.",
+    ),
+) -> None:
+    """Launch the GUI (PySide6 preferred, Tk fallback)."""
     from .gui import launch_gui
 
     try:
-        launch_gui()
+        launch_gui(backend)
     except Exception as exc:
         _fail(str(exc))
 
