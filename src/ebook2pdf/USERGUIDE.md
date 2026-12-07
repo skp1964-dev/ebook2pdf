@@ -6,8 +6,11 @@ were produced by a PDF extractor or a lossy ebook converter: code split into
 one paragraph per visual line, bullets represented by `●`, headings demoted
 to paragraphs, and publisher CSS that no longer makes sense.
 
-The default layout is Manning “in Action” inspired. `--style oreilly`, `packt`,
-`bpb` or `rheinwerk` selects another layout. None carries publisher branding.
+By default `--style auto` detects the publisher from embedded metadata (with
+title, author, filename and remaining metadata as fallbacks) and selects
+Manning, O’Reilly, Packt, BPB or Rheinwerk. If detection fails, Manning is
+used. An explicit `--style` always wins. None of the layouts carries publisher
+branding.
 
 ---
 
@@ -100,7 +103,7 @@ Options:
 | `-o, --output PATH` | Destination PDF. Single input only. Default: input stem + `.pdf`. |
 | `-O, --output-dir PATH` | Directory for batch outputs (or one input's named output). |
 | `--fail-fast` | Stop a batch at the first failure. |
-| `-s, --style manning|oreilly|packt|bpb|rheinwerk` | Page layout. Default: `manning`. |
+| `-s, --style auto|manning|oreilly|packt|bpb|rheinwerk` | Page layout. Default: `auto`. |
 | `--page-size A4|Letter|Legal` | Paper size. Default: `A4`. |
 | `--toc-depth 1..3` | Contents depth. Default: `2`. |
 | `--attachments/--no-attachments` | Embed each code panel and one ZIP. Default: off. |
@@ -291,7 +294,8 @@ than pretending the original layout can be recovered.
 
 Sans-serif body, blue accents, chapter label above the title, light code
 panels with a blue edge, ruled tables, note blocks and a running footer.
-No Manning branding is used.
+No Manning branding is used. This is the fallback when auto-detection finds
+no known publisher.
 
 ### O’Reilly
 
@@ -316,7 +320,8 @@ Serif body, sans-serif headings, deep blue/orange accents, left-aligned title
 page, blue-edged code panels and cool note blocks. No Rheinwerk branding is
 used.
 
-All layouts use:
+The GUI style selector defaults to **auto** and logs the style selected for
+each book. All layouts use:
 
 - justified prose with hyphenation;
 - a small body inset so justified glyphs cannot cross the border;

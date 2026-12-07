@@ -39,8 +39,8 @@ app = typer.Typer(
     context_settings=HELP_CONTEXT,
     help=(
         "Convert ebooks of most formats into cleaned-up, well-formatted PDFs.\n\n"
-        "Default layout is Manning 'in Action' inspired; use --style oreilly, "
-        "packt, bpb or rheinwerk for other unbranded layouts.\n\n"
+        "By default the layout is detected from publisher metadata; use --style "
+        "manning, oreilly, packt, bpb or rheinwerk to override it.\n\n"
         "Examples:\n"
         "  [bold]ebook2pdf convert book.epub[/bold]\n"
         "  [bold]ebook2pdf convert book.epub -o book.pdf --style packt --attachments[/bold]\n"
@@ -59,12 +59,14 @@ def _fail(message: str, code: int = 1) -> None:
     raise typer.Exit(code)
 
 
-def _style(value: str) -> Style:
+def _style(value: str) -> Style | None:
+    if value.strip().lower() in {"", "auto"}:
+        return None
     try:
         return Style(value.lower())
     except ValueError:
         names = ", ".join(style.value for style in Style)
-        raise typer.BadParameter(f"style must be one of: {names}") from None
+        raise typer.BadParameter(f"style must be one of: auto, {names}") from None
 
 
 def _page_size(value: str) -> PageSize:
@@ -151,7 +153,8 @@ def _run_conversion(
             _fail(str(exc))
         console.print(f"[bold green]PDF written:[/bold green] {result.pdf}")
         console.print(
-            f"  {result.render.pages} pages · {result.render.toc_entries} ToC entries · "
+            f"  style: {result.style.value} · {result.render.pages} pages · "
+            f"{result.render.toc_entries} ToC entries · "
             f"{len(result.render.code_blocks)} code blocks · {result.elapsed:.1f}s"
         )
         if result.workdir.exists() and (keep_work or work_dir):
@@ -169,7 +172,8 @@ def _run_conversion(
         if item.ok and item.result is not None:
             console.print(
                 f"  [green]OK[/green] {item.output} "
-                f"({item.result.render.pages} pages, {item.elapsed:.1f}s)"
+                f"(style={item.result.style.value}, {item.result.render.pages} pages, "
+                f"{item.elapsed:.1f}s)"
             )
             for warning in item.result.warnings:
                 console.print(f"  [yellow]warning:[/yellow] {warning}")
@@ -226,7 +230,10 @@ def convert_command(
         False, "--fail-fast", help="Stop batch conversion at the first failure."
     ),
     style: str = typer.Option(
-        "manning", "--style", "-s", help="manning, oreilly, packt, bpb or rheinwerk."
+        "auto",
+        "--style",
+        "-s",
+        help="auto (default), manning, oreilly, packt, bpb or rheinwerk.",
     ),
     page_size: str = typer.Option("A4", "--page-size", help="A4, Letter or Legal."),
     toc_depth: int = typer.Option(2, "--toc-depth", min=1, max=3, help="Contents depth (1-3)."),
@@ -377,7 +384,9 @@ def roundtrip_command(
     source: str = typer.Argument(..., help="Input book."),
     output: Path | None = typer.Option(None, "--output", "-o", help="Keep the test PDF here."),
     style: str = typer.Option(
-        "manning", "--style", help="manning, oreilly, packt, bpb or rheinwerk."
+        "auto",
+        "--style",
+        help="auto (default), manning, oreilly, packt, bpb or rheinwerk.",
     ),
     min_text: float = typer.Option(0.95, "--min-text", help="Required source-token coverage."),
     min_code: float = typer.Option(0.90, "--min-code", help="Required code-block coverage."),
@@ -497,7 +506,10 @@ def agent_command(
     ),
     fail_fast: bool = typer.Option(False, "--fail-fast"),
     style: str = typer.Option(
-        "manning", "--style", "-s", help="manning, oreilly, packt, bpb or rheinwerk."
+        "auto",
+        "--style",
+        "-s",
+        help="auto (default), manning, oreilly, packt, bpb or rheinwerk.",
     ),
     page_size: str = typer.Option("A4", "--page-size", help="A4, Letter or Legal."),
     toc_depth: int = typer.Option(2, "--toc-depth", min=1, max=3),

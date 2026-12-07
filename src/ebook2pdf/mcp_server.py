@@ -56,12 +56,14 @@ def _tool[F: Callable[..., Any]](fn: F) -> F:
     return cast(F, mcp.tool()(wrapper))
 
 
-def _style(value: str) -> Style:
+def _style(value: str) -> Style | None:
+    if value.strip().lower() in {"", "auto"}:
+        return None
     try:
         return Style(value.lower())
     except ValueError:
         names = ", ".join(style.value for style in Style)
-        raise ValueError(f"style must be one of: {names}") from None
+        raise ValueError(f"style must be one of: auto, {names}") from None
 
 
 def _page_size(value: str) -> PageSize:
@@ -75,6 +77,7 @@ def _book_summary(book: Book) -> dict:
     return {
         "title": book.title,
         "author": book.author,
+        "publisher": book.publisher,
         "language": book.language,
         "format": book.source_format,
         "chapters": [
@@ -94,6 +97,7 @@ def _result_summary(result) -> dict:
     verification = result.render.verification
     return {
         "ok": True,
+        "style": result.style.value,
         "pdf": str(result.pdf),
         "pages": result.render.pages,
         "toc_entries": result.render.toc_entries,
@@ -185,7 +189,7 @@ def read_chapter(source: str, chapter: int = 1, max_chars: int = 8000) -> dict:
 def convert_book(
     source: str,
     output: str | None = None,
-    style: str = "manning",
+    style: str = "auto",
     page_size: str = "A4",
     toc_depth: int = 2,
     attachments: bool = False,
@@ -223,7 +227,7 @@ def convert_book(
 def convert_batch(
     sources: list[str],
     output_dir: str | None = None,
-    style: str = "manning",
+    style: str = "auto",
     page_size: str = "A4",
     toc_depth: int = 2,
     attachments: bool = False,
@@ -262,6 +266,7 @@ def convert_batch(
                 "ok": item.ok,
                 "error": item.error,
                 "pages": item.result.render.pages if item.result else None,
+                "style": item.result.style.value if item.result else None,
                 "elapsed": round(item.elapsed, 2),
             }
             for item in batch.items
@@ -305,7 +310,7 @@ def verify_pdf(
 def roundtrip_book(
     source: str,
     output: str | None = None,
-    style: str = "manning",
+    style: str = "auto",
     min_text: float = 0.95,
     min_code: float = 0.90,
 ) -> dict:
@@ -321,6 +326,7 @@ def roundtrip_book(
         return {
             "ok": report.text_coverage >= min_text and report.code_coverage >= min_code,
             "pdf": str(target) if output else None,
+            "style": result.style.value,
             "text_coverage": round(report.text_coverage, 4),
             "code_coverage": round(report.code_coverage, 4),
             "missing_tokens": report.missing_tokens,

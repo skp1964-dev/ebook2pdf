@@ -13,7 +13,7 @@ ebook2pdf, qEbook2pdf \- convert ebooks to clean, margin-safe PDFs
 reads EPUB, PDF-derived EPUB, HTML, Markdown and other Calibre-supported
 formats and rebuilds them as paginated PDFs.  It reconstructs code blocks,
 lists, tables and headings, offers Manning, O'Reilly, Packt, BPB and Rheinwerk
-inspired layouts,
+inspired layouts (auto-detected by default from publisher metadata),
 and verifies that text, images and tables remain inside the page margins.
 .PP
 .B convert
@@ -76,6 +76,7 @@ with any options forwarded.
 ebook2pdf convert book.epub
 ebook2pdf convert book.mobi -o book.pdf --style oreilly
 ebook2pdf convert book.epub -o book.pdf --style packt
+ebook2pdf convert book.epub -o book.pdf --style auto
 ebook2pdf roundtrip book.epub --min-text 0.97
 ebook2pdf agent book.epub
 ebook2pdf agent book.epub --agent-prompt "Treat short lowercase lines as code."

@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Document title | ebook2pdf Design |
-| Document version | 1.5 |
+| Document version | 1.6 |
 | Application version | 0.1.0 |
 | Status | Current |
 | Last updated | 2026-12-07 |
@@ -27,6 +27,7 @@ can be reviewed without forcing an application release.
 | 1.3 | 0.1.0 | 2026-12-07 | Equation detection, centred equations, right-aligned numbers and equation verification. |
 | 1.4 | 0.1.0 | 2026-12-07 | EPUB recovery, code-run and flattened-code repair, MathML wrapping and validation hardening. |
 | 1.5 | 0.1.0 | 2026-12-07 | Added Packt, BPB and Rheinwerk layout templates. |
+| 1.6 | 0.1.0 | 2026-12-07 | Publisher/style auto-detection and GUI Auto option. |
 
 ---
 
@@ -645,6 +646,11 @@ Each style maps to:
 maps for verification and PDF annotation placement. Adding a sixth layout is a
 new enum value, CSS file, labels/margins entry, and a rendering test.
 
+`style_detect.py` resolves `style=None` per book. Publisher metadata is checked
+first, then title/author/source path, then the remaining metadata and copyright
+text. Recognised publishers map to their template; unknown books fall back to
+Manning. An explicit `ConvertOptions.style` bypasses detection.
+
 | Style | Typography | Accent |
 |-------|------------|--------|
 | Manning | sans body | blue |
@@ -827,6 +833,7 @@ When changing behavior:
 | PDF-derived repair | `src/ebook2pdf/ingest/repair.py` |
 | HTML preparation/ToC | `src/ebook2pdf/render/html.py` |
 | Styles | `src/ebook2pdf/styles/manning.css`, `oreilly.css`, `packt.css`, `bpb.css`, `rheinwerk.css` |
+| Style detection | `src/ebook2pdf/style_detect.py` |
 | Attachments | `src/ebook2pdf/render/attachments.py` |
 | LLM + agent | `src/ebook2pdf/llm.py`, `agent.py`, `skill.py` |
 | Margin checks | `src/ebook2pdf/verify.py` |

@@ -239,10 +239,10 @@ tools described below.
 | `skill_info` | — | — |
 | `inspect_book` | `source` | — |
 | `read_chapter` | `source` | `chapter=1`, `max_chars=8000` |
-| `convert_book` | `source` | `output`, `style="manning"`, `page_size="A4"`, `toc_depth=2`, `attachments=false`, `verify=true`, `force=false`, `agent=false`, `agent_prompt=""` |
+| `convert_book` | `source` | `output`, `style="auto"`, `page_size="A4"`, `toc_depth=2`, `attachments=false`, `verify=true`, `force=false`, `agent=false`, `agent_prompt=""` |
 | `convert_batch` | `sources` | `output_dir`, same conversion options, `fail_fast=false` |
 | `verify_pdf` | `pdf` | `top_cm=2.35`, `bottom_cm=2.35`, `left_cm=2.0`, `right_cm=2.0`, `strict_media=true` |
-| `roundtrip_book` | `source` | `output`, `style="manning"`, `min_text=0.95`, `min_code=0.90` |
+| `roundtrip_book` | `source` | `output`, `style="auto"`, `min_text=0.95`, `min_code=0.90` |
 
 There is also one resource:
 
@@ -395,7 +395,7 @@ Converts one book to PDF.
 {
   "source": "/books/fastapi.epub",
   "output": "/books/fastapi.pdf",
-  "style": "manning",
+  "style": "auto",
   "page_size": "A4",
   "toc_depth": 2,
   "attachments": false,
@@ -411,7 +411,7 @@ Only `source` is required.
 | Parameter | Values | Meaning |
 |-----------|--------|---------|
 | `output` | path | Destination PDF. Omit to write beside the source. |
-| `style` | `manning`, `oreilly`, `packt`, `bpb`, `rheinwerk` | Page and typography style. |
+| `style` | `auto`, `manning`, `oreilly`, `packt`, `bpb`, `rheinwerk` | Page style. `auto` detects the publisher and falls back to Manning. |
 | `page_size` | `A4`, `Letter`, `Legal` | Paper size. |
 | `toc_depth` | 1–3 | Depth of generated contents. Out-of-range values are clamped. |
 | `attachments` | boolean | Embed each code block as a file plus a ZIP. |
@@ -425,6 +425,7 @@ Example response:
 ```json
 {
   "ok": true,
+  "style": "oreilly",
   "pdf": "/books/fastapi.pdf",
   "pages": 412,
   "toc_entries": 87,
@@ -482,7 +483,7 @@ Converts several books sequentially.
     "/books/c.md"
   ],
   "output_dir": "/books/out",
-  "style": "manning",
+  "style": "auto",
   "page_size": "A4",
   "toc_depth": 2,
   "attachments": false,
@@ -596,7 +597,7 @@ extracted from the PDF.
 ```json
 {
   "source": "/books/fastapi.epub",
-  "style": "manning",
+  "style": "auto",
   "min_text": 0.95,
   "min_code": 0.90
 }
@@ -767,8 +768,8 @@ Notes:
 - `toc_depth` is clamped to 1–3.
 - Invalid style or page size values produce a descriptive error.
 - The output directory is created if needed.
-- `manning` is the default; `oreilly`, `packt`, `bpb` and `rheinwerk` are the
-  other layouts.
+- `auto` is the default; it selects Manning, O’Reilly, Packt, BPB or Rheinwerk
+  from publisher/title/path metadata and falls back to Manning.
 
 ---
 
@@ -1285,7 +1286,7 @@ Error executing tool convert_book: Output already exists: /books/fastapi.pdf
 | Host shows no `ebook2pdf` server | Wrong config file or stale process | Check `opencode mcp list`, restart the host, use an absolute path |
 | `chapter must be between 1 and N` | Wrong 1-based chapter index | Call `inspect_book` first |
 | `Output already exists` | `force=false` | Ask the user, then set `force=true` |
-| `style must be one of: ...` | Bad `style` | Use `manning`, `oreilly`, `packt`, `bpb` or `rheinwerk` |
+| `style must be one of: ...` | Bad `style` | Use `auto`, `manning`, `oreilly`, `packt`, `bpb` or `rheinwerk` |
 | `page_size must be A4, Letter or Legal` | Bad `page_size` | Use one of those three |
 | `Unsupported input: ...` | No native reader and no Calibre path | Install Calibre or convert the file first |
 | `Calibre's 'ebook-convert' is required` | Calibre missing | Install Calibre or use EPUB/HTML/Markdown |

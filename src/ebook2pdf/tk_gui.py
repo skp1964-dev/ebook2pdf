@@ -24,7 +24,7 @@ def launch_tk_gui() -> None:
     root.geometry("900x650")
 
     output_dir_var = tk.StringVar()
-    style_var = tk.StringVar(value="manning")
+    style_var = tk.StringVar(value="auto")
     attachments_var = tk.BooleanVar(value=False)
     verify_var = tk.BooleanVar(value=True)
     llm_var = tk.BooleanVar(value=False)
@@ -153,7 +153,8 @@ def launch_tk_gui() -> None:
                 fail_fast=False,
                 on_start=lambda index, total, source: append(f"({index}/{total}) {source}"),
                 on_finish=lambda item: append(
-                    f"OK {item.output} ({item.result.render.pages} pages, {item.elapsed:.1f}s)"
+                    f"OK {item.output} (style={item.result.style.value}, "
+                    f"{item.result.render.pages} pages, {item.elapsed:.1f}s)"
                     if item.ok and item.result is not None
                     else f"FAIL {item.source}: {item.error}"
                 ),
@@ -177,7 +178,8 @@ def launch_tk_gui() -> None:
             messagebox.showwarning("ebook2pdf", "Add at least one input book.")
             return
         output_dir = Path(output_dir_var.get()) if output_dir_var.get() else None
-        style = Style(style_var.get())
+        style_value = style_var.get()
+        style = None if style_value == "auto" else Style(style_value)
         attachments = attachments_var.get()
         verify = verify_var.get()
         agent_prompt = agent_prompt_text.get("1.0", "end").strip()
@@ -232,7 +234,7 @@ def launch_tk_gui() -> None:
     ttk.Combobox(
         frame,
         textvariable=style_var,
-        values=[style.value for style in Style],
+        values=["auto", *[style.value for style in Style]],
         state="readonly",
         width=18,
     ).grid(row=5, column=1, sticky="w", padx=(8, 8))

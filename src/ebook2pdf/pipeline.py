@@ -15,11 +15,12 @@ from .ingest import ingest_book
 from .llm import LLMClient, normalize_book_titles
 from .model import Book
 from .render import RenderOptions, RenderResult, render_book
+from .style_detect import detect_style
 
 
 @dataclass(slots=True)
 class ConvertOptions:
-    style: Style = Style.MANNING
+    style: Style | None = None
     page_size: PageSize = PageSize.A4
     toc_depth: int = 2
     attachments: bool = False
@@ -44,6 +45,7 @@ class ConversionResult:
     book: Book
     render: RenderResult
     workdir: Path
+    style: Style = Style.MANNING
     elapsed: float = 0.0
     warnings: list[str] = field(default_factory=list)
 
@@ -199,6 +201,7 @@ def convert(
         if options.cover:
             book.cover_path = options.cover
         warnings.extend(book.warnings)
+        resolved_style = options.style or detect_style(book) or Style.MANNING
 
         if options.agent:
             from .agent import AgentReviewer
@@ -232,7 +235,7 @@ def convert(
                 )
 
         render_options = RenderOptions(
-            style=options.style,
+            style=resolved_style,
             page_size=options.page_size,
             toc_depth=options.toc_depth,
             attachments=options.attachments,
@@ -297,6 +300,7 @@ def convert(
             book=book,
             render=render,
             workdir=workdir,
+            style=resolved_style,
             elapsed=time.monotonic() - start,
             warnings=warnings,
         )

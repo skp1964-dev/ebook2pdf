@@ -118,6 +118,22 @@ def _sanitize_epub(path: Path, workdir: Path) -> Path | None:
     return target
 
 
+def _metadata(book: epub.EpubBook) -> dict[str, str]:
+    """Flatten EPUB metadata into readable key/value strings."""
+    result: dict[str, str] = {}
+    for namespace, entries in book.metadata.items():
+        for name, values in entries.items():
+            for value, attrs in values:
+                text = norm_space(str(value)) if value else ""
+                if not text:
+                    continue
+                key = f"{namespace}:{name}"
+                if name == "meta" and attrs.get("property"):
+                    key = f"meta:{attrs['property']}"
+                result.setdefault(key, text)
+    return result
+
+
 def _spine_docs(book: epub.EpubBook):
     items = {item.get_id(): item for item in book.get_items()}
     docs = []
@@ -316,11 +332,14 @@ def read_epub(
 
     report = pdf_derived_report(docs)
     use_repair = report["pdf_derived"] if force_repair is None else force_repair
+    metadata = _metadata(epub_book)
     book = Book(
         title=book_title,
         author=book_author,
         subtitle=subtitle,
         language=_meta(epub_book, "DC", "language") or "en",
+        publisher=_meta(epub_book, "DC", "publisher"),
+        metadata=metadata,
         source_format="epub",
         source_path=path,
         workdir=workdir,

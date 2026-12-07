@@ -56,6 +56,8 @@ class Book:
     author: str = ""
     subtitle: str = ""
     language: str = "en"
+    publisher: str = ""
+    metadata: dict[str, str] = field(default_factory=dict)
     chapters: list[Chapter] = field(default_factory=list)
     cover_path: Path | None = None
     copyright_text: str = ""

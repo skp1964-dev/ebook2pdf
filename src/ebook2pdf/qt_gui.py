@@ -115,7 +115,7 @@ class Ebook2PDFWindow(QMainWindow):
 
         form.addWidget(QLabel("Style"), 1, 0)
         self.style_combo = QComboBox()
-        self.style_combo.addItems([style.value for style in Style])
+        self.style_combo.addItems(["auto", *[style.value for style in Style]])
         form.addWidget(self.style_combo, 1, 1)
 
         self.attachments = QCheckBox("Code attachments")
@@ -224,8 +224,10 @@ class Ebook2PDFWindow(QMainWindow):
         agent = self.agent.isChecked() or bool(agent_prompt)
         if agent_prompt and not self.agent.isChecked():
             self.append("Agent guidance supplied; enabling the repair agent.")
+        style_text = self.style_combo.currentText()
+        style = None if style_text == "auto" else Style(style_text)
         options = ConvertOptions(
-            style=Style(self.style_combo.currentText()),
+            style=style,
             attachments=self.attachments.isChecked(),
             verify=self.verify.isChecked(),
             engine=Engine.LLM if self.llm.isChecked() else Engine.DETERMINISTIC,
@@ -250,7 +252,10 @@ class Ebook2PDFWindow(QMainWindow):
 
     def on_item_finished(self, item: BatchItem) -> None:
         if item.ok and item.result is not None:
-            self.append(f"OK {item.output} ({item.result.render.pages} pages, {item.elapsed:.1f}s)")
+            self.append(
+                f"OK {item.output} (style={item.result.style.value}, "
+                f"{item.result.render.pages} pages, {item.elapsed:.1f}s)"
+            )
             for warning in item.result.warnings:
                 self.append(f"warning: {warning}")
         else:

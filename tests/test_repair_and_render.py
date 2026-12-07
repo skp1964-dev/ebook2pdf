@@ -379,3 +379,30 @@ def test_book_styles_render(style: Style, markdown_book: Path, tmp_path: Path) -
     assert result.render.pages >= 3
     assert result.render.verification is not None
     assert result.render.verification.ok
+
+
+def test_pipeline_auto_detects_style(normal_epub: Path, tmp_path: Path) -> None:
+    import zipfile
+
+    packt = tmp_path / "packt.epub"
+    with zipfile.ZipFile(normal_epub) as source, zipfile.ZipFile(packt, "w") as target:
+        for info in source.infolist():
+            data = source.read(info.filename)
+            if info.filename.endswith(".opf"):
+                text = data.decode("utf-8")
+                text = text.replace(
+                    "</metadata>",
+                    "<dc:publisher>Packt Publishing</dc:publisher></metadata>",
+                )
+                data = text.encode("utf-8")
+            target.writestr(info, data)
+
+    inferred = convert(packt, tmp_path / "inferred.pdf", ConvertOptions(force=True, verify=True))
+    assert inferred.style is Style.PACKT
+
+    explicit = convert(
+        packt,
+        tmp_path / "explicit.pdf",
+        ConvertOptions(style=Style.OREILLY, force=True, verify=True),
+    )
+    assert explicit.style is Style.OREILLY
