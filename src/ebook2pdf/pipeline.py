@@ -178,7 +178,9 @@ def convert(
 
     target = output_for(source, output)
     if target.exists() and not options.force:
-        raise Ebook2PDFError(f"Output already exists: {target} (use --force to overwrite)")
+        raise Ebook2PDFError(
+            f"Output already exists: {target} (pass --force or force=true to overwrite)"
+        )
     target.parent.mkdir(parents=True, exist_ok=True)
     workdir = _make_workdir(source_path, options, target)
     warnings: list[str] = []

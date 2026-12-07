@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Document title | ebook2pdf Design |
-| Document version | 1.0 |
+| Document version | 1.1 |
 | Application version | 0.1.0 |
 | Status | Current |
 | Last updated | 2026-12-07 |
@@ -22,6 +22,7 @@ can be reviewed without forcing an application release.
 | Doc version | App version | Date | Change |
 |-------------|-------------|------|--------|
 | 1.0 | 0.1.0 | 2026-12-07 | Initial UML design baseline: batch, PySide6/Tk GUI, agent feedback, MCP server. |
+| 1.1 | 0.1.0 | 2026-12-07 | Added the MCP tutorial and linked it from the traceability map. |
 
 ---
 
@@ -680,6 +681,7 @@ When changing behavior:
 | Diagnostics | `src/ebook2pdf/diagnostics.py` |
 | Tests | `tests/` |
 | MCP operations | `doc/MCP.md` |
+| MCP tutorial | `doc/MCP-TUTORIAL.md` |
 | Round-trip methodology | `doc/ROUNDTRIP.md` |
 
 ---

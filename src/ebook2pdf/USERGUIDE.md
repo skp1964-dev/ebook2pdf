@@ -247,7 +247,8 @@ OpenCode configuration:
 {"mcpServers":{"ebook2pdf":{"type":"local","command":["ebook2pdf","mcp"],"enabled":true}}}
 ```
 
-See `doc/MCP.md` for the full configuration and example flows.
+See `doc/MCP.md` for the configuration reference and
+`doc/MCP-TUTORIAL.md` for a detailed tutorial with examples.
 
 ### `gui`
 
@@ -410,7 +411,8 @@ Add it to OpenCode as a local MCP server, then ask the host to inspect,
 convert, verify or round-trip books. The host owns the conversation and tool
 loop; ebook2pdf supplies deterministic pipeline tools. `inspect_book`,
 `convert_book`, `convert_batch`, `verify_pdf` and `roundtrip_book` are all
-available. See `doc/MCP.md`.
+available. See `doc/MCP.md` for the configuration reference and
+`doc/MCP-TUTORIAL.md` for a step-by-step tutorial with examples.
 
 ## 10. Verification
 

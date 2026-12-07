@@ -7,6 +7,9 @@ conversation and tool loop; ebook2pdf supplies deterministic book operations.
 This is the recommended way to “offload the whole flow” to an agent without
 reimplementing a shell inside ebook2pdf.
 
+For a hands-on walkthrough with real request/response examples, see
+[`MCP-TUTORIAL.md`](MCP-TUTORIAL.md).
+
 ## Install the optional server
 
 ```bash
@@ -77,7 +80,8 @@ There is also a resource:
 - `ebook2pdf://userguide` — the complete packaged user guide.
 
 All tool results are JSON text (and are valid JSON when the host reads the
-text content).  Errors are returned as MCP tool errors.
+text content).  Errors are returned as MCP tool errors that keep the original
+message, so an agent can correct the call instead of guessing.
 
 ## Example agent flow
 
@@ -94,6 +98,13 @@ Batch:
 convert_batch(["/books/a.epub", "/books/b.mobi"], output_dir="/books/out",
               force=true)
 ```
+
+## Tutorial
+
+[`MCP-TUTORIAL.md`](MCP-TUTORIAL.md) covers installation, OpenCode and Claude
+Desktop configuration, every tool with sample JSON, agent feedback loops,
+batch conversion, quality gates, a Python client, the MCP Inspector and
+troubleshooting.
 
 ## Safety
 

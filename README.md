@@ -216,15 +216,16 @@ ebook2pdf mcp
 
 Add it to OpenCode as a local MCP server:
 
-```json
-{"mcpServers":{"ebook2pdf":{"type":"local","command":["ebook2pdf","mcp"],"enabled":true}}}
+```bash
+opencode mcp add ebook2pdf -- ebook2pdf mcp
+# or add it to opencode.json:
+# {"mcp":{"servers":{"ebook2pdf":{"type":"local","command":["ebook2pdf","mcp"]}}}}
 ```
 
 Tools: `list_formats`, `doctor`, `skill_info`, `inspect_book`,
-`read_chapter`,
-`convert_book`, `convert_batch`, `verify_pdf`, `roundtrip_book`; resource
-`ebook2pdf://userguide`. See `doc/MCP.md` for the full configuration and
-example flow.
+`read_chapter`, `convert_book`, `convert_batch`, `verify_pdf`,
+`roundtrip_book`; resource `ebook2pdf://userguide`. See `doc/MCP.md` for the
+configuration reference and `doc/MCP-TUTORIAL.md` for a hands-on tutorial.
 
 ## Agentic repair (optional)
 

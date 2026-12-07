@@ -11,11 +11,15 @@ etc.) owns the conversation and tool loop; ebook2pdf supplies the tools.
 
 from __future__ import annotations
 
+import functools
 import shutil
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, cast
 
 from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from .config import PageSize, Style
 from .diagnostics import checks
@@ -29,6 +33,27 @@ from .verify import Margins
 from .verify import verify_pdf as run_verify
 
 mcp = MCPServer("ebook2pdf")
+
+
+def _tool[F: Callable[..., Any]](fn: F) -> F:
+    """Register a tool and surface expected failures with their message.
+
+    Without this wrapper the MCP SDK reports only "Error executing tool X",
+    which gives an agent nothing to correct.  ``ToolError`` keeps the detail
+    while still marking the call as an error.
+    """
+
+    @functools.wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return fn(*args, **kwargs)
+        except ToolError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - converted to a tool error
+            message = str(exc).strip() or exc.__class__.__name__
+            raise ToolError(message) from exc
+
+    return cast(F, mcp.tool()(wrapper))
 
 
 def _style(value: str) -> Style:
@@ -79,19 +104,19 @@ def _result_summary(result) -> dict:
     }
 
 
-@mcp.tool()
+@_tool
 def list_formats() -> dict[str, str]:
     """List supported input extensions and how each is handled."""
     return format_list()
 
 
-@mcp.tool()
+@_tool
 def doctor() -> list[dict]:
     """Return environment, dependency, GUI, LLM and skill checks."""
     return [{"name": check.name, "ok": check.ok, "detail": check.detail} for check in checks()]
 
 
-@mcp.tool()
+@_tool
 def skill_info() -> dict:
     """Show which ebook2pdf skill guide the repair agent will load."""
     guide = load_skill_guide()
@@ -102,7 +127,7 @@ def skill_info() -> dict:
     }
 
 
-@mcp.tool()
+@_tool
 def inspect_book(source: str) -> dict:
     """Inspect a book without rendering: format, metadata, chapters and warnings."""
     kind = detect_source(source)
@@ -116,7 +141,7 @@ def inspect_book(source: str) -> dict:
     return summary
 
 
-@mcp.tool()
+@_tool
 def read_chapter(source: str, chapter: int = 1, max_chars: int = 8000) -> dict:
     """Read one chapter's text so the agent can inspect the actual content.
 
@@ -143,7 +168,7 @@ def read_chapter(source: str, chapter: int = 1, max_chars: int = 8000) -> dict:
             shutil.rmtree(book.workdir, ignore_errors=True)
 
 
-@mcp.tool()
+@_tool
 def convert_book(
     source: str,
     output: str | None = None,
@@ -181,7 +206,7 @@ def convert_book(
     return summary
 
 
-@mcp.tool()
+@_tool
 def convert_batch(
     sources: list[str],
     output_dir: str | None = None,
@@ -231,7 +256,7 @@ def convert_batch(
     }
 
 
-@mcp.tool()
+@_tool
 def verify_pdf(
     pdf: str,
     top_cm: float = 2.35,
@@ -258,7 +283,7 @@ def verify_pdf(
     }
 
 
-@mcp.tool()
+@_tool
 def roundtrip_book(
     source: str,
     output: str | None = None,
