@@ -61,6 +61,16 @@ li li figure.math-figure {
     margin-right: 0 !important;
     max-width: none !important;
 }
+li li li figure.math-figure {
+    margin-left: -120px !important;
+    margin-right: 0 !important;
+    max-width: none !important;
+}
+li li li li figure.math-figure {
+    margin-left: -160px !important;
+    margin-right: 0 !important;
+    max-width: none !important;
+}
 figure.math-figure .math-spacer {
     display: table-cell !important;
     width: 5em !important;
@@ -252,8 +262,10 @@ def _prepare_tables(soup: BeautifulSoup, chapter_number: int) -> None:
         figure.insert(0, cap)
 
 
-MATH_CLASS_RE = re.compile(r"(?:math|equation|formula)(?![a-z])", re.I)
-EQUATION_LABEL_RE = re.compile(r"^[\(\[]\s*\d+(?:\.\d+)*[A-Za-z]?\s*[\)\]]$")
+MATH_CLASS_RE = re.compile(
+    r"(?:math|equation|formula|mathml|eqn)(?![a-z])|(?<![a-z])eq(?![a-z])", re.I
+)
+EQUATION_LABEL_RE = re.compile(r"^[\(\[]\s*(?:[A-Za-z][.\-])?\d+(?:[.\-]\d+)*[A-Za-z]?\s*[\)\]]$")
 
 
 def _add_class(node: Tag, name: str) -> None:

@@ -153,20 +153,28 @@ def test_equations_center_and_numbers_right(tmp_path: Path) -> None:
     (source / "index.html").write_text(
         """<html><body>
         <h1>Equations</h1>
-        <figure class="BS_math"><figcaption>
-          <p class="BS_mathImage"><img alt="eq1" src="equation.png"/></p>
-          <p class="BS_mathLabel">(0.1)</p>
+        <figure class="equation"><figcaption>
+          <p class="mathImage"><img alt="eq1" src="equation.png"/></p>
+          <p class="mathLabel">(0.1)</p>
         </figcaption></figure>
         <figure><figcaption>
           <p><img alt="eq2" src="equation.png"/></p>
-          <p>(0.2)</p>
+          <p>(A.1)</p>
         </figcaption></figure>
-        <ul><li>A listed property:
-          <figure class="BS_math"><figcaption>
-            <p class="BS_mathImage"><img alt="eq3" src="equation.png"/></p>
-            <p class="BS_mathLabel">(0.3)</p>
+        <ul class="bullet-list"><li>A listed property:
+          <figure class="formula"><figcaption>
+            <p><img alt="eq3" src="equation.png"/></p>
+            <p>[B-2]</p>
           </figcaption></figure>
-          which completes the property.</li></ul>
+          which completes the property.</li>
+          <li>A nested property:
+            <ul><li>
+              <figure class="BS_math"><figcaption>
+                <p class="BS_mathImage"><img alt="eq4" src="equation.png"/></p>
+                <p class="BS_mathLabel">(0.2)</p>
+              </figcaption></figure>
+            </li></ul>
+          </li></ul>
         </body></html>""",
         encoding="utf-8",
     )
@@ -175,7 +183,7 @@ def test_equations_center_and_numbers_right(tmp_path: Path) -> None:
     verification = result.render.verification
     assert verification is not None
     assert verification.ok
-    assert len(verification.equation_labels) >= 3
+    assert len(verification.equation_labels) >= 4
     assert verification.equation_issues == []
 
     import pymupdf
@@ -188,13 +196,13 @@ def test_equations_center_and_numbers_right(tmp_path: Path) -> None:
         for block in page.get_text("dict")["blocks"]:
             for line in block.get("lines", []):
                 text = "".join(span["text"] for span in line["spans"]).strip()
-                if text.startswith("(0.") and text.endswith(")"):
+                if text in {"(0.1)", "(0.2)", "(A.1)", "[B-2]"}:
                     labels.append((text, line["bbox"][2], right))
         for image_info in page.get_image_info():
             x0, _y0, x1, _y1 = image_info["bbox"]
             if x1 - x0 > 50:
                 centres.append(((x0 + x1) / 2, page.rect.width / 2))
-    assert len(labels) >= 3
+    assert len(labels) >= 4
     for _text, x1, right in labels:
         assert x1 >= right - 8
     assert centres

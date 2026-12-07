@@ -149,7 +149,8 @@ h3 {
     text-align: left; page-break-after: avoid;
 }
 
-ul.bullet-list { margin: 0.55em 0 0.9em 0; padding-left: 1.35em; }
+ul, ol { padding-left: 40px; }
+ul.bullet-list { margin: 0.55em 0 0.9em 0; padding-left: 40px; }
 ul.bullet-list li { margin: 0.28em 0; padding-left: 0.15em; text-align: justify; orphans: 2; widows: 2; }
 ul.bullet-list li::marker { color: #2f6f9f; }
 ul.bullet-list strong { color: #1c2f3f; }
@@ -251,6 +252,11 @@ li li figure.math-figure {
 }
 li li li figure.math-figure {
     margin-left: -120px;
+    margin-right: 0;
+    max-width: none;
+}
+li li li li figure.math-figure {
+    margin-left: -160px;
     margin-right: 0;
     max-width: none;
 }

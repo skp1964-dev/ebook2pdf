@@ -10,7 +10,7 @@ import pymupdf
 
 PT_PER_CM = 72.0 / 2.54
 TOC_HEADINGS = ("Contents", "Table of Contents", "Table of contents")
-EQUATION_LABEL_RE = re.compile(r"^[\(\[]\s*\d+(?:\.\d+)*[A-Za-z]?\s*[\)\]]$")
+EQUATION_LABEL_RE = re.compile(r"^[\(\[]\s*(?:[A-Za-z][.\-])?\d+(?:[.\-]\d+)*[A-Za-z]?\s*[\)\]]$")
 
 
 @dataclass(slots=True)
