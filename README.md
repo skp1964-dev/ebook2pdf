@@ -186,8 +186,10 @@ press **Convert all**. The detected style is shown per book. PySide6 is preferre
 
 By default `--style auto` inspects embedded publisher metadata, then the title,
 author, source filename and remaining metadata. A recognised publisher selects
-Manning, O’Reilly, Packt, BPB or Rheinwerk; if nothing is recognised, Manning
-is used. An explicit `--style` always wins.
+one of the built-in templates; if nothing is recognised, Manning is used. An
+explicit `--style` always wins. The CLI prints the resolved style as
+`style: <name> (auto-detected)` and shows the `--style` override command; the
+GUI logs `style=<name> auto` for each book.
 
 ### Manning (default fallback)
 

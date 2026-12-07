@@ -345,8 +345,10 @@ Leanpub branding is used.
 Sans-serif body, green accents, dark technical headings and pale green panels.
 No Zavora branding is used.
 
-The GUI style selector defaults to **auto** and logs the style selected for
-each book. All layouts use:
+The GUI style selector defaults to **auto** and logs the resolved style for
+each book as `style=<name> auto`. The CLI prints
+`style: <name> (auto-detected)` and an `override: --style ...` line, so a book
+can be retried with another template. All layouts use:
 
 - justified prose with hyphenation;
 - a small body inset so justified glyphs cannot cross the border;

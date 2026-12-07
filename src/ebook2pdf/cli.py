@@ -152,11 +152,14 @@ def _run_conversion(
         except Ebook2PDFError as exc:
             _fail(str(exc))
         console.print(f"[bold green]PDF written:[/bold green] {result.pdf}")
+        style_note = " (auto-detected)" if result.style_auto else ""
         console.print(
-            f"  style: {result.style.value} · {result.render.pages} pages · "
+            f"  style: {result.style.value}{style_note} · {result.render.pages} pages · "
             f"{result.render.toc_entries} ToC entries · "
             f"{len(result.render.code_blocks)} code blocks · {result.elapsed:.1f}s"
         )
+        if result.style_auto:
+            console.print(f"  [dim]override: --style {STYLE_NAMES}[/dim]")
         if result.workdir.exists() and (keep_work or work_dir):
             console.print(f"  work directory: {result.workdir}")
         for warning in result.warnings:
@@ -172,8 +175,9 @@ def _run_conversion(
         if item.ok and item.result is not None:
             console.print(
                 f"  [green]OK[/green] {item.output} "
-                f"(style={item.result.style.value}, {item.result.render.pages} pages, "
-                f"{item.elapsed:.1f}s)"
+                f"(style={item.result.style.value}"
+                f"{' auto' if item.result.style_auto else ''}, "
+                f"{item.result.render.pages} pages, {item.elapsed:.1f}s)"
             )
             for warning in item.result.warnings:
                 console.print(f"  [yellow]warning:[/yellow] {warning}")

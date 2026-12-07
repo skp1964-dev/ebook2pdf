@@ -426,6 +426,7 @@ Example response:
 {
   "ok": true,
   "style": "oreilly",
+  "style_auto": true,
   "pdf": "/books/fastapi.pdf",
   "pages": 412,
   "toc_entries": 87,
@@ -463,6 +464,8 @@ Field notes:
 - `elapsed` is wall-clock seconds.
 - `warnings` may include agent decisions and extraction notes.
 - `verification` is present when `verify=true`.
+- `style_auto` is `true` when the layout was inferred rather than supplied via
+  `style`. Use the reported `style` to retry explicitly with another template.
 
 If `output` is omitted, the destination is the source path with `.pdf`
 (`/books/fastapi.epub` → `/books/fastapi.pdf`). For a URL, it is the current

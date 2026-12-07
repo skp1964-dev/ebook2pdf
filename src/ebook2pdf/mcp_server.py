@@ -98,6 +98,7 @@ def _result_summary(result) -> dict:
     return {
         "ok": True,
         "style": result.style.value,
+        "style_auto": result.style_auto,
         "pdf": str(result.pdf),
         "pages": result.render.pages,
         "toc_entries": result.render.toc_entries,
@@ -267,6 +268,7 @@ def convert_batch(
                 "error": item.error,
                 "pages": item.result.render.pages if item.result else None,
                 "style": item.result.style.value if item.result else None,
+                "style_auto": item.result.style_auto if item.result else None,
                 "elapsed": round(item.elapsed, 2),
             }
             for item in batch.items
@@ -327,6 +329,7 @@ def roundtrip_book(
             "ok": report.text_coverage >= min_text and report.code_coverage >= min_code,
             "pdf": str(target) if output else None,
             "style": result.style.value,
+            "style_auto": result.style_auto,
             "text_coverage": round(report.text_coverage, 4),
             "code_coverage": round(report.code_coverage, 4),
             "missing_tokens": report.missing_tokens,

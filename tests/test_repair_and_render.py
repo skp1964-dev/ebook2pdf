@@ -399,6 +399,7 @@ def test_pipeline_auto_detects_style(normal_epub: Path, tmp_path: Path) -> None:
 
     inferred = convert(packt, tmp_path / "inferred.pdf", ConvertOptions(force=True, verify=True))
     assert inferred.style is Style.PACKT
+    assert inferred.style_auto is True
 
     explicit = convert(
         packt,
@@ -406,3 +407,4 @@ def test_pipeline_auto_detects_style(normal_epub: Path, tmp_path: Path) -> None:
         ConvertOptions(style=Style.OREILLY, force=True, verify=True),
     )
     assert explicit.style is Style.OREILLY
+    assert explicit.style_auto is False

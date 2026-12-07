@@ -144,3 +144,29 @@ def test_gui_shortcut_entry_point_declared() -> None:
     project = Path(__file__).resolve().parents[1]
     data = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
     assert data["project"]["scripts"]["qEbook2pdf"] == "ebook2pdf.cli:gui_shortcut"
+
+
+def test_auto_style_is_reported(markdown_book: Path, tmp_path: Path) -> None:
+    result = runner.invoke(
+        app,
+        ["convert", str(markdown_book), "-o", str(tmp_path / "auto.pdf"), "--force"],
+    )
+    assert result.exit_code == 0
+    assert "style: manning (auto-detected)" in result.stdout
+    assert "override: --style" in result.stdout
+
+    explicit = runner.invoke(
+        app,
+        [
+            "convert",
+            str(markdown_book),
+            "-o",
+            str(tmp_path / "explicit.pdf"),
+            "--style",
+            "packt",
+            "--force",
+        ],
+    )
+    assert explicit.exit_code == 0
+    assert "style: packt" in explicit.stdout
+    assert "auto-detected" not in explicit.stdout

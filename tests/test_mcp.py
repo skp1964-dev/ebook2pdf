@@ -21,6 +21,8 @@ def test_mcp_tools(markdown_book: Path, tmp_path: Path) -> None:
     output = tmp_path / "mcp.pdf"
     result = mcp_server.convert_book(str(markdown_book), output=str(output), force=True)
     assert result["ok"] is True
+    assert result["style"] == "manning"
+    assert result["style_auto"] is True
     assert result["pages"] >= 3
     verified = mcp_server.verify_pdf(str(output))
     assert verified["ok"] is True

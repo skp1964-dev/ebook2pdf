@@ -46,6 +46,7 @@ class ConversionResult:
     render: RenderResult
     workdir: Path
     style: Style = Style.MANNING
+    style_auto: bool = False
     elapsed: float = 0.0
     warnings: list[str] = field(default_factory=list)
 
@@ -301,6 +302,7 @@ def convert(
             render=render,
             workdir=workdir,
             style=resolved_style,
+            style_auto=options.style is None,
             elapsed=time.monotonic() - start,
             warnings=warnings,
         )

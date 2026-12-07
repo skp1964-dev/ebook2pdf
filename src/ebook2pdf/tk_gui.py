@@ -153,7 +153,8 @@ def launch_tk_gui() -> None:
                 fail_fast=False,
                 on_start=lambda index, total, source: append(f"({index}/{total}) {source}"),
                 on_finish=lambda item: append(
-                    f"OK {item.output} (style={item.result.style.value}, "
+                    f"OK {item.output} (style={item.result.style.value}"
+                    f"{' auto' if item.result.style_auto else ''}, "
                     f"{item.result.render.pages} pages, {item.elapsed:.1f}s)"
                     if item.ok and item.result is not None
                     else f"FAIL {item.source}: {item.error}"
