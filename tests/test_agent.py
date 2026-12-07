@@ -8,6 +8,7 @@ from ebook2pdf.skill import SkillGuide, load_skill_guide
 
 class FakeClient:
     def __init__(self) -> None:
+        self.last_user = ""
         self.answer = """[
           {"id": 0, "action": "set_text", "text": "Introduction"},
           {"id": 1, "action": "set_text", "text": "Key Features"},
@@ -21,6 +22,7 @@ class FakeClient:
     def chat(self, system: str, user: str, *, timeout: float | None = None) -> str:
         assert "ebook2pdf" in system
         assert "Ambiguous items" in user
+        self.last_user = user
         return self.answer
 
 
@@ -36,11 +38,12 @@ def test_agent_applies_json_decisions() -> None:
         ),
     )
     book = Book(title="Test", chapters=[chapter])
+    client = FakeClient()
     reviewer = AgentReviewer(
-        client=FakeClient(),
+        client=client,
         guide=SkillGuide("fallback guide", None, fallback=True),
     )
-    result = reviewer.review(book)
+    result = reviewer.review(book, extra_prompt="Use British spelling in headings.")
     assert result.candidates == 4
     assert len(result.changes) == 4
     assert chapter.title == "Introduction"
@@ -48,6 +51,7 @@ def test_agent_applies_json_decisions() -> None:
     assert 'data-lang="Python"' in chapter.html
     assert "def main(): return 1" in chapter.html
     assert "code-block" in chapter.html
+    assert "Use British spelling in headings." in client.last_user
 
 
 def test_skill_path_override(monkeypatch, tmp_path: Path) -> None:

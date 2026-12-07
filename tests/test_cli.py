@@ -55,6 +55,26 @@ def test_batch_continues_after_failure(markdown_book: Path, tmp_path: Path) -> N
     assert (output_dir / "notes.pdf").exists()
 
 
+def test_agent_prompt_help() -> None:
+    result = runner.invoke(app, ["convert", "--help"])
+    assert result.exit_code == 0
+    assert "--agent-prompt" in result.stdout
+
+
+def test_agent_prompt_file_missing(markdown_book: Path, tmp_path: Path) -> None:
+    result = runner.invoke(
+        app,
+        [
+            "convert",
+            str(markdown_book),
+            "--agent-prompt-file",
+            str(tmp_path / "missing.txt"),
+        ],
+    )
+    assert result.exit_code == 1
+    assert "Agent prompt file not found" in result.stdout
+
+
 def test_gui_backend_help() -> None:
     result = runner.invoke(app, ["gui", "--help"])
     assert result.exit_code == 0

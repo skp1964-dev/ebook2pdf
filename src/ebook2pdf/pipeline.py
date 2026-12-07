@@ -34,6 +34,7 @@ class ConvertOptions:
     engine: Engine = Engine.DETERMINISTIC
     llm: bool = False
     agent: bool = False
+    agent_prompt: str = ""
     llm_apply: bool = False
 
 
@@ -201,7 +202,7 @@ def convert(
             from .agent import AgentReviewer
 
             try:
-                review = AgentReviewer().review(book)
+                review = AgentReviewer().review(book, extra_prompt=options.agent_prompt)
                 warnings.append(review.summary())
                 warnings.extend(f"agent fix: {c}" for c in review.changes)
                 if review.status and not review.status.reachable:

@@ -132,6 +132,23 @@ class Ebook2PDFWindow(QMainWindow):
         form.addLayout(options, 2, 1, 1, 2)
         layout.addLayout(form)
 
+        prompt_box = QGroupBox("Agent guidance / feedback (optional)", central)
+        prompt_layout = QVBoxLayout(prompt_box)
+        self.agent_prompt = QPlainTextEdit(prompt_box)
+        self.agent_prompt.setPlaceholderText(
+            "Paste corrections from a previous run, e.g. 'Treat short lowercase "
+            "lines in this book as code', or 'use British spelling in headings'."
+        )
+        self.agent_prompt.setMaximumHeight(90)
+        prompt_layout.addWidget(self.agent_prompt)
+        prompt_buttons = QHBoxLayout()
+        load_prompt = QPushButton("Load feedback file…", prompt_box)
+        load_prompt.clicked.connect(self.load_agent_prompt)
+        prompt_buttons.addWidget(load_prompt)
+        prompt_buttons.addStretch(1)
+        prompt_layout.addLayout(prompt_buttons)
+        layout.addWidget(prompt_box)
+
         action_row = QHBoxLayout()
         action_row.addStretch(1)
         self.convert_button = QPushButton("Convert all")
@@ -181,6 +198,21 @@ class Ebook2PDFWindow(QMainWindow):
         if name:
             self.output_dir.setText(name)
 
+    def load_agent_prompt(self) -> None:
+        name, _ = QFileDialog.getOpenFileName(
+            self,
+            "Load agent guidance/feedback",
+            "",
+            "Text (*.txt *.md);;All files (*)",
+        )
+        if not name:
+            return
+        try:
+            self.agent_prompt.setPlainText(Path(name).read_text(encoding="utf-8"))
+        except OSError as exc:
+            if self.show_dialogs:
+                QMessageBox.warning(self, "ebook2pdf", f"Could not read {name}: {exc}")
+
     def start(self) -> None:
         sources = [self.input_list.item(index).text() for index in range(self.input_list.count())]
         if not sources:
@@ -188,12 +220,17 @@ class Ebook2PDFWindow(QMainWindow):
                 QMessageBox.warning(self, "ebook2pdf", "Add at least one input book.")
             return
         output_dir = Path(self.output_dir.text()) if self.output_dir.text() else None
+        agent_prompt = self.agent_prompt.toPlainText().strip()
+        agent = self.agent.isChecked() or bool(agent_prompt)
+        if agent_prompt and not self.agent.isChecked():
+            self.append("Agent guidance supplied; enabling the repair agent.")
         options = ConvertOptions(
             style=Style(self.style_combo.currentText()),
             attachments=self.attachments.isChecked(),
             verify=self.verify.isChecked(),
             engine=Engine.LLM if self.llm.isChecked() else Engine.DETERMINISTIC,
-            agent=self.agent.isChecked(),
+            agent=agent,
+            agent_prompt=agent_prompt,
             force=True,
         )
         self.append(

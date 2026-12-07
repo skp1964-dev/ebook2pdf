@@ -32,3 +32,33 @@ def test_qt_batch_conversion(markdown_book: Path, tmp_path: Path) -> None:
     assert (output_dir / "notes.pdf").exists()
     assert (output_dir / "second.pdf").exists()
     window.close()
+
+
+def test_qt_agent_prompt_enables_agent(monkeypatch, tmp_path: Path) -> None:
+    from ebook2pdf import qt_gui
+    from ebook2pdf.pipeline import BatchResult
+    from ebook2pdf.qt_gui import Ebook2PDFWindow
+
+    captured = {}
+
+    def fake_convert_many(sources, options, **kwargs):
+        captured["sources"] = sources
+        captured["options"] = options
+        return BatchResult(items=[])
+
+    monkeypatch.setattr(qt_gui, "convert_many", fake_convert_many)
+    app = QApplication.instance() or QApplication([])
+    window = Ebook2PDFWindow(show_dialogs=False)
+    window.input_list.addItem(QListWidgetItem(str(tmp_path / "dummy.epub")))
+    window.agent_prompt.setPlainText("Use British spelling in headings.")
+    window.start()
+    worker = window.worker
+    assert worker is not None
+    deadline = time.monotonic() + 10
+    while worker.isRunning() and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+    app.processEvents()
+    assert captured["options"].agent is True
+    assert captured["options"].agent_prompt == "Use British spelling in headings."
+    window.close()

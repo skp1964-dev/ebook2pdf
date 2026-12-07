@@ -34,6 +34,7 @@ def launch_tk_gui() -> None:
 
     frame = ttk.Frame(root, padding=12)
     frame.pack(fill="both", expand=True)
+    agent_prompt_text = tk.Text(frame, height=4, wrap="word")
 
     log = tk.Text(frame, height=16, wrap="word")
     log.configure(state="disabled")
@@ -134,6 +135,7 @@ def launch_tk_gui() -> None:
         verify: bool,
         engine: Engine,
         agent: bool,
+        agent_prompt: str,
     ) -> None:
         try:
             batch = convert_many(
@@ -144,6 +146,7 @@ def launch_tk_gui() -> None:
                     verify=verify,
                     engine=engine,
                     agent=agent,
+                    agent_prompt=agent_prompt,
                     force=True,
                 ),
                 output_dir=output_dir,
@@ -177,14 +180,26 @@ def launch_tk_gui() -> None:
         style = Style(style_var.get())
         attachments = attachments_var.get()
         verify = verify_var.get()
-        agent = agent_var.get()
+        agent_prompt = agent_prompt_text.get("1.0", "end").strip()
+        agent = agent_var.get() or bool(agent_prompt)
         engine = Engine.LLM if llm_var.get() else Engine.DETERMINISTIC
+        if agent_prompt and not agent_var.get():
+            append("Agent guidance supplied; enabling the repair agent.")
         append(
             f"Starting batch of {len(inputs)} book(s); output: {output_dir or 'beside each input'}"
         )
         threading.Thread(
             target=worker,
-            args=(list(inputs), output_dir, style, attachments, verify, engine, agent),
+            args=(
+                list(inputs),
+                output_dir,
+                style,
+                attachments,
+                verify,
+                engine,
+                agent,
+                agent_prompt,
+            ),
             daemon=True,
         ).start()
 
@@ -234,12 +249,16 @@ def launch_tk_gui() -> None:
     ttk.Checkbutton(frame, text="Use repair agent", variable=agent_var).grid(
         row=7, column=2, sticky="e"
     )
+    ttk.Label(frame, text="Agent guidance / feedback").grid(
+        row=8, column=0, sticky="nw", pady=(10, 0)
+    )
+    agent_prompt_text.grid(row=8, column=1, columnspan=2, sticky="ew", pady=(10, 0), padx=(8, 0))
     ttk.Button(frame, text="Convert all", command=start).grid(
-        row=8, column=2, sticky="e", pady=(10, 0)
+        row=9, column=2, sticky="e", pady=(10, 0)
     )
 
-    log.grid(row=9, column=0, columnspan=3, sticky="nsew", pady=(12, 0))
-    frame.rowconfigure(9, weight=1)
+    log.grid(row=10, column=0, columnspan=3, sticky="nsew", pady=(12, 0))
+    frame.rowconfigure(10, weight=1)
     frame.rowconfigure(0, weight=1)
     frame.columnconfigure(1, weight=1)
 

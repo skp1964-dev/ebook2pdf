@@ -92,7 +92,9 @@ def _run_conversion(
     cover: Path | None,
     llm: bool,
     agent: bool,
-    fail_fast: bool,
+    agent_prompt: str = "",
+    agent_prompt_file: Path | None = None,
+    fail_fast: bool = False,
 ) -> None:
     if not sources:
         _fail("At least one input is required.")
@@ -106,6 +108,18 @@ def _run_conversion(
             "--title, --author, --cover and --work-dir apply to one book. "
             "Use batch mode without those overrides, or convert each book separately."
         )
+
+    prompt = agent_prompt.strip()
+    if agent_prompt_file is not None:
+        if not agent_prompt_file.exists():
+            _fail(f"Agent prompt file not found: {agent_prompt_file}")
+        try:
+            file_prompt = agent_prompt_file.read_text(encoding="utf-8").strip()
+        except OSError as exc:
+            _fail(f"Could not read agent prompt file: {exc}")
+        prompt = "\n\n".join(part for part in (prompt, file_prompt) if part)
+    if prompt:
+        agent = True
 
     options = ConvertOptions(
         style=_style(style),
@@ -122,6 +136,7 @@ def _run_conversion(
         cover=cover,
         llm=llm,
         agent=agent,
+        agent_prompt=prompt,
     )
 
     if not multiple:
@@ -237,6 +252,16 @@ def convert_command(
         "--agent/--no-agent",
         help="Use the ebook2pdf repair agent (loads the ebook2pdf skill; implies --llm).",
     ),
+    agent_prompt: str = typer.Option(
+        "",
+        "--agent-prompt",
+        help="Extra guidance/feedback for the repair agent; implies --agent.",
+    ),
+    agent_prompt_file: Path | None = typer.Option(
+        None,
+        "--agent-prompt-file",
+        help="Read extra agent guidance/feedback from a file; implies --agent.",
+    ),
 ) -> None:
     """Convert one or many books to PDF.
 
@@ -270,6 +295,8 @@ def convert_command(
         cover=cover,
         llm=llm,
         agent=agent,
+        agent_prompt=agent_prompt,
+        agent_prompt_file=agent_prompt_file,
         fail_fast=fail_fast,
     )
 
@@ -459,6 +486,16 @@ def agent_command(
     title: str = typer.Option("", "--title"),
     author: str = typer.Option("", "--author"),
     cover: Path | None = typer.Option(None, "--cover"),
+    agent_prompt: str = typer.Option(
+        "",
+        "--agent-prompt",
+        help="Extra guidance/feedback for the repair agent.",
+    ),
+    agent_prompt_file: Path | None = typer.Option(
+        None,
+        "--agent-prompt-file",
+        help="Read extra agent guidance/feedback from a file.",
+    ),
 ) -> None:
     """Convert one or many books using the ebook2pdf repair agent.
 
@@ -484,6 +521,8 @@ def agent_command(
         cover=cover,
         llm=False,
         agent=True,
+        agent_prompt=agent_prompt,
+        agent_prompt_file=agent_prompt_file,
         fail_fast=fail_fast,
     )
 

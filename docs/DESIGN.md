@@ -139,7 +139,9 @@ strongly look like code. It sends them with the skill text as the system
 prompt and requires a JSON array of decisions (`set_text`, `set_language`,
 `make_code`, `keep`). Unknown ids, malformed JSON and `keep` are ignored. The
 agent cannot change prose, styles or margins; the deterministic pipeline
-remains the authority.
+remains the authority.  `--agent-prompt`/`--agent-prompt-file` and the GUI
+guidance field are appended to the user message as authoritative feedback for
+the listed items.
 
 ## GUI
 

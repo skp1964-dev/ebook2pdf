@@ -73,6 +73,10 @@ ebook2pdf inspect book.mobi
 # Agentic repair (loads the ebook2pdf skill)
 ebook2pdf agent book.epub
 
+# Same, with feedback from a previous run
+ebook2pdf agent book.epub --agent-prompt "Treat short lowercase lines as code."
+ebook2pdf agent book.epub --agent-prompt-file feedback.txt
+
 # Help and the complete guide
 ebook2pdf -h
 ebook2pdf help convert
@@ -123,6 +127,8 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `--title`, `--author`, `--cover` | Override metadata/cover (single input only). |
 | `--llm/--no-llm` | Enable optional model-assisted heading repair. |
 | `--agent/--no-agent` | Enable the repair agent; loads the `ebook2pdf` skill guide. |
+| `--agent-prompt` | Extra guidance/feedback for the agent; implies `--agent`. |
+| `--agent-prompt-file` | Read agent guidance/feedback from a file; implies `--agent`. |
 
 ## Supported formats
 
@@ -206,6 +212,13 @@ If the skill file is absent, the packaged `AGENT_GUIDE.md` fallback is used.
 Set `EBOOK2PDF_SKILL_PATH` to override the path. The agent requires a
 reachable OpenAI-compatible endpoint or Ollama chat model; otherwise it is
 skipped with a warning.
+
+Pass additional guidance with `--agent-prompt` (or `--agent-prompt-file`).
+This is useful for feedback from a previous run, e.g. "treat short lowercase
+lines in this book as code" or "use British spelling in headings". The text is
+sent with the ambiguous items and is authoritative for those decisions. The
+GUI has the same field under **Agent guidance / feedback**, with a
+**Load feedback file…** button.
 
 ## LLM support (optional)
 

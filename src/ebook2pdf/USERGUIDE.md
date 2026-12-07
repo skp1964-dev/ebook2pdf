@@ -114,6 +114,8 @@ Options:
 | `--cover PATH` | Explicit cover image (single input only). |
 | `--llm/--no-llm` | Enable optional model-assisted heading repair. |
 | `--agent/--no-agent` | Enable the skill-guided repair agent. |
+| `--agent-prompt` | Extra guidance/feedback for the agent; implies `--agent`. |
+| `--agent-prompt-file` | Read agent guidance/feedback from a file; implies `--agent`. |
 | `-h, --help` | Show command help. |
 
 Examples:
@@ -150,6 +152,16 @@ otherwise each PDF is written beside its source. `--output`, `--title`,
 
 The exit status is non-zero if any item failed. The GUI exposes the same
 workflow with a multi-select input list and **Convert all**.
+
+The agent can also receive feedback from a previous run:
+
+```bash
+ebook2pdf agent book.epub --agent-prompt "Treat short lowercase lines as code."
+ebook2pdf agent book.epub --agent-prompt-file feedback.txt
+```
+
+`--agent-prompt` is sent as authoritative guidance for the ambiguous items. It
+never permits rewriting normal prose.
 
 ### `inspect`
 
@@ -216,8 +228,8 @@ Shows this complete guide. It uses the system pager when available.
 Launches the GUI. PySide6 is preferred; if it is not installed, Tk is used.
 `--backend qt` requires PySide6, `--backend tk` forces Tk. The window supports
 multiple selected files/folders, an optional output directory, layout, code
-attachments, verification and optional LLM/agent passes. The CLI and GUI share
-the same pipeline.
+attachments, verification, optional LLM/agent passes and an agent guidance
+field. The CLI and GUI share the same pipeline.
 
 ### `version`
 
@@ -350,6 +362,11 @@ If the API variables are not set, ebook2pdf probes
 uses the first non-embedding local model. A malformed answer or unreachable
 model is a warning, not a failure. `ebook2pdf doctor` shows the skill path,
 provider, model and endpoint.
+
+Use `--agent-prompt` or `--agent-prompt-file` to add feedback from a previous
+run. The text is sent with the ambiguous items and is authoritative for those
+decisions. The GUI exposes the same field as **Agent guidance / feedback**,
+with a **Load feedback file…** button.
 
 ---
 

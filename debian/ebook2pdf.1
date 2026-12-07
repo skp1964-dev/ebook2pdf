@@ -54,7 +54,8 @@ Launch the optional GUI. PySide6 is preferred; Tk is the fallback. Use
 .B --backend qt
 or
 .B --backend tk
-to force a backend.
+to force a backend.  The GUI has an agent guidance/feedback field and a
+feedback-file loader.
 .SH EXAMPLES
 .PP
 .nf
@@ -62,6 +63,7 @@ ebook2pdf convert book.epub
 ebook2pdf convert book.mobi -o book.pdf --style oreilly
 ebook2pdf roundtrip book.epub --min-text 0.97
 ebook2pdf agent book.epub
+ebook2pdf agent book.epub --agent-prompt "Treat short lowercase lines as code."
 ebook2pdf convert a.epub b.mobi c.md -O out/
 ebook2pdf help convert
 ebook2pdf userguide

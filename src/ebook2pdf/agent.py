@@ -63,6 +63,8 @@ Return ONLY a JSON array of decisions.  Each object must have:
   id (int), action ("set_text" | "set_language" | "make_code" | "keep")
   text (for set_text), language (for set_language/make_code)
 No markdown fences, no commentary.  If unsure, use "keep".
+Operator feedback, when supplied, is authoritative for the listed ambiguous
+items, but never overrides the rule against rewriting normal prose.
 
 SKILL GUIDE
 ===========
@@ -78,7 +80,13 @@ class AgentReviewer:
         self.client = client or LLMClient()
         self.guide = guide or load_skill_guide()
 
-    def review(self, book: Book, *, max_candidates: int = 80) -> AgentReviewResult:
+    def review(
+        self,
+        book: Book,
+        *,
+        max_candidates: int = 80,
+        extra_prompt: str = "",
+    ) -> AgentReviewResult:
         status = self.client.status()
         result = AgentReviewResult(
             skill_source=str(self.guide.source) if self.guide.source else "",
@@ -103,13 +111,17 @@ class AgentReviewer:
             }
             for item in candidates
         ]
-        answer = self.client.chat(
-            SYSTEM_PREFIX + self.guide.text,
-            "Book: "
-            + book.title
-            + "\nAmbiguous items:\n"
-            + json.dumps(payload, ensure_ascii=False),
+        operator = extra_prompt.strip()
+        user = ""
+        if operator:
+            user += (
+                "Operator feedback/correction (authoritative for these ambiguous "
+                "items):\n" + operator + "\n\n"
+            )
+        user += (
+            "Book: " + book.title + "\nAmbiguous items:\n" + json.dumps(payload, ensure_ascii=False)
         )
+        answer = self.client.chat(SYSTEM_PREFIX + self.guide.text, user)
         decisions = self._parse(answer)
         if decisions is None:
             result.skipped = len(candidates)
