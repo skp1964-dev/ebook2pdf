@@ -88,7 +88,7 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 
 | Command | Purpose |
 |---------|---------|
-| `convert` | Ingest, rebuild, paginate and verify one book. |
+| `convert` | Ingest, rebuild, paginate and verify one or many books. |
 | `inspect` | Show format, metadata, chapters and extraction warnings without rendering. |
 | `verify` | Re-check a generated PDF against explicit margins. |
 | `roundtrip` | Convert, then compare source text/code with the PDF-extracted text. |
@@ -105,7 +105,9 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 
 | Option | Meaning |
 |--------|---------|
-| `-o, --output` | Destination PDF (default: input stem + `.pdf`). |
+| `-o, --output` | Destination PDF for a single input (default: input stem + `.pdf`). |
+| `-O, --output-dir` | Directory for batch outputs, or one input's named output. |
+| `--fail-fast` | Stop a batch at the first failure. |
 | `-s, --style` | `manning` (default) or `oreilly`. |
 | `--page-size` | `A4` (default), `Letter`, `Legal`. |
 | `--toc-depth` | 1–3; level 2 is the default. |
@@ -115,7 +117,7 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `--keep-work` | Keep the intermediate `book.html` and assets. |
 | `--work-dir` | Use a specific intermediate directory. |
 | `-f, --force` | Overwrite an existing PDF. |
-| `--title`, `--author`, `--cover` | Override metadata/cover. |
+| `--title`, `--author`, `--cover` | Override metadata/cover (single input only). |
 | `--llm/--no-llm` | Enable optional model-assisted heading repair. |
 | `--agent/--no-agent` | Enable the repair agent; loads the `ebook2pdf` skill guide. |
 
@@ -133,6 +135,22 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 
 A PDF input is **reflowed** through Calibre; this is lossy. `ebook2pdf` warns
 about it. It never pretends a PDF can be recovered perfectly.
+
+## Batch mode
+
+Pass more than one input and a destination directory:
+
+```bash
+ebook2pdf convert first.epub second.mobi third.md -O converted/
+```
+
+Books are converted sequentially. A failure is recorded and the remaining
+books continue unless `--fail-fast` is used. Without `--output-dir`, each PDF
+is written beside its source. `--output`, `--title`, `--author`, `--cover` and
+`--work-dir` are single-book options.
+
+The GUI supports the same workflow: add several files or folders, choose an
+optional output folder, and press **Convert all**.
 
 ## Styles
 
@@ -265,7 +283,7 @@ prefers `/usr/bin` so pybuild uses the system interpreter.
 ```
 src/ebook2pdf/
   cli.py            Typer CLI and help
-  pipeline.py       ingest -> optional LLM -> render -> verify
+  pipeline.py       ingest -> optional LLM/agent -> render -> verify; batch runner
   model.py          Book/Chapter/CodeBlock model
   ingest/           format detection, EPUB/HTML/Markdown/Calibre readers
   ingest/repair.py  PDF-derived EPUB reconstruction
@@ -276,7 +294,7 @@ src/ebook2pdf/
   AGENT_GUIDE.md    packaged fallback guide
   verify.py         margin/media checks
   roundtrip.py      source vs PDF coverage
-  gui.py            Tk front end
+  gui.py            Tk front end, single and batch
   styles/           manning.css, oreilly.css
 tests/              unit, repair, render, round-trip, CLI tests
 debian/             Debian source packaging

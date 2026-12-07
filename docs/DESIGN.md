@@ -32,6 +32,14 @@ source
   -> ConversionResult
 ```
 
+### Batch
+
+`pipeline.convert_many()` runs `convert()` sequentially. Each item records
+success, failure, elapsed time and a per-input output path. `--output-dir`
+collects outputs and disambiguates duplicate stems with `-2`, `-3`; without it
+each PDF lands beside its source. `--fail-fast` stops after the first failure;
+the default continues and returns a non-zero exit status at the end.
+
 ## Model
 
 `Book` is format-neutral: title, author, subtitle, language, cover, copyright,

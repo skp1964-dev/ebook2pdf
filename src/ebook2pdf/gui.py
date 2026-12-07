@@ -1,4 +1,4 @@
-"""Minimal Tk GUI over the same pipeline used by the CLI."""
+"""Tk GUI for single-book and batch conversion."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import threading
 from pathlib import Path
 
 from .config import Engine, Style
-from .pipeline import ConvertOptions, convert
+from .pipeline import BatchResult, ConvertOptions, convert_many
 
 
 def launch_gui() -> None:
@@ -21,24 +21,24 @@ def launch_gui() -> None:
 
     root = tk.Tk()
     root.title("ebook2pdf")
-    root.geometry("820x560")
+    root.geometry("900x650")
 
-    input_var = tk.StringVar()
-    output_var = tk.StringVar()
+    output_dir_var = tk.StringVar()
     style_var = tk.StringVar(value="manning")
     attachments_var = tk.BooleanVar(value=False)
     verify_var = tk.BooleanVar(value=True)
     llm_var = tk.BooleanVar(value=False)
     agent_var = tk.BooleanVar(value=False)
+    inputs: list[Path] = []
     events: queue.Queue[tuple[str, object]] = queue.Queue()
 
     frame = ttk.Frame(root, padding=12)
     frame.pack(fill="both", expand=True)
-    log = tk.Text(frame, height=18, wrap="word")
+
+    log = tk.Text(frame, height=16, wrap="word")
     log.configure(state="disabled")
 
     def append(message: str) -> None:
-        """Queue a log update; the main-thread poll drains it."""
         events.put(("log", message))
 
     def poll() -> None:
@@ -52,15 +52,18 @@ def launch_gui() -> None:
                 log.insert("end", str(payload) + "\n")
                 log.see("end")
                 log.configure(state="disabled")
-            elif kind == "success":
-                finish(payload)
-            elif kind == "error":
-                fail(payload)
+            elif kind == "batch":
+                finish_batch(payload)  # type: ignore[arg-type]
         root.after(100, poll)
 
-    def choose_input() -> None:
-        name = filedialog.askopenfilename(
-            title="Choose an ebook or HTML/Markdown file",
+    def refresh_inputs() -> None:
+        listbox.delete(0, tk.END)
+        for path in inputs:
+            listbox.insert(tk.END, str(path))
+
+    def add_files() -> None:
+        names = filedialog.askopenfilenames(
+            title="Add one or more books",
             filetypes=[
                 (
                     "Books",
@@ -71,39 +74,61 @@ def launch_gui() -> None:
                 ("All files", "*"),
             ],
         )
-        if name:
-            input_var.set(name)
-            if not output_var.get():
-                output_var.set(str(Path(name).with_suffix(".pdf")))
+        for name in names:
+            path = Path(name)
+            if path not in inputs:
+                inputs.append(path)
+        refresh_inputs()
 
-    def choose_output() -> None:
-        name = filedialog.asksaveasfilename(
-            title="Save PDF as",
-            defaultextension=".pdf",
-            filetypes=[("PDF", "*.pdf")],
-        )
+    def add_folder() -> None:
+        name = filedialog.askdirectory(title="Add an HTML/book directory")
         if name:
-            output_var.set(name)
+            path = Path(name)
+            if path not in inputs:
+                inputs.append(path)
+            refresh_inputs()
 
-    def finish(result) -> None:
-        append(f"Done: {result.pdf}")
+    def remove_selected() -> None:
+        selected = sorted(listbox.curselection(), reverse=True)
+        for index in selected:
+            del inputs[index]
+        refresh_inputs()
+
+    def clear_inputs() -> None:
+        inputs.clear()
+        refresh_inputs()
+
+    def choose_output_dir() -> None:
+        name = filedialog.askdirectory(title="Choose output directory")
+        if name:
+            output_dir_var.set(name)
+
+    def finish_batch(batch: BatchResult) -> None:
+        if not batch.items:
+            append("ERROR: the batch did not start; see the log.")
+            messagebox.showerror("ebook2pdf", "The batch could not be started.")
+            return
         append(
-            f"{result.render.pages} pages, {result.render.toc_entries} ToC entries, "
-            f"{len(result.render.code_blocks)} code blocks, {result.elapsed:.1f}s"
+            f"Batch finished: {len(batch.successes)}/{len(batch.items)} succeeded "
+            f"in {batch.elapsed:.1f}s"
         )
-        for warning in result.warnings:
-            append(f"warning: {warning}")
-        if result.render.verification is not None:
-            append(result.render.verification.summary())
-        messagebox.showinfo("ebook2pdf", f"PDF written:\n{result.pdf}")
-
-    def fail(exc: object) -> None:
-        append(f"ERROR: {exc}")
-        messagebox.showerror("ebook2pdf", str(exc))
+        for item in batch.failures:
+            append(f"FAILED: {item.source}: {item.error}")
+        if batch.failures:
+            messagebox.showwarning(
+                "ebook2pdf",
+                f"{len(batch.failures)} of {len(batch.items)} conversions failed.\n"
+                "See the log for details.",
+            )
+        else:
+            messagebox.showinfo(
+                "ebook2pdf",
+                f"All {len(batch.items)} conversions completed.",
+            )
 
     def worker(
-        source: Path,
-        output: Path,
+        sources: list[Path],
+        output_dir: Path | None,
         style: Style,
         attachments: bool,
         verify: bool,
@@ -111,9 +136,8 @@ def launch_gui() -> None:
         agent: bool,
     ) -> None:
         try:
-            result = convert(
-                source,
-                output,
+            batch = convert_many(
+                [str(source) for source in sources],
                 ConvertOptions(
                     style=style,
                     attachments=attachments,
@@ -122,70 +146,107 @@ def launch_gui() -> None:
                     agent=agent,
                     force=True,
                 ),
+                output_dir=output_dir,
+                fail_fast=False,
+                on_start=lambda index, total, source: append(f"({index}/{total}) {source}"),
+                on_finish=lambda item: append(
+                    f"OK {item.output} ({item.result.render.pages} pages, {item.elapsed:.1f}s)"
+                    if item.ok and item.result is not None
+                    else f"FAIL {item.source}: {item.error}"
+                ),
             )
         except Exception as exc:  # noqa: BLE001 - report to the GUI
-            events.put(("error", exc))
+            events.put(("log", f"ERROR: {exc}"))
+            events.put(
+                (
+                    "batch",
+                    BatchResult(
+                        items=[],
+                        elapsed=0.0,
+                    ),
+                )
+            )
             return
-        events.put(("success", result))
+        events.put(("batch", batch))
 
     def start() -> None:
-        if not input_var.get() or not output_var.get():
-            messagebox.showwarning("ebook2pdf", "Choose an input and an output file.")
+        if not inputs:
+            messagebox.showwarning("ebook2pdf", "Add at least one input book.")
             return
-        # Read Tk variables on the main thread before starting the worker.
-        source = Path(input_var.get())
-        output = Path(output_var.get())
+        output_dir = Path(output_dir_var.get()) if output_dir_var.get() else None
         style = Style(style_var.get())
         attachments = attachments_var.get()
         verify = verify_var.get()
         agent = agent_var.get()
         engine = Engine.LLM if llm_var.get() else Engine.DETERMINISTIC
-        append(f"Converting {source} …")
+        append(
+            f"Starting batch of {len(inputs)} book(s); output: {output_dir or 'beside each input'}"
+        )
         threading.Thread(
             target=worker,
-            args=(source, output, style, attachments, verify, engine, agent),
+            args=(list(inputs), output_dir, style, attachments, verify, engine, agent),
             daemon=True,
         ).start()
 
-    ttk.Label(frame, text="Input").grid(row=0, column=0, sticky="w")
-    ttk.Entry(frame, textvariable=input_var, width=78).grid(row=0, column=1, sticky="ew")
-    ttk.Button(frame, text="Browse…", command=choose_input).grid(row=0, column=2)
+    # Layout: every widget below is a child of `frame` and uses grid.
+    ttk.Label(frame, text="Input books").grid(row=0, column=0, sticky="nw")
+    list_frame = ttk.Frame(frame)
+    list_frame.grid(row=0, column=1, rowspan=3, sticky="nsew", padx=(8, 8))
+    listbox = tk.Listbox(list_frame, selectmode=tk.EXTENDED, height=8)
+    scrollbar = ttk.Scrollbar(list_frame, orient="vertical", command=listbox.yview)
+    listbox.configure(yscrollcommand=scrollbar.set)
+    listbox.pack(side="left", fill="both", expand=True)
+    scrollbar.pack(side="right", fill="y")
 
-    ttk.Label(frame, text="Output").grid(row=1, column=0, sticky="w")
-    ttk.Entry(frame, textvariable=output_var, width=78).grid(row=1, column=1, sticky="ew")
-    ttk.Button(frame, text="Browse…", command=choose_output).grid(row=1, column=2)
+    ttk.Button(frame, text="Add files…", command=add_files).grid(row=0, column=2, sticky="ew")
+    ttk.Button(frame, text="Add folder…", command=add_folder).grid(row=1, column=2, sticky="ew")
+    ttk.Button(frame, text="Remove selected", command=remove_selected).grid(
+        row=2, column=2, sticky="ew"
+    )
+    ttk.Button(frame, text="Clear", command=clear_inputs).grid(row=3, column=2, sticky="ew")
 
-    ttk.Label(frame, text="Style").grid(row=2, column=0, sticky="w")
+    ttk.Label(frame, text="Output folder").grid(row=4, column=0, sticky="w", pady=(10, 0))
+    ttk.Entry(frame, textvariable=output_dir_var).grid(
+        row=4, column=1, sticky="ew", pady=(10, 0), padx=(8, 8)
+    )
+    ttk.Button(frame, text="Browse…", command=choose_output_dir).grid(
+        row=4, column=2, sticky="ew", pady=(10, 0)
+    )
+
+    ttk.Label(frame, text="Style").grid(row=5, column=0, sticky="w")
     ttk.Combobox(
         frame,
         textvariable=style_var,
         values=["manning", "oreilly"],
         state="readonly",
         width=18,
-    ).grid(row=2, column=1, sticky="w")
+    ).grid(row=5, column=1, sticky="w", padx=(8, 8))
 
     ttk.Checkbutton(frame, text="Code attachments", variable=attachments_var).grid(
-        row=3, column=1, sticky="w"
+        row=6, column=1, sticky="w", padx=(8, 8)
     )
     ttk.Checkbutton(frame, text="Verify margins", variable=verify_var).grid(
-        row=3, column=2, sticky="e"
+        row=6, column=2, sticky="e"
     )
     ttk.Checkbutton(frame, text="Use LLM title pass", variable=llm_var).grid(
-        row=4, column=1, sticky="w"
+        row=7, column=1, sticky="w", padx=(8, 8)
     )
-    ttk.Checkbutton(
-        frame,
-        text="Use repair agent (skill-guided)",
-        variable=agent_var,
-    ).grid(row=4, column=2, sticky="e")
-    ttk.Button(frame, text="Convert", command=start).grid(row=5, column=2, sticky="e", pady=(8, 0))
+    ttk.Checkbutton(frame, text="Use repair agent", variable=agent_var).grid(
+        row=7, column=2, sticky="e"
+    )
+    ttk.Button(frame, text="Convert all", command=start).grid(
+        row=8, column=2, sticky="e", pady=(10, 0)
+    )
 
-    log.grid(row=6, column=0, columnspan=3, sticky="nsew", pady=(12, 0))
-    frame.rowconfigure(6, weight=1)
+    log.grid(row=9, column=0, columnspan=3, sticky="nsew", pady=(12, 0))
+    frame.rowconfigure(9, weight=1)
+    frame.rowconfigure(0, weight=1)
     frame.columnconfigure(1, weight=1)
+
     append(
-        "Deterministic conversion by default. LLM/agent passes are optional "
-        "and only repair ambiguous structure."
+        "Add multiple books, choose an optional output folder, then Convert all. "
+        "Each book is converted sequentially."
     )
+    refresh_inputs()
     root.after(100, poll)
     root.mainloop()

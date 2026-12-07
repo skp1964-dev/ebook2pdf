@@ -25,7 +25,7 @@ from .config import PageSize, Style
 from .diagnostics import checks, formats, style_summary, version_info
 from .errors import Ebook2PDFError
 from .ingest import detect_source
-from .pipeline import ConvertOptions, convert, inspect_source
+from .pipeline import BatchItem, ConvertOptions, convert, convert_many, inspect_source, output_for
 from .roundtrip import check_roundtrip
 from .verify import Margins, verify_pdf
 
@@ -73,6 +73,119 @@ def _page_size(value: str) -> PageSize:
     raise typer.BadParameter("page size must be A4, Letter or Legal")
 
 
+def _run_conversion(
+    sources: list[str],
+    *,
+    output: Path | None,
+    output_dir: Path | None,
+    style: str,
+    page_size: str,
+    toc_depth: int,
+    attachments: bool,
+    verify: bool,
+    strict: bool,
+    keep_work: bool,
+    work_dir: Path | None,
+    force: bool,
+    title: str,
+    author: str,
+    cover: Path | None,
+    llm: bool,
+    agent: bool,
+    fail_fast: bool,
+) -> None:
+    if not sources:
+        _fail("At least one input is required.")
+    multiple = len(sources) > 1
+    if output is not None and output_dir is not None:
+        _fail("Use either --output or --output-dir, not both.")
+    if multiple and output is not None:
+        _fail("--output is for one book; use --output-dir for batch conversion.")
+    if multiple and (title or author or cover or work_dir):
+        _fail(
+            "--title, --author, --cover and --work-dir apply to one book. "
+            "Use batch mode without those overrides, or convert each book separately."
+        )
+
+    options = ConvertOptions(
+        style=_style(style),
+        page_size=_page_size(page_size),
+        toc_depth=toc_depth,
+        attachments=attachments,
+        verify=verify,
+        strict=strict,
+        keep_work=keep_work,
+        work_dir=work_dir,
+        force=force,
+        title=title,
+        author=author,
+        cover=cover,
+        llm=llm,
+        agent=agent,
+    )
+
+    if not multiple:
+        source = sources[0]
+        target = output
+        if target is None and output_dir is not None:
+            target = output_dir / output_for(source, None).name
+        try:
+            result = convert(source, target, options)
+        except Ebook2PDFError as exc:
+            _fail(str(exc))
+        console.print(f"[bold green]PDF written:[/bold green] {result.pdf}")
+        console.print(
+            f"  {result.render.pages} pages · {result.render.toc_entries} ToC entries · "
+            f"{len(result.render.code_blocks)} code blocks · {result.elapsed:.1f}s"
+        )
+        if result.workdir.exists() and (keep_work or work_dir):
+            console.print(f"  work directory: {result.workdir}")
+        for warning in result.warnings:
+            console.print(f"  [yellow]warning:[/yellow] {warning}")
+        if result.render.verification is not None:
+            console.print(result.render.verification.summary())
+        return
+
+    def on_start(index: int, total: int, source: str) -> None:
+        console.print(f"\n[bold]({index}/{total})[/bold] {source}")
+
+    def on_finish(item: BatchItem) -> None:
+        if item.ok and item.result is not None:
+            console.print(
+                f"  [green]OK[/green] {item.output} "
+                f"({item.result.render.pages} pages, {item.elapsed:.1f}s)"
+            )
+            for warning in item.result.warnings:
+                console.print(f"  [yellow]warning:[/yellow] {warning}")
+        else:
+            console.print(f"  [red]FAIL[/red] {item.source}: {item.error}")
+
+    batch = convert_many(
+        sources,
+        options,
+        output_dir=output_dir,
+        fail_fast=fail_fast,
+        on_start=on_start,
+        on_finish=on_finish,
+    )
+    table = Table(title="Batch summary")
+    table.add_column("#", justify="right")
+    table.add_column("Source")
+    table.add_column("Result")
+    table.add_column("Pages", justify="right")
+    table.add_column("Time", justify="right")
+    for index, item in enumerate(batch.items, start=1):
+        pages = str(item.result.render.pages) if item.result else "-"
+        status = "OK" if item.ok else f"FAIL: {item.error[:80]}"
+        table.add_row(str(index), item.source, status, pages, f"{item.elapsed:.1f}s")
+    console.print(table)
+    console.print(
+        f"Batch: {len(batch.successes)}/{len(batch.items)} succeeded in {batch.elapsed:.1f}s"
+    )
+    if batch.failures:
+        raise typer.Exit(1)
+
+
 def _command(*args, **kwargs):
     """Register a command that accepts -h as well as --help."""
     kwargs.setdefault("context_settings", HELP_CONTEXT)
@@ -81,8 +194,21 @@ def _command(*args, **kwargs):
 
 @_command("convert")
 def convert_command(
-    source: str = typer.Argument(..., help="Input file, HTML directory, or http(s) URL."),
-    output: Path | None = typer.Option(None, "--output", "-o", help="Destination PDF."),
+    sources: list[str] = typer.Argument(
+        ..., help="One or more inputs: files, HTML directories, or http(s) URLs."
+    ),
+    output: Path | None = typer.Option(
+        None, "--output", "-o", help="Destination PDF (single input only)."
+    ),
+    output_dir: Path | None = typer.Option(
+        None,
+        "--output-dir",
+        "-O",
+        help="Directory for batch outputs (or a single input to a named file there).",
+    ),
+    fail_fast: bool = typer.Option(
+        False, "--fail-fast", help="Stop batch conversion at the first failure."
+    ),
     style: str = typer.Option("manning", "--style", "-s", help="manning (default) or oreilly."),
     page_size: str = typer.Option("A4", "--page-size", help="A4, Letter or Legal."),
     toc_depth: int = typer.Option(2, "--toc-depth", min=1, max=3, help="Contents depth (1-3)."),
@@ -95,12 +221,12 @@ def convert_command(
     strict: bool = typer.Option(False, "--strict", help="Fail on any verification issue."),
     keep_work: bool = typer.Option(False, "--keep-work", help="Keep the intermediate HTML/assets."),
     work_dir: Path | None = typer.Option(
-        None, "--work-dir", help="Explicit intermediate directory."
+        None, "--work-dir", help="Explicit intermediate directory (single input only)."
     ),
-    force: bool = typer.Option(False, "--force", "-f", help="Overwrite an existing PDF."),
-    title: str = typer.Option("", "--title", help="Override the book title."),
-    author: str = typer.Option("", "--author", help="Override the author."),
-    cover: Path | None = typer.Option(None, "--cover", help="Explicit cover image."),
+    force: bool = typer.Option(False, "--force", "-f", help="Overwrite existing PDFs."),
+    title: str = typer.Option("", "--title", help="Override the title (single input only)."),
+    author: str = typer.Option("", "--author", help="Override the author (single input only)."),
+    cover: Path | None = typer.Option(None, "--cover", help="Explicit cover (single input only)."),
     llm: bool = typer.Option(
         False,
         "--llm/--no-llm",
@@ -112,49 +238,40 @@ def convert_command(
         help="Use the ebook2pdf repair agent (loads the ebook2pdf skill; implies --llm).",
     ),
 ) -> None:
-    """Convert one book to PDF.
+    """Convert one or many books to PDF.
+
+    Batch mode converts each input sequentially.  Without --output-dir, each
+    PDF is written beside its source; with --output-dir, all PDFs are written
+    there.  --output, --title, --author, --cover and --work-dir are
+    single-book options.
 
     Examples:
       ebook2pdf convert novel.epub
-      ebook2pdf convert book.mobi -o book.pdf --style oreilly
-      ebook2pdf convert ./docs --title "Internal Handbook" --toc-depth 3
+      ebook2pdf convert a.epub b.epub c.mobi -O out/
+      ebook2pdf convert ./books/*.epub -O out/ --fail-fast
+      ebook2pdf convert book.epub -o book.pdf --style oreilly
       ebook2pdf convert book.epub --attachments --keep-work
     """
-    try:
-        result = convert(
-            source,
-            output,
-            ConvertOptions(
-                style=_style(style),
-                page_size=_page_size(page_size),
-                toc_depth=toc_depth,
-                attachments=attachments,
-                verify=verify,
-                strict=strict,
-                keep_work=keep_work,
-                work_dir=work_dir,
-                force=force,
-                title=title,
-                author=author,
-                cover=cover,
-                llm=llm,
-                agent=agent,
-            ),
-        )
-    except Ebook2PDFError as exc:
-        _fail(str(exc))
-
-    console.print(f"[bold green]PDF written:[/bold green] {result.pdf}")
-    console.print(
-        f"  {result.render.pages} pages · {result.render.toc_entries} ToC entries · "
-        f"{len(result.render.code_blocks)} code blocks · {result.elapsed:.1f}s"
+    _run_conversion(
+        sources,
+        output=output,
+        output_dir=output_dir,
+        style=style,
+        page_size=page_size,
+        toc_depth=toc_depth,
+        attachments=attachments,
+        verify=verify,
+        strict=strict,
+        keep_work=keep_work,
+        work_dir=work_dir,
+        force=force,
+        title=title,
+        author=author,
+        cover=cover,
+        llm=llm,
+        agent=agent,
+        fail_fast=fail_fast,
     )
-    if result.workdir.exists() and (keep_work or work_dir):
-        console.print(f"  work directory: {result.workdir}")
-    for warning in result.warnings:
-        console.print(f"  [yellow]warning:[/yellow] {warning}")
-    if result.render.verification is not None:
-        console.print(result.render.verification.summary())
 
 
 @_command("inspect")
@@ -313,8 +430,16 @@ def gui_command() -> None:
 
 @_command("agent")
 def agent_command(
-    source: str = typer.Argument(..., help="Input file, HTML directory, or URL."),
-    output: Path | None = typer.Option(None, "--output", "-o", help="Destination PDF."),
+    sources: list[str] = typer.Argument(
+        ..., help="One or more inputs: files, HTML directories, or URLs."
+    ),
+    output: Path | None = typer.Option(
+        None, "--output", "-o", help="Destination PDF (single input)."
+    ),
+    output_dir: Path | None = typer.Option(
+        None, "--output-dir", "-O", help="Directory for batch outputs."
+    ),
+    fail_fast: bool = typer.Option(False, "--fail-fast"),
     style: str = typer.Option("manning", "--style", "-s", help="manning or oreilly."),
     page_size: str = typer.Option("A4", "--page-size", help="A4, Letter or Legal."),
     toc_depth: int = typer.Option(2, "--toc-depth", min=1, max=3),
@@ -328,15 +453,16 @@ def agent_command(
     author: str = typer.Option("", "--author"),
     cover: Path | None = typer.Option(None, "--cover"),
 ) -> None:
-    """Convert using the ebook2pdf repair agent and its skill guide.
+    """Convert one or many books using the ebook2pdf repair agent.
 
-    The agent inspects only ambiguous headings and code labels, returns JSON
-    decisions, and leaves normal prose untouched.  It requires a reachable
-    OpenAI-compatible endpoint or a local Ollama chat model.
+    The agent loads the ebook2pdf skill, inspects only ambiguous headings and
+    code labels, returns JSON decisions, and leaves normal prose untouched.
+    Batch mode runs each input sequentially.
     """
-    convert_command(
-        source=source,
+    _run_conversion(
+        sources,
         output=output,
+        output_dir=output_dir,
         style=style,
         page_size=page_size,
         toc_depth=toc_depth,
@@ -351,6 +477,7 @@ def agent_command(
         cover=cover,
         llm=False,
         agent=True,
+        fail_fast=fail_fast,
     )
 
 

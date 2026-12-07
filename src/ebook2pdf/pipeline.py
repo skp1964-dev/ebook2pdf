@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -46,6 +47,34 @@ class ConversionResult:
     warnings: list[str] = field(default_factory=list)
 
 
+@dataclass(slots=True)
+class BatchItem:
+    source: str
+    output: Path | None
+    ok: bool
+    result: ConversionResult | None = None
+    error: str = ""
+    elapsed: float = 0.0
+
+
+@dataclass(slots=True)
+class BatchResult:
+    items: list[BatchItem] = field(default_factory=list)
+    elapsed: float = 0.0
+
+    @property
+    def successes(self) -> list[BatchItem]:
+        return [item for item in self.items if item.ok]
+
+    @property
+    def failures(self) -> list[BatchItem]:
+        return [item for item in self.items if not item.ok]
+
+    @property
+    def ok(self) -> bool:
+        return bool(self.items) and not self.failures
+
+
 def output_for(source: Path | str, output: Path | None) -> Path:
     if output is not None:
         return output
@@ -69,6 +98,66 @@ def _make_workdir(source: Path | str, options: ConvertOptions, output: Path) -> 
         workdir.mkdir(parents=True, exist_ok=True)
         return workdir
     return Path(tempfile.mkdtemp(prefix="ebook2pdf-", dir=str(output.parent)))
+
+
+def _source_stem(source: Path | str) -> str:
+    if isinstance(source, str) and source.startswith(("http://", "https://")):
+        name = source.rstrip("/").rsplit("/", 1)[-1] or "book"
+        return Path(name).stem or "book"
+    path = Path(source)
+    return path.stem if path.suffix else path.name
+
+
+def _batch_target(source: Path | str, output_dir: Path | None, used: set[Path]) -> Path:
+    if output_dir is None:
+        target = output_for(source, None)
+    else:
+        stem = _source_stem(source)
+        target = output_dir / f"{stem}.pdf"
+        n = 2
+        while target in used:
+            target = output_dir / f"{stem}-{n}.pdf"
+            n += 1
+    used.add(target)
+    return target
+
+
+def convert_many(
+    sources: list[str],
+    options: ConvertOptions | None = None,
+    *,
+    output_dir: Path | None = None,
+    fail_fast: bool = False,
+    on_start: Callable[[int, int, str], None] | None = None,
+    on_finish: Callable[[BatchItem], None] | None = None,
+) -> BatchResult:
+    """Convert sources sequentially, collecting failures instead of aborting."""
+    options = options or ConvertOptions()
+    batch = BatchResult()
+    started = time.monotonic()
+    if output_dir is not None:
+        output_dir.mkdir(parents=True, exist_ok=True)
+    used: set[Path] = set()
+    total = len(sources)
+    for index, source in enumerate(sources, start=1):
+        if on_start:
+            on_start(index, total, source)
+        target = _batch_target(source, output_dir, used)
+        item = BatchItem(source=source, output=target, ok=False)
+        began = time.monotonic()
+        try:
+            item.result = convert(source, target, options)
+            item.ok = True
+        except Exception as exc:  # noqa: BLE001 - batch reports every failure
+            item.error = str(exc)
+        item.elapsed = time.monotonic() - began
+        batch.items.append(item)
+        if on_finish:
+            on_finish(item)
+        if fail_fast and not item.ok:
+            break
+    batch.elapsed = time.monotonic() - started
+    return batch
 
 
 def convert(

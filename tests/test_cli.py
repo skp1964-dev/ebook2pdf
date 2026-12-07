@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from typer.testing import CliRunner
 
 from ebook2pdf.cli import app
@@ -18,7 +20,39 @@ def test_subcommand_help_aliases() -> None:
     for argv in (["convert", "--help"], ["convert", "-h"], ["help", "convert"]):
         result = runner.invoke(app, argv)
         assert result.exit_code == 0
-        assert "Convert one book to PDF" in result.stdout
+        assert "Convert one or many books to PDF" in result.stdout
+
+
+def test_batch_convert(markdown_book: Path, tmp_path: Path) -> None:
+    second = tmp_path / "second.md"
+    second.write_text(markdown_book.read_text(encoding="utf-8"), encoding="utf-8")
+    output_dir = tmp_path / "out"
+    result = runner.invoke(
+        app,
+        ["convert", str(markdown_book), str(second), "-O", str(output_dir), "--force"],
+    )
+    assert result.exit_code == 0
+    assert "Batch: 2/2 succeeded" in result.stdout
+    assert (output_dir / "notes.pdf").exists()
+    assert (output_dir / "second.pdf").exists()
+
+
+def test_batch_continues_after_failure(markdown_book: Path, tmp_path: Path) -> None:
+    output_dir = tmp_path / "out"
+    result = runner.invoke(
+        app,
+        [
+            "convert",
+            str(markdown_book),
+            str(tmp_path / "missing.epub"),
+            "-O",
+            str(output_dir),
+            "--force",
+        ],
+    )
+    assert result.exit_code == 1
+    assert "Batch: 1/2 succeeded" in result.stdout
+    assert (output_dir / "notes.pdf").exists()
 
 
 def test_agent_help() -> None:

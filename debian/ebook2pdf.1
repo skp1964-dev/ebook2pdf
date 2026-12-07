@@ -11,10 +11,16 @@ reads EPUB, PDF-derived EPUB, HTML, Markdown and other Calibre-supported
 formats and rebuilds them as paginated PDFs.  It reconstructs code blocks,
 lists, tables and headings, offers Manning and O'Reilly inspired layouts,
 and verifies that text, images and tables remain inside the page margins.
+.PP
+.B convert
+and
+.B agent
+accept multiple inputs.  They are converted sequentially; failures are
+reported and the batch continues unless --fail-fast is used.
 .SH COMMANDS
 .TP
 .B convert
-Convert one book to PDF.
+Convert one or many books to PDF.
 .TP
 .B inspect
 Show metadata, chapters and extraction warnings without rendering.
@@ -52,6 +58,7 @@ ebook2pdf convert book.epub
 ebook2pdf convert book.mobi -o book.pdf --style oreilly
 ebook2pdf roundtrip book.epub --min-text 0.97
 ebook2pdf agent book.epub
+ebook2pdf convert a.epub b.mobi c.md -O out/
 ebook2pdf help convert
 ebook2pdf userguide
 ebook2pdf doctor

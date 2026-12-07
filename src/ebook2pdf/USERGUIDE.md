@@ -86,7 +86,7 @@ ebook2pdf userguide
 ### `convert`
 
 ```text
-ebook2pdf convert SOURCE [OPTIONS]
+ebook2pdf convert SOURCE... [OPTIONS]
 ```
 
 Ingests one book, rebuilds its structure, renders a PDF and verifies the
@@ -96,7 +96,9 @@ Options:
 
 | Option | Meaning |
 |--------|---------|
-| `-o, --output PATH` | Destination PDF. Default: input stem + `.pdf`. |
+| `-o, --output PATH` | Destination PDF. Single input only. Default: input stem + `.pdf`. |
+| `-O, --output-dir PATH` | Directory for batch outputs (or one input's named output). |
+| `--fail-fast` | Stop a batch at the first failure. |
 | `-s, --style manning|oreilly` | Page layout. Default: `manning`. |
 | `--page-size A4|Letter|Legal` | Paper size. Default: `A4`. |
 | `--toc-depth 1..3` | Contents depth. Default: `2`. |
@@ -106,9 +108,9 @@ Options:
 | `--keep-work` | Keep intermediate HTML and assets. |
 | `--work-dir PATH` | Explicit intermediate directory. |
 | `-f, --force` | Overwrite an existing output. |
-| `--title TEXT` | Override the book title. |
-| `--author TEXT` | Override the author. |
-| `--cover PATH` | Explicit cover image. |
+| `--title TEXT` | Override the book title (single input only). |
+| `--author TEXT` | Override the author (single input only). |
+| `--cover PATH` | Explicit cover image (single input only). |
 | `--llm/--no-llm` | Enable optional model-assisted heading repair. |
 | `--agent/--no-agent` | Enable the skill-guided repair agent. |
 | `-h, --help` | Show command help. |
@@ -121,6 +123,8 @@ ebook2pdf convert book.mobi -o book.pdf --style oreilly
 ebook2pdf convert ./docs --title "Internal Handbook" --toc-depth 3
 ebook2pdf convert book.epub --attachments --keep-work
 ebook2pdf convert book.epub --llm --strict
+ebook2pdf convert a.epub b.mobi c.md -O out/
+ebook2pdf convert ./books/*.epub -O out/ --fail-fast
 ```
 
 ### `agent`
@@ -134,6 +138,17 @@ Converts with the optional repair agent. It loads the `ebook2pdf` skill from
 `EBOOK2PDF_SKILL_PATH`) and asks a reachable model for JSON decisions about
 ambiguous headings and unknown code labels. It is equivalent to
 `ebook2pdf convert --agent`.
+
+### Batch conversion
+
+`convert` and `agent` accept more than one input. They are processed one by
+one; each result is reported and the batch continues after a failure unless
+`--fail-fast` is used. Use `--output-dir` to collect the PDFs in one place;
+otherwise each PDF is written beside its source. `--output`, `--title`,
+`--author`, `--cover` and `--work-dir` remain single-book options.
+
+The exit status is non-zero if any item failed. The GUI exposes the same
+workflow with a multi-select input list and **Convert all**.
 
 ### `inspect`
 
@@ -197,8 +212,9 @@ Shows this complete guide. It uses the system pager when available.
 
 ### `gui`
 
-Launches the Tk front end. It exposes input/output, layout, code attachments,
-verification and optional LLM. The CLI and GUI share the same pipeline.
+Launches the Tk front end. It supports multiple selected files/folders, an
+optional output directory, layout, code attachments, verification and optional
+LLM/agent passes. The CLI and GUI share the same pipeline.
 
 ### `version`
 
