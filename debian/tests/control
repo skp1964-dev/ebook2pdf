@@ -1,0 +1,4 @@
+Tests: smoke
+Depends: @, python3-pytest
+Test-Command: ebook2pdf --help && ebook2pdf formats && ebook2pdf doctor
+Restrictions: allow-stderr

@@ -1,0 +1,51 @@
+Source: ebook2pdf
+Section: text
+Priority: optional
+Maintainer: ebook2pdf contributors <ebook2pdf@example.invalid>
+Build-Depends: debhelper-compat (= 13),
+               dh-python,
+               pybuild-plugin-pyproject,
+               python3-all,
+               python3-setuptools,
+               python3-pytest,
+               weasyprint,
+               python3-pymupdf,
+               python3-bs4,
+               python3-lxml,
+               python3-ebooklib,
+               python3-pil,
+               python3-markdown,
+               python3-httpx,
+               python3-typer,
+               python3-rich
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: ebook2pdf
+Architecture: all
+Depends: ${python3:Depends},
+         ${misc:Depends},
+         weasyprint,
+         python3-pymupdf,
+         python3-bs4,
+         python3-lxml,
+         python3-ebooklib,
+         python3-pil,
+         python3-markdown,
+         python3-httpx,
+         python3-typer,
+         python3-rich
+Recommends: calibre, pandoc
+Description: convert poorly formatted ebooks into clean, margin-safe PDFs
+ ebook2pdf reads EPUB, PDF-derived EPUB, HTML, Markdown and other
+ Calibre-supported ebook formats and rebuilds them as paginated PDFs.
+ .
+ It reconstructs code blocks, bullet lists, tables and headings, offers
+ Manning "in Action" and O'Reilly Programming inspired layouts (without
+ branding), checks that text, images and tables stay inside the page
+ margins, and can embed every code block as a saveable attachment.
+ .
+ The deterministic pipeline needs no network.  If EBOOK2PDF_API_KEY,
+ EBOOK2PDF_API_URL and EBOOK2PDF_API_MODEL are set, an OpenAI-compatible
+ model can optionally repair suspicious headings; a reachable local
+ Ollama instance is used as a fallback.

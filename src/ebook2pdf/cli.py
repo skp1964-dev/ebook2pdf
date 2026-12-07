@@ -1,0 +1,305 @@
+"""ebook2pdf command line interface.
+
+Run ``ebook2pdf --help`` for the command list, and
+``ebook2pdf <command> --help`` for examples.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import typer
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+
+from .config import PageSize, Style
+from .diagnostics import checks, formats, style_summary, version_info
+from .errors import Ebook2PDFError
+from .ingest import detect_source
+from .pipeline import ConvertOptions, convert, inspect_source
+from .roundtrip import check_roundtrip
+from .verify import Margins, verify_pdf
+
+console = Console()
+app = typer.Typer(
+    name="ebook2pdf",
+    add_completion=False,
+    rich_markup_mode="rich",
+    no_args_is_help=True,
+    help=(
+        "Convert ebooks of most formats into cleaned-up, well-formatted PDFs.\n\n"
+        "Default layout is Manning 'in Action' inspired; use --style oreilly for "
+        "an O'Reilly Programming inspired layout. Both are unbranded.\n\n"
+        "Examples:\n"
+        "  [bold]ebook2pdf convert book.epub[/bold]\n"
+        "  [bold]ebook2pdf convert book.epub -o book.pdf --style oreilly --attachments[/bold]\n"
+        "  [bold]ebook2pdf inspect book.mobi[/bold]\n"
+        "  [bold]ebook2pdf roundtrip book.epub --min-text 0.97[/bold]\n"
+        "  [bold]ebook2pdf doctor[/bold]\n\n"
+        "Environment:\n"
+        "  EBOOK2PDF_API_KEY, EBOOK2PDF_API_URL, EBOOK2PDF_API_MODEL\n"
+        "  configure an OpenAI-compatible model; a reachable local Ollama is the fallback."
+    ),
+)
+
+
+def _fail(message: str, code: int = 1) -> None:
+    console.print(Panel.fit(message, title="ebook2pdf error", border_style="red"))
+    raise typer.Exit(code)
+
+
+def _style(value: str) -> Style:
+    try:
+        return Style(value.lower())
+    except ValueError:
+        raise typer.BadParameter("style must be 'manning' or 'oreilly'") from None
+
+
+def _page_size(value: str) -> PageSize:
+    for item in PageSize:
+        if item.value.lower() == value.lower():
+            return item
+    raise typer.BadParameter("page size must be A4, Letter or Legal")
+
+
+@app.command("convert")
+def convert_command(
+    source: str = typer.Argument(..., help="Input file, HTML directory, or http(s) URL."),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Destination PDF."),
+    style: str = typer.Option("manning", "--style", "-s", help="manning (default) or oreilly."),
+    page_size: str = typer.Option("A4", "--page-size", help="A4, Letter or Legal."),
+    toc_depth: int = typer.Option(2, "--toc-depth", min=1, max=3, help="Contents depth (1-3)."),
+    attachments: bool = typer.Option(
+        False,
+        "--attachments/--no-attachments",
+        help="Embed every code block as a saveable file plus a ZIP.",
+    ),
+    verify: bool = typer.Option(True, "--verify/--no-verify", help="Check text/media margins."),
+    strict: bool = typer.Option(False, "--strict", help="Fail on any verification issue."),
+    keep_work: bool = typer.Option(False, "--keep-work", help="Keep the intermediate HTML/assets."),
+    work_dir: Path | None = typer.Option(
+        None, "--work-dir", help="Explicit intermediate directory."
+    ),
+    force: bool = typer.Option(False, "--force", "-f", help="Overwrite an existing PDF."),
+    title: str = typer.Option("", "--title", help="Override the book title."),
+    author: str = typer.Option("", "--author", help="Override the author."),
+    cover: Path | None = typer.Option(None, "--cover", help="Explicit cover image."),
+    llm: bool = typer.Option(
+        False,
+        "--llm/--no-llm",
+        help="Use an available OpenAI-compatible or Ollama model to repair suspicious titles.",
+    ),
+) -> None:
+    """Convert one book to PDF.
+
+    Examples:
+      ebook2pdf convert novel.epub
+      ebook2pdf convert book.mobi -o book.pdf --style oreilly
+      ebook2pdf convert ./docs --title "Internal Handbook" --toc-depth 3
+      ebook2pdf convert book.epub --attachments --keep-work
+    """
+    try:
+        result = convert(
+            source,
+            output,
+            ConvertOptions(
+                style=_style(style),
+                page_size=_page_size(page_size),
+                toc_depth=toc_depth,
+                attachments=attachments,
+                verify=verify,
+                strict=strict,
+                keep_work=keep_work,
+                work_dir=work_dir,
+                force=force,
+                title=title,
+                author=author,
+                cover=cover,
+                llm=llm,
+            ),
+        )
+    except Ebook2PDFError as exc:
+        _fail(str(exc))
+
+    console.print(f"[bold green]PDF written:[/bold green] {result.pdf}")
+    console.print(
+        f"  {result.render.pages} pages · {result.render.toc_entries} ToC entries · "
+        f"{len(result.render.code_blocks)} code blocks · {result.elapsed:.1f}s"
+    )
+    if result.workdir.exists() and (keep_work or work_dir):
+        console.print(f"  work directory: {result.workdir}")
+    for warning in result.warnings:
+        console.print(f"  [yellow]warning:[/yellow] {warning}")
+    if result.render.verification is not None:
+        console.print(result.render.verification.summary())
+
+
+@app.command("inspect")
+def inspect_command(
+    source: str = typer.Argument(..., help="Input file, HTML directory, or URL."),
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
+) -> None:
+    """Show format, metadata, chapter list and extraction warnings without rendering."""
+    try:
+        kind = detect_source(source)
+        book = inspect_source(source, cleanup=False)
+    except Ebook2PDFError as exc:
+        _fail(str(exc))
+    try:
+        payload = {
+            "source": source,
+            "kind": kind,
+            "format": book.source_format,
+            "title": book.title,
+            "author": book.author,
+            "language": book.language,
+            "chapters": [
+                {"label": chapter.label, "title": chapter.title, "chars": len(chapter.text())}
+                for chapter in book.chapters
+            ],
+            "cover": str(book.cover_path) if book.cover_path else None,
+            "warnings": book.warnings,
+        }
+        if as_json:
+            console.print_json(json.dumps(payload))
+            return
+        console.print(f"[bold]{book.title}[/bold] — {book.author or 'unknown author'}")
+        console.print(f"  detected: {kind} → {book.source_format}; {len(book.chapters)} chapters")
+        if book.cover_path:
+            console.print(f"  cover: {book.cover_path}")
+        table = Table(title="Chapters", show_lines=False)
+        table.add_column("#", justify="right")
+        table.add_column("Label")
+        table.add_column("Title")
+        table.add_column("Chars", justify="right")
+        for index, chapter in enumerate(book.chapters, start=1):
+            table.add_row(str(index), chapter.label, chapter.title, str(len(chapter.text())))
+        console.print(table)
+        for warning in book.warnings:
+            console.print(f"  [yellow]warning:[/yellow] {warning}")
+    finally:
+        if book.workdir is not None:
+            shutil.rmtree(book.workdir, ignore_errors=True)
+
+
+@app.command("verify")
+def verify_command(
+    pdf: Path = typer.Argument(..., exists=True, dir_okay=False, help="Generated PDF."),
+    top_cm: float = typer.Option(2.35, "--top-cm"),
+    bottom_cm: float = typer.Option(2.35, "--bottom-cm"),
+    left_cm: float = typer.Option(2.0, "--left-cm"),
+    right_cm: float = typer.Option(2.0, "--right-cm"),
+    strict_media: bool = typer.Option(True, "--strict-media/--no-strict-media"),
+) -> None:
+    """Check text, image and table geometry against the page margins."""
+    result = verify_pdf(
+        pdf,
+        margins=Margins(top_cm, bottom_cm, left_cm, right_cm),
+        strict_media=strict_media,
+    )
+    console.print(result.summary())
+    if not result.ok:
+        raise typer.Exit(1)
+
+
+@app.command("roundtrip")
+def roundtrip_command(
+    source: str = typer.Argument(..., help="Input book."),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Keep the test PDF here."),
+    style: str = typer.Option("manning", "--style"),
+    min_text: float = typer.Option(0.95, "--min-text", help="Required source-token coverage."),
+    min_code: float = typer.Option(0.90, "--min-code", help="Required code-block coverage."),
+    force: bool = typer.Option(True, "--force/--no-force"),
+) -> None:
+    """Convert, then compare source text/code with the text extracted from the PDF."""
+    target = output or Path(str(source)).with_suffix(".roundtrip.pdf")
+    try:
+        result = convert(
+            source,
+            target,
+            ConvertOptions(style=_style(style), verify=True, force=force),
+        )
+    except Ebook2PDFError as exc:
+        _fail(str(exc))
+    report = check_roundtrip(result.book, target)
+    console.print(report.summary())
+    if report.missing_tokens:
+        console.print("  missing tokens: " + ", ".join(report.missing_tokens[:20]))
+    if report.missing_code:
+        console.print("  missing code blocks: " + ", ".join(report.missing_code))
+    if report.text_coverage < min_text or report.code_coverage < min_code:
+        _fail(
+            f"Round-trip coverage below threshold: text {report.text_coverage:.1%} "
+            f"(need {min_text:.0%}), code {report.code_coverage:.1%} (need {min_code:.0%})."
+        )
+    console.print(f"[green]round-trip OK[/green] — {target}")
+
+
+@app.command("formats")
+def formats_command() -> None:
+    """List supported input extensions and which engine handles them."""
+    table = Table(title="Supported inputs")
+    table.add_column("Extension")
+    table.add_column("Description")
+    for extension, description in formats().items():
+        table.add_row(f".{extension}", description)
+    console.print(table)
+
+
+@app.command("styles")
+def styles_command() -> None:
+    """Describe the built-in page layouts."""
+    table = Table(title="Styles")
+    table.add_column("Name")
+    table.add_column("Description")
+    for name, description in style_summary().items():
+        table.add_row(name, description)
+    console.print(table)
+
+
+@app.command("doctor")
+def doctor_command() -> None:
+    """Check Python, libraries, Calibre, Pandoc, packaging tools and LLM availability."""
+    table = Table(title=version_info())
+    table.add_column("Check")
+    table.add_column("Status")
+    table.add_column("Detail")
+    required_ok = True
+    optional_names = {"Calibre ebook-convert", "Pandoc", "LLM model", "Debian packaging"}
+    for check in checks():
+        status = "[green]OK[/green]" if check.ok else "[yellow]missing[/yellow]"
+        if not check.ok and check.name not in optional_names:
+            required_ok = False
+            status = "[red]FAIL[/red]"
+        table.add_row(check.name, status, check.detail)
+    console.print(table)
+    if not required_ok:
+        raise typer.Exit(1)
+
+
+@app.command("gui")
+def gui_command() -> None:
+    """Launch the Tk GUI (same pipeline as the CLI)."""
+    from .gui import launch_gui
+
+    try:
+        launch_gui()
+    except Exception as exc:
+        _fail(str(exc))
+
+
+@app.command("version")
+def version_command() -> None:
+    """Print the version and Python/platform details."""
+    console.print(version_info())
+
+
+def main() -> None:
+    app()
+
+
+if __name__ == "__main__":
+    main()

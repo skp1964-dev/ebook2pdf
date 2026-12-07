@@ -1,0 +1,7 @@
+ebook2pdf (0.1.0-1) unstable; urgency=medium
+
+  * Initial release: deterministic ebook-to-PDF pipeline, Manning and
+    O'Reilly layouts, margin verification, optional code attachments,
+    optional OpenAI-compatible/Ollama heading repair, CLI and Tk GUI.
+
+ -- ebook2pdf contributors <ebook2pdf@example.invalid>  Mon, 07 Dec 2026 00:00:00 +0000

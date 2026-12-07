@@ -1,0 +1,32 @@
+# mise configuration for ebook2pdf
+# Generated with prj init uv, then extended for the ebook2pdf workflow.
+
+[tools]
+python = "3.12"
+uv = "latest"
+ruff = "latest"
+
+[env]
+_.file = ".env"
+_.python.venv = { path = ".venv", create = true }
+_.path = ["scripts", "bin"]
+
+[tasks]
+install = "uv sync"
+run = "uv run ebook2pdf"
+test = "uv run pytest"
+test-cov = "uv run pytest --cov=ebook2pdf --cov-report=term-missing"
+lint = "uv run ruff check src tests"
+fmt = "uv run ruff format src tests"
+typecheck = "uv run mypy src"
+build = "uv build"
+build-debug = "uv build"
+build-release = "uv build"
+package = "dpkg-buildpackage -us -uc -b"
+deb = "dpkg-buildpackage -us -uc -b"
+doctor = "uv run ebook2pdf doctor"
+roundtrip = "uv run ebook2pdf roundtrip"
+gui = "uv run ebook2pdf gui"
+clean = "rm -rf build build-dir .flatpak-builder dist src/*.egg-info .pytest_cache .ruff_cache .mypy_cache htmlcov .coverage ../*.deb ../*.changes ../*.buildinfo debian/.debhelper debian/files debian/*.substvars"
+add = "uv add"
+add-dev = "uv add --dev"

@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+export PYBUILD_NAME=ebook2pdf
+export PATH := /usr/bin:/bin:$(PATH)
+
+%:
+	dh $@ --with python3 --buildsystem=pybuild
+
+override_dh_auto_test:
+	@echo "Tests run via debian/tests/control and 'mise run test'; skipping in build."

@@ -1,0 +1,270 @@
+# ebook2pdf
+
+Convert poorly formatted ebooks into clean, well-laid-out, margin-safe PDFs.
+
+`ebook2pdf` targets programming and technical books: the kind of EPUB/MOBI/DOCX
+that a PDF extractor or Calibre has reduced to one paragraph per visual line,
+with code indentation hidden in CSS classes and bullets represented by `●`
+characters. It rebuilds the structure deterministically, then paginates with
+WeasyPrint.
+
+- **Inputs:** EPUB, PDF-derived EPUB, HTML/XHTML, Markdown, directories, ZIPs,
+  URLs, and the formats Calibre can read (MOBI, AZW3, FB2, LIT, PDB, DOCX, ODT,
+  RTF, TXT, PDF, CBZ, …).
+- **Layouts:** Manning “in Action” inspired (default) and O’Reilly Programming
+  inspired. Both are unbranded.
+- **Output:** A4/Letter/Legal PDF with a cover, title page, linked table of
+  contents with real page numbers, running footers, code panels, tables and
+  notes.
+- **Safety:** after rendering, text, images, table borders and code panels are
+  checked against the page margins.
+- **Optional:** embed every code block as a saveable attachment plus one ZIP;
+  use an OpenAI-compatible model or local Ollama to repair suspicious headings.
+- **Testing:** round-trip coverage checks compare source text/code with the text
+  extracted from the generated PDF.
+
+## Requirements
+
+- Python 3.12+ (the project uses `mise` + `uv`).
+- WeasyPrint’s native libraries (Pango, cairo, gdk-pixbuf) on Linux.
+  On Debian/Ubuntu: `sudo apt install weasyprint` or the packages listed in
+  `debian/control`.
+- **Calibre** (`ebook-convert`) for MOBI/AZW3/DOCX/ODT/RTF/TXT/PDF inputs.
+- **Pandoc** is optional; the built-in Markdown and Calibre paths do not need it.
+- Tk (`python3-tk`) only for `ebook2pdf gui`.
+
+## Install and run
+
+```bash
+cd /home/sysadmin/Projects/00-local/ebook2pdf
+mise trust
+mise install
+uv sync
+
+# Run from the checkout
+uv run ebook2pdf --help
+uv run ebook2pdf convert book.epub
+```
+
+After a Debian package is built and installed, the `ebook2pdf` command is on
+`PATH`.
+
+## Quick start
+
+```bash
+# EPUB -> PDF in the same directory
+ebook2pdf convert book.epub
+
+# Explicit output and O'Reilly layout
+ebook2pdf convert book.epub -o book.pdf --style oreilly
+
+# A folder of HTML chapters, with a custom title
+ebook2pdf convert ./handbook --title "Internal Handbook" --toc-depth 3
+
+# Markdown with saveable code attachments
+ebook2pdf convert notes.md --attachments
+
+# Inspect without rendering
+ebook2pdf inspect book.mobi
+
+# Convert and measure source -> PDF coverage
+ebook2pdf roundtrip book.epub --min-text 0.97 --min-code 0.95
+
+# Environment check
+ebook2pdf doctor
+```
+
+## Commands
+
+Run `ebook2pdf <command> --help` for the full help text and examples.
+
+| Command | Purpose |
+|---------|---------|
+| `convert` | Ingest, rebuild, paginate and verify one book. |
+| `inspect` | Show format, metadata, chapters and extraction warnings without rendering. |
+| `verify` | Re-check a generated PDF against explicit margins. |
+| `roundtrip` | Convert, then compare source text/code with the PDF-extracted text. |
+| `formats` | List supported extensions and their handling path. |
+| `styles` | Describe the Manning and O’Reilly layouts. |
+| `doctor` | Check Python, libraries, Calibre, Pandoc, packaging tools and LLM reachability. |
+| `gui` | Launch the Tk front end over the same pipeline. |
+| `version` | Print version and platform details. |
+
+### `convert` options
+
+| Option | Meaning |
+|--------|---------|
+| `-o, --output` | Destination PDF (default: input stem + `.pdf`). |
+| `-s, --style` | `manning` (default) or `oreilly`. |
+| `--page-size` | `A4` (default), `Letter`, `Legal`. |
+| `--toc-depth` | 1–3; level 2 is the default. |
+| `--attachments` | Embed each code panel as a file plus `code_examples.zip`. |
+| `--verify/--no-verify` | Run margin verification (on by default). |
+| `--strict` | Exit non-zero if verification finds a layout problem. |
+| `--keep-work` | Keep the intermediate `book.html` and assets. |
+| `--work-dir` | Use a specific intermediate directory. |
+| `-f, --force` | Overwrite an existing PDF. |
+| `--title`, `--author`, `--cover` | Override metadata/cover. |
+| `--llm/--no-llm` | Enable optional model-assisted heading repair. |
+
+## Supported formats
+
+| Input | Path |
+|-------|------|
+| `.epub` | Native EPUB reader. Normal EPUBs keep their XHTML; PDF-derived EPUBs go through the repair pass. |
+| `.html`, `.htm`, `.xhtml` | Native reader, with chapter splitting at top-level headings. |
+| Directory | Recursively reads HTML pages; useful for documentation sites. |
+| `http(s)://` | Single-page HTML fetch with remote images downloaded. |
+| `.md`, `.markdown` | Python-Markdown with fenced code, tables and lists. |
+| `.zip` | Unpacks and looks for an EPUB or HTML entry point. |
+| Calibre formats | Normalised to EPUB with `ebook-convert`, then the EPUB reader. |
+
+A PDF input is **reflowed** through Calibre; this is lossy. `ebook2pdf` warns
+about it. It never pretends a PDF can be recovered perfectly.
+
+## Styles
+
+### Manning (default)
+
+Sans-serif body, blue accents, a chapter label above each title, light code
+panels with a blue edge, ruled tables and a footnote-style footer. It is
+inspired by Manning’s “in Action” books but carries **no Manning branding**.
+
+### O’Reilly
+
+Serif body, green/black accents, left-aligned title page, serif prose with
+sans-serif headings, green-edged code panels and warm note blocks. It is
+inspired by O’Reilly Programming books but carries **no O’Reilly branding**.
+
+## Code reconstruction
+
+The repair pass is the heart of the project. It recognises PDF-derived EPUBs by:
+
+- no `<pre>` elements but hundreds of `class_s9*` paragraphs;
+- bullet runs represented by `●`/`•` paragraphs;
+- `h1` “Chapter N” followed by an `h2` title;
+- multiple `h1` elements in one spine document;
+- real sections demoted to `h5`/`h6`.
+
+It then:
+
+1. splits spine documents at every `h1` (and consumes the following `h2` as the
+   chapter title);
+2. maps the converter’s CSS indentation classes to 4-space code indentation;
+3. groups code runs into `<pre>` panels with a language label;
+4. rebuilds bullets, notes, tables and images;
+5. promotes `h5`/`h6` back to sections;
+6. cleans NBSPs, spaces before punctuation, missing spaces after commas and
+   broken `vs..NET`-style text;
+7. leaves genuine source truncations alone rather than inventing code.
+
+See `docs/DESIGN.md` for the full decision log.
+
+## LLM support (optional)
+
+The deterministic pipeline is the default and needs no network. Set:
+
+```bash
+export EBOOK2PDF_API_KEY=...
+export EBOOK2PDF_API_URL=https://api.openai.com/v1
+export EBOOK2PDF_API_MODEL=gpt-4.1-mini
+```
+
+Then use `--llm`. If those variables are not set, `ebook2pdf` probes
+`http://127.0.0.1:11434/api/tags` (override with `EBOOK2PDF_OLLAMA_URL`) and
+uses the first local model. The model pass only repairs **suspicious chapter
+titles/headings** and returns a warning if it is unreachable or returns
+malformed JSON. It never rewrites body prose.
+
+`ebook2pdf doctor` shows which provider/model was found.
+
+## Code attachments
+
+With `--attachments`, every code panel gets a paperclip/Save annotation and the
+PDF gets a **SAVE ALL CODE EXAMPLES (ZIP)** button on the title page. The ZIP
+also appears in the viewer’s embedded-files panel.
+
+- Acrobat/Foxit: click the paperclip.
+- Okular: right-click → **Save ‘listing-…’**, or **File → Embedded Files** for
+  the ZIP. Okular’s TextSelect mode reserves double-click for its Note window;
+  the note contains saving instructions, not a fake success message.
+- Chrome’s built-in viewer may not expose PDF attachments; the code remains
+  selectable and copyable.
+
+## Verification and round-trip checks
+
+`convert` runs the verifier automatically. It checks:
+
+- body text below the bottom border;
+- text beyond the left/right border;
+- text at/over the page edge;
+- images, table borders and other drawings outside the text box.
+
+`roundtrip` compares source text and code blocks with text extracted from the
+PDF. Default thresholds are 95% token coverage and 90% code-block coverage. The
+command is useful after changing the repair heuristics.
+
+## Development
+
+The project uses `mise` + `uv`:
+
+```bash
+mise run install      # uv sync
+mise run test         # pytest
+mise run test-cov     # coverage
+mise run lint         # ruff check
+mise run fmt          # ruff format
+mise run typecheck    # mypy
+mise run doctor       # environment report
+mise run roundtrip    # example round-trip task
+mise run clean
+```
+
+## Debian packaging
+
+```bash
+mise run deb
+# or: dpkg-buildpackage -us -uc -b
+```
+
+The package installs the `ebook2pdf` console script, the package modules,
+styles and a man page. Runtime dependencies are the Debian packages for
+WeasyPrint, PyMuPDF, BeautifulSoup, lxml, EbookLib, Pillow, Markdown, HTTPX,
+Typer and Rich. Calibre and Pandoc are `Recommends`.
+
+If building on a machine where `python3` is a mise shim, `debian/rules`
+prefers `/usr/bin` so pybuild uses the system interpreter.
+
+## Project layout
+
+```
+src/ebook2pdf/
+  cli.py            Typer CLI and help
+  pipeline.py       ingest -> optional LLM -> render -> verify
+  model.py          Book/Chapter/CodeBlock model
+  ingest/           format detection, EPUB/HTML/Markdown/Calibre readers
+  ingest/repair.py  PDF-derived EPUB reconstruction
+  render/           HTML/TOC, Manning/O'Reilly CSS, WeasyPrint, attachments
+  llm.py            OpenAI-compatible + Ollama client
+  verify.py         margin/media checks
+  roundtrip.py      source vs PDF coverage
+  gui.py            Tk front end
+  styles/           manning.css, oreilly.css
+tests/              unit, repair, render, round-trip, CLI tests
+debian/             Debian source packaging
+docs/               design and testing notes
+```
+
+## Limitations
+
+- PDF-derived EPUBs are lossy at the source; missing braces, quotes or lines
+  cannot be recovered and are left untouched.
+- WeasyPrint has no JavaScript. A true one-click save button is not portable,
+  which is why attachments are used.
+- The GUI is intentionally small; the CLI is the primary interface.
+- Calibre’s PDF→EPUB conversion is not a layout reconstruction tool. It is a
+  convenience path, not a promise of fidelity.
+
+## License
+
+MIT. See `debian/copyright`.

@@ -1,0 +1,99 @@
+"""Environment and dependency diagnostics for ``ebook2pdf doctor``."""
+
+from __future__ import annotations
+
+import importlib.metadata
+import platform
+import sys
+from dataclasses import dataclass
+
+from .config import SUPPORTED_EXTENSIONS, executable
+from .llm import LLMClient
+
+
+@dataclass(slots=True)
+class Check:
+    name: str
+    ok: bool
+    detail: str
+
+
+def _version(package: str) -> str:
+    try:
+        return importlib.metadata.version(package)
+    except importlib.metadata.PackageNotFoundError:
+        return "not installed"
+
+
+def checks() -> list[Check]:
+    result = [
+        Check("Python", sys.version_info >= (3, 12), platform.python_version()),
+        Check("WeasyPrint", True, _version("weasyprint")),
+        Check("PyMuPDF", True, _version("pymupdf")),
+        Check("BeautifulSoup", True, _version("beautifulsoup4")),
+        Check("EbookLib", True, _version("ebooklib")),
+        Check("Markdown", True, _version("markdown")),
+        Check("Typer", True, _version("typer")),
+    ]
+    calibre = executable("ebook-convert")
+    result.append(
+        Check(
+            "Calibre ebook-convert",
+            calibre is not None,
+            calibre or "missing — needed for MOBI/AZW3/DOCX/ODT/RTF/PDF/TXT",
+        )
+    )
+    pandoc = executable("pandoc")
+    result.append(
+        Check(
+            "Pandoc",
+            pandoc is not None,
+            pandoc or "optional — useful for DOCX/ODT/Markdown cross-checks",
+        )
+    )
+    result.append(
+        Check(
+            "Output fonts",
+            executable("fc-list") is not None,
+            "fontconfig available" if executable("fc-list") else "fontconfig not found",
+        )
+    )
+    result.append(
+        Check(
+            "Debian packaging",
+            executable("dpkg-buildpackage") is not None and executable("dh") is not None,
+            "dpkg-buildpackage + debhelper"
+            if executable("dpkg-buildpackage") and executable("dh")
+            else "install dpkg-dev/debhelper to build .deb",
+        )
+    )
+    llm = LLMClient().status()
+    result.append(
+        Check(
+            "LLM model",
+            llm.reachable and bool(llm.model),
+            (
+                f"{llm.provider}:{llm.model or '—'} at {llm.url or '—'} "
+                f"({llm.detail or 'not configured'})"
+            ),
+        )
+    )
+    return result
+
+
+def formats() -> dict[str, str]:
+    return dict(sorted(SUPPORTED_EXTENSIONS.items()))
+
+
+def style_summary() -> dict[str, str]:
+    return {
+        "manning": "Manning 'in Action' inspired: sans body, blue accents, code panels.",
+        "oreilly": "O'Reilly Programming inspired: serif body, green/black accents, code panels.",
+    }
+
+
+def version_info() -> str:
+    return (
+        f"ebook2pdf {_version('ebook2pdf')} "
+        f"(Python {platform.python_version()}, {platform.system()})"
+    )

@@ -1,0 +1,61 @@
+.TH EBOOK2PDF 1 "2026-12-07" "ebook2pdf 0.1.0" "User Commands"
+.SH NAME
+ebook2pdf \- convert ebooks to clean, margin-safe PDFs
+.SH SYNOPSIS
+.B ebook2pdf
+.I command
+.RI [ options ]
+.SH DESCRIPTION
+.B ebook2pdf
+reads EPUB, PDF-derived EPUB, HTML, Markdown and other Calibre-supported
+formats and rebuilds them as paginated PDFs.  It reconstructs code blocks,
+lists, tables and headings, offers Manning and O'Reilly inspired layouts,
+and verifies that text, images and tables remain inside the page margins.
+.SH COMMANDS
+.TP
+.B convert
+Convert one book to PDF.
+.TP
+.B inspect
+Show metadata, chapters and extraction warnings without rendering.
+.TP
+.B verify
+Check a generated PDF against the page margins.
+.TP
+.B roundtrip
+Convert and compare the source text/code with the text extracted from the PDF.
+.TP
+.B doctor
+Report Python, library, Calibre, Pandoc, packaging and LLM availability.
+.TP
+.B formats
+List supported input extensions.
+.TP
+.B styles
+Describe the built-in layouts.
+.TP
+.B gui
+Launch the optional Tk GUI.
+.SH EXAMPLES
+.PP
+.nf
+ebook2pdf convert book.epub
+ebook2pdf convert book.mobi -o book.pdf --style oreilly
+ebook2pdf roundtrip book.epub --min-text 0.97
+ebook2pdf doctor
+.fi
+.SH ENVIRONMENT
+.TP
+.B EBOOK2PDF_API_KEY, EBOOK2PDF_API_URL, EBOOK2PDF_API_MODEL
+OpenAI-compatible endpoint used only when \fB--llm\fR is requested.
+.TP
+.B EBOOK2PDF_OLLAMA_URL
+Local Ollama base URL (default: http://127.0.0.1:11434).
+.SH FILES
+.TP
+.I .env
+Optional local environment variables loaded by mise.
+.SH SEE ALSO
+.BR calibre (1),
+.BR pandoc (1),
+.BR weasyprint (1)

@@ -1,0 +1,105 @@
+"""Configuration, environment and external-tool discovery."""
+
+from __future__ import annotations
+
+import os
+import shutil
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+
+
+class Style(StrEnum):
+    MANNING = "manning"
+    OREILLY = "oreilly"
+
+
+class Engine(StrEnum):
+    DETERMINISTIC = "deterministic"
+    AUTO = "auto"
+    LLM = "llm"
+
+
+class PageSize(StrEnum):
+    A4 = "A4"
+    LETTER = "Letter"
+    LEGAL = "Legal"
+
+
+STYLE_LABELS = {
+    Style.MANNING: "Manning 'in Action' inspired (no branding)",
+    Style.OREILLY: "O'Reilly Programming inspired (no branding)",
+}
+
+SUPPORTED_EXTENSIONS = {
+    "epub": "EPUB (native)",
+    "html": "HTML (native)",
+    "htm": "HTML (native)",
+    "xhtml": "XHTML (native)",
+    "md": "Markdown (native)",
+    "markdown": "Markdown (native)",
+    "txt": "Plain text (via Calibre)",
+    "docx": "Word (via Calibre or Pandoc)",
+    "odt": "OpenDocument (via Calibre)",
+    "rtf": "Rich Text (via Calibre)",
+    "mobi": "Mobipocket (via Calibre)",
+    "azw": "Kindle (via Calibre)",
+    "azw3": "Kindle (via Calibre)",
+    "fb2": "FictionBook (via Calibre)",
+    "lit": "Microsoft Reader (via Calibre)",
+    "pdb": "PalmDoc (via Calibre)",
+    "pdf": "PDF (reflow via Calibre; lossy)",
+    "cbz": "Comic archive (via Calibre)",
+}
+
+CALIBRE_EXTENSIONS = {
+    "txt",
+    "docx",
+    "odt",
+    "rtf",
+    "mobi",
+    "azw",
+    "azw3",
+    "fb2",
+    "lit",
+    "pdb",
+    "pdf",
+    "cbz",
+}
+
+
+@dataclass(slots=True)
+class LLMSettings:
+    """OpenAI-compatible endpoint plus the local Ollama fallback."""
+
+    api_key: str = ""
+    api_url: str = ""
+    model: str = ""
+    ollama_url: str = "http://127.0.0.1:11434"
+    timeout: float = 60.0
+
+    @classmethod
+    def from_env(cls) -> LLMSettings:
+        return cls(
+            api_key=os.environ.get("EBOOK2PDF_API_KEY", "").strip(),
+            api_url=os.environ.get("EBOOK2PDF_API_URL", "").strip(),
+            model=os.environ.get("EBOOK2PDF_API_MODEL", "").strip(),
+            ollama_url=os.environ.get("EBOOK2PDF_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/"),
+        )
+
+    @property
+    def api_configured(self) -> bool:
+        return bool(self.api_key and self.api_url and self.model)
+
+
+def executable(name: str) -> str | None:
+    return shutil.which(name)
+
+
+def default_workdir(input_path: Path) -> Path:
+    return input_path.with_name(f".{input_path.stem}.ebook2pdf-work")
+
+
+def ensure_dir(path: Path) -> Path:
+    path.mkdir(parents=True, exist_ok=True)
+    return path
