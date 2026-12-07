@@ -1,0 +1,19 @@
+# Keep build environments and VCS data out of the Debian source tarball.
+tar-ignore = .git
+tar-ignore = .git/*
+tar-ignore = .venv
+tar-ignore = .venv/*
+tar-ignore = .pytest_cache
+tar-ignore = .pytest_cache/*
+tar-ignore = .ruff_cache
+tar-ignore = .ruff_cache/*
+tar-ignore = .mypy_cache
+tar-ignore = .mypy_cache/*
+tar-ignore = .pybuild
+tar-ignore = .pybuild/*
+tar-ignore = build
+tar-ignore = build/*
+tar-ignore = dist
+tar-ignore = dist/*
+tar-ignore = *.egg-info
+tar-ignore = *.egg-info/*

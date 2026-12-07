@@ -1,4 +1,4 @@
-ebook2pdf (0.1.0-1) unstable; urgency=medium
+ebook2pdf (0.1.0) unstable; urgency=medium
 
   * Initial release: deterministic ebook-to-PDF pipeline, Manning and
     O'Reilly layouts, margin verification, optional code attachments,
