@@ -18,6 +18,8 @@ WeasyPrint.
   notes.
 - **Figures:** publisher figures and images are capped to the text width,
   keep their aspect ratio and are centred; oversized media is reported by page.
+- **Equations:** display equations are centred and their numbers are justified
+  to the right margin, including equations inside bullet lists.
 - **Safety:** after rendering, text, images, table borders and code panels are
   checked against the page margins.
 - **Optional:** embed every code block as a saveable attachment plus one ZIP;
@@ -244,8 +246,9 @@ the agent cannot rewrite body prose or change margins.
 
 After rendering, a second, narrower agent pass can react to margin
 verification. If images or drawings cross the text box, it may choose
-`fit_media`, a safe action that scales and centres figures inside the text box
-and re-renders once. A clean conversion makes no extra model call. Layout
+`fit_media` (scale and centre figures) or `align_equations` (centre equations
+and right-align their numbers), and re-renders once. A clean conversion makes
+no extra model call. Layout
 feedback such as "figures extend beyond the right margin" is handled by this
 pass instead of the structural heading/code pass.
 
@@ -300,7 +303,8 @@ also appears in the viewer’s embedded-files panel.
 - text beyond the left/right border;
 - text at/over the page edge;
 - images, table borders and other drawings outside the text box;
-- separate counts for images and drawings, plus the pages affected.
+- separate counts for images and drawings, plus the pages affected;
+- equation labels, equation-number alignment and equation-image centring.
 
 Figures and images are constrained to the text box and centred by default,
 including figures supplied by the publisher. `--strict` turns any remaining

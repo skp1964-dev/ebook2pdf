@@ -92,8 +92,9 @@ safe, predefined layout actions; you cannot rewrite prose, styles, page size or
 margins.
 
 Allowed actions:
-  "fit_media" - scale and center figures, images and SVG inside the text box
-  "keep"      - leave the document unchanged
+  "fit_media"        - scale and center figures, images and SVG in the text box
+  "align_equations"  - center equations and right-align their numbers
+  "keep"             - leave the document unchanged
 
 Return ONLY a JSON array of action strings, for example ["fit_media"].
 No markdown fences and no commentary.  If unsure, return [].
@@ -226,7 +227,7 @@ class AgentReviewer:
         """
         status = self.client.status()
         result = LayoutReviewResult(status=status)
-        if not verification.media_out:
+        if not (verification.media_out or verification.equation_issues):
             return result
         if not status.reachable or not status.model:
             return result
@@ -239,6 +240,11 @@ class AgentReviewer:
             "pages_with_media_outside": verification.media_pages[:20],
             "images_outside": verification.images_outside,
             "drawings_outside": verification.drawings_outside,
+            "equation_labels_checked": len(verification.equation_labels),
+            "equation_issues": [
+                {"page": page, "kind": kind, "value": value, "label": label}
+                for page, kind, value, label in verification.equation_issues[:12]
+            ],
             "samples": samples,
             "margins_cm": {
                 "top": verification.margins.top_cm,
@@ -254,8 +260,9 @@ class AgentReviewer:
         user += "Post-render verification:\n" + json.dumps(payload, ensure_ascii=False)
         answer = self.client.chat(LAYOUT_SYSTEM_PREFIX, user)
         actions = self._parse_actions(answer)
-        if "fit_media" in actions:
-            result.actions = ["fit_media"]
+        result.actions = [
+            action for action in ("fit_media", "align_equations") if action in actions
+        ]
         return result
 
     # ------------------------------------------------------------------

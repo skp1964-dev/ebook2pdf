@@ -339,6 +339,20 @@ Use the source or the original publisher to fill that gap.
 
 ---
 
+### Equations
+
+Publisher equations are normalised into a three-cell layout: an invisible
+spacer, a centred equation image/MathML block, and a right-aligned equation
+number. This applies to `figure.BS_math`, to figures that contain only an image
+and a parenthesised number, and to equations nested inside list items. The
+vertical spacing stays close to the surrounding prose, and figcaptions are not
+centred.
+
+The verifier finds standalone equation labels such as `(0.1)` in the rendered
+PDF. When an associated image is present, it checks that the image is centred
+on the page and that the label's right edge is on the text margin. A failure is
+reported as an equation alignment issue and makes `--strict` fail.
+
 ## 7. Code attachments
 
 `--attachments` embeds each code panel as a real file and adds one
@@ -380,9 +394,10 @@ labels, and paragraphs that strongly look like code. It returns JSON decisions
 It never rewrites body prose and cannot change margins or layout.
 
 A second, post-render layout review runs only when verification finds media
-outside the text box. It can choose one safe action, `fit_media`, which applies
-a deterministic stylesheet that scales and centres figures, images and SVG,
-then re-renders once. It cannot rewrite prose, CSS or page geometry. This is
+outside the text box or misaligned equations. It can choose `fit_media` (scale
+and centre figures, images and SVG) or `align_equations` (centre display
+equations and right-align their numbers), apply a deterministic stylesheet,
+then re-render once. It cannot rewrite prose, CSS or page geometry. This is
 why a hint such as "figures extend beyond the right margin" now produces a
 layout repair instead of being ignored by the structural agent.
 
@@ -436,6 +451,8 @@ Every `convert` run verifies the generated PDF by default. The report includes:
 - images and drawings outside the text box;
 - separate counts for image overflow and drawing overflow;
 - the pages affected by media overflow;
+- equation labels checked;
+- equation-image centring and equation-number right justification;
 - extracted text characters and image count;
 - contents pages found.
 

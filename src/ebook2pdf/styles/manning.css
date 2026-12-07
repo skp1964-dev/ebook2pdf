@@ -199,6 +199,62 @@ table.data-table th, table.data-table td {
 table.data-table thead th { background: #e9f0f6; color: #172b3a; font-weight: 700; }
 table.data-table tbody tr:nth-child(even) td { background: #f8fafc; }
 
+figure.math-figure {
+    margin: 1.15em 0;
+    text-align: center;
+    page-break-inside: avoid;
+}
+figure.math-figure figcaption {
+    display: table;
+    width: 100%;
+    table-layout: fixed;
+    margin: 0;
+    padding: 0;
+}
+figure.math-figure .math-spacer {
+    display: table-cell;
+    width: 5em;
+}
+figure.math-figure .math-image {
+    display: table-cell;
+    margin: 0;
+    padding: 0;
+    text-align: center;
+    vertical-align: middle;
+}
+figure.math-figure .math-label {
+    display: table-cell;
+    width: 5em;
+    margin: 0;
+    padding: 0;
+    text-align: right;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+figure.math-figure .math-image img,
+figure.math-figure .math-image svg {
+    max-width: 100%;
+    max-height: 18cm;
+    width: auto;
+    height: auto;
+}
+
+li figure.math-figure {
+    margin-left: -40px;
+    margin-right: 0;
+    max-width: none;
+}
+li li figure.math-figure {
+    margin-left: -80px;
+    margin-right: 0;
+    max-width: none;
+}
+li li li figure.math-figure {
+    margin-left: -120px;
+    margin-right: 0;
+    max-width: none;
+}
+
 figure.figure { width: 100%; }
 
 .toc-page .toc-l3 {

@@ -437,7 +437,9 @@ Example response:
     "media_outside": 0,
     "images_outside": 0,
     "drawings_outside": 0,
-    "pages_with_media_outside": []
+    "pages_with_media_outside": [],
+    "equation_labels_checked": 0,
+    "equation_issues": 0
   },
   "book": {
     "title": "Build Web Applications with FastAPI, React, and MongoDB",
@@ -559,6 +561,8 @@ Response:
   "images_outside": 0,
   "drawings_outside": 0,
   "pages_with_media_outside": [],
+  "equation_labels_checked": 0,
+  "equation_issues": 0,
   "below_bottom": 0,
   "beyond_right": 0,
   "beyond_left": 0,
@@ -574,6 +578,8 @@ Interpretation:
 - `media_outside` — images or drawings outside the text box.
 - `images_outside` / `drawings_outside` — the same overflow split by kind.
 - `pages_with_media_outside` — affected page numbers.
+- `equation_labels_checked` — standalone equation numbers inspected.
+- `equation_issues` — equations or numbers not centred/right-aligned.
 - `toc_pages` — pages detected as contents pages.
 - `strict_media=false` relaxes media checks for decorative full-page images.
 

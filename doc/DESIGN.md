@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Document title | ebook2pdf Design |
-| Document version | 1.2 |
+| Document version | 1.3 |
 | Application version | 0.1.0 |
 | Status | Current |
 | Last updated | 2026-12-07 |
@@ -24,6 +24,7 @@ can be reviewed without forcing an application release.
 | 1.0 | 0.1.0 | 2026-12-07 | Initial UML design baseline: batch, PySide6/Tk GUI, agent feedback, MCP server. |
 | 1.1 | 0.1.0 | 2026-12-07 | Added the MCP tutorial and linked it from the traceability map. |
 | 1.2 | 0.1.0 | 2026-12-07 | Figure fitting/centring, media-overflow diagnostics and post-render layout reflection. |
+| 1.3 | 0.1.0 | 2026-12-07 | Equation detection, centred equations, right-aligned numbers and equation verification. |
 
 ---
 
@@ -399,6 +400,40 @@ The verifier reports image and drawing overflow separately and lists the
 affected pages. This makes a media regression visible instead of collapsing
 into a single count.
 
+### Equation layout
+
+Equations are detected before publisher classes are stripped. Detection accepts
+three common conventions:
+
+1. a figure or image carrying a math/equation/formula class;
+2. MathML (`<math>`);
+3. a figure containing exactly one image/MathML block and a parenthesised
+   number (`(0.1)`, `[A.2]`).
+
+Each detected equation is normalised to:
+
+```html
+<figure class="math-figure">
+  <figcaption>
+    <span class="math-spacer"></span>
+    <p class="math-image"><img .../></p>
+    <p class="math-label">(0.1)</p>
+  </figcaption>
+</figure>
+```
+
+The stylesheet turns the figcaption into a fixed three-cell table: the spacer
+and number cells have equal widths, so the equation cell is centred on the
+text column while the number is right-justified. Equations nested in a list
+use a negative left margin equal to the list indent so they still centre on the
+page rather than on the indented list content. MathML blocks use the same
+centring cell without a number.
+
+The verifier scans standalone parenthesised labels in the PDF. For each label
+it finds the associated image (same line, or immediately above/below), then
+checks that the label's right edge is on the text margin and the image centre
+is on the page centre. Failures populate `equation_issues` and make `ok` false.
+
 ### Batch
 
 `convert_many()` runs `convert()` sequentially. It records success, failure,
@@ -474,8 +509,8 @@ sequenceDiagram
         M-->>L: ["fit_media"] or []
         L-->>AR: safe action
         AR-->>P: LayoutReviewResult
-        opt fit_media
-            P->>R: re-render with media_guard=true
+        opt fit_media or align_equations
+            P->>R: re-render with media_guard / math_guard
             R->>V: verify again
             V-->>R: VerifyResult
             R-->>P: guarded RenderResult
@@ -485,10 +520,10 @@ sequenceDiagram
 ```
 
 The layout review is deliberately separate from the structural pass. It only
-receives post-render verification, may only choose the predefined `fit_media`
-action, and never edits prose or arbitrary CSS. `media_guard` is a second
-stylesheet safety net with `!important` media caps; it is applied only for the
-retry, so normal output keeps the base typography.
+receives post-render verification, may choose only `fit_media` or
+`align_equations`, and never edits prose or arbitrary CSS. `media_guard` and
+`math_guard` are second stylesheets with `!important` rules; they are applied
+only for the retry, so normal output keeps the base typography.
 
 ---
 

@@ -10,6 +10,7 @@ import pymupdf
 
 PT_PER_CM = 72.0 / 2.54
 TOC_HEADINGS = ("Contents", "Table of Contents", "Table of contents")
+EQUATION_LABEL_RE = re.compile(r"^[\(\[]\s*\d+(?:\.\d+)*[A-Za-z]?\s*[\)\]]$")
 
 
 @dataclass(slots=True)
@@ -32,6 +33,8 @@ class VerifyResult:
     media_out: list[tuple[int, str, tuple[float, ...]]] = field(default_factory=list)
     images_outside: int = 0
     drawings_outside: int = 0
+    equation_labels: list[tuple[int, float, str]] = field(default_factory=list)
+    equation_issues: list[tuple[int, str, float, str]] = field(default_factory=list)
     toc_pages: list[int] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     text_chars: int = 0
@@ -42,7 +45,12 @@ class VerifyResult:
     def ok(self) -> bool:
         media_bad = self.media_out if self.strict_media else []
         return not (
-            self.body_bottom or self.beyond_right or self.beyond_left or self.page_edge or media_bad
+            self.body_bottom
+            or self.beyond_right
+            or self.beyond_left
+            or self.page_edge
+            or media_bad
+            or self.equation_issues
         )
 
     @property
@@ -68,6 +76,12 @@ class VerifyResult:
             lines.append(f"  images outside box            : {self.images_outside}")
             lines.append(f"  drawings outside box          : {self.drawings_outside}")
             lines.append(f"  pages with media outside      : {self.media_pages[:20]}")
+        if self.equation_labels:
+            lines.append(f"  equation labels checked       : {len(self.equation_labels)}")
+        if self.equation_issues:
+            lines.append(f"  equation alignment issues     : {len(self.equation_issues)}")
+            for issue in self.equation_issues[:8]:
+                lines.append(f"    ! p{issue[0]} equation {issue[1]}: {issue[2:]!r}")
         if self.toc_pages:
             lines.append(f"  contents pages                : {self.toc_pages}")
         if self.warnings:
@@ -84,6 +98,28 @@ class VerifyResult:
                 lines.append(f"    ! p{row[0]} {label}: {row[1:]!r}")
         lines.append("RESULT: " + ("OK" if self.ok else "FAIL"))
         return "\n".join(lines)
+
+
+def _nearby_image(page: pymupdf.Page, bbox: tuple[float, float, float, float]):
+    """Largest image on the same equation line, or immediately above it."""
+    x0, y0, x1, y1 = bbox
+    candidates: list[tuple[int, float, dict]] = []
+    for image in page.get_image_info():
+        ix0, iy0, ix1, iy1 = image["bbox"]
+        overlap = min(iy1, y1) - max(iy0, y0)
+        gap_above = y0 - iy1
+        gap_below = iy0 - y1
+        if overlap >= -2:
+            rank = 0
+        elif 0 <= gap_above <= 36 or 0 <= gap_below <= 36:
+            rank = 1
+        else:
+            continue
+        area = (ix1 - ix0) * (iy1 - iy0)
+        candidates.append((rank, -area, image))
+    if not candidates:
+        return None
+    return min(candidates, key=lambda item: (item[0], item[1]))[2]
 
 
 def verify_pdf(
@@ -142,6 +178,20 @@ def verify_pdf(
                 line_text = "".join(span["text"] for span in line["spans"]).strip()
                 if not line_text:
                     continue
+                if EQUATION_LABEL_RE.fullmatch(line_text) and len(line_text) <= 16:
+                    result.equation_labels.append((pno + 1, round(x1, 1), line_text))
+                    image = _nearby_image(page, (x0, y0, x1, y1))
+                    if image is not None:
+                        ix0, iy0, ix1, iy1 = image["bbox"]
+                        if x1 < right - 6:
+                            result.equation_issues.append(
+                                (pno + 1, "number", round(x1, 1), line_text)
+                            )
+                        center = (ix0 + ix1) / 2
+                        if abs(center - width / 2) > 8:
+                            result.equation_issues.append(
+                                (pno + 1, "equation", round(center, 1), line_text)
+                            )
                 # A line whose top starts in the bottom margin is a footer.
                 if y0 >= bottom - 0.5:
                     continue

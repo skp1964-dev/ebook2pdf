@@ -104,6 +104,8 @@ def _result_summary(result) -> dict:
                 "images_outside": verification.images_outside,
                 "drawings_outside": verification.drawings_outside,
                 "pages_with_media_outside": verification.media_pages[:20],
+                "equation_labels_checked": len(verification.equation_labels),
+                "equation_issues": len(verification.equation_issues),
             }
             if verification is not None
             else None
@@ -285,6 +287,8 @@ def verify_pdf(
         "images_outside": result.images_outside,
         "drawings_outside": result.drawings_outside,
         "pages_with_media_outside": result.media_pages[:20],
+        "equation_labels_checked": len(result.equation_labels),
+        "equation_issues": len(result.equation_issues),
         "below_bottom": len(result.body_bottom),
         "beyond_right": len(result.beyond_right),
         "beyond_left": len(result.beyond_left),

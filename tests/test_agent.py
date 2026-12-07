@@ -135,3 +135,27 @@ def test_agent_layout_review_skips_clean_verification() -> None:
     result = reviewer.review_layout(verification)
     assert result.actions == []
     assert client.calls == 0
+
+
+def test_agent_layout_review_handles_equation_issues() -> None:
+    from ebook2pdf.verify import Margins, VerifyResult
+
+    verification = VerifyResult(
+        pdf=Path("book.pdf"),
+        pages=20,
+        margins=Margins(),
+        equation_labels=[(3, 80.8, "(0.1)")],
+        equation_issues=[(3, "number", 80.8, "(0.1)")],
+    )
+    client = FakeLayoutClient('["align_equations"]')
+    reviewer = AgentReviewer(
+        client=client,
+        guide=SkillGuide("fallback guide", None, fallback=True),
+    )
+    result = reviewer.review_layout(
+        verification,
+        extra_prompt="Equation numbers should be at the right margin.",
+    )
+    assert result.actions == ["align_equations"]
+    assert "equation_issues" in client.last_user
+    assert "right margin" in client.last_user

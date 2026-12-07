@@ -42,6 +42,50 @@ table {
 }
 """
 
+MATH_GUARD_CSS = """
+/* Post-render safety net for equations.  The equation cell spans the full
+   text width; equal spacer and number cells keep it optically centred while
+   the number sits on the right margin. */
+figure.math-figure figcaption {
+    display: table !important;
+    width: 100% !important;
+    table-layout: fixed !important;
+}
+li figure.math-figure {
+    margin-left: -40px !important;
+    margin-right: 0 !important;
+    max-width: none !important;
+}
+li li figure.math-figure {
+    margin-left: -80px !important;
+    margin-right: 0 !important;
+    max-width: none !important;
+}
+figure.math-figure .math-spacer {
+    display: table-cell !important;
+    width: 5em !important;
+}
+figure.math-figure .math-image {
+    display: table-cell !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+}
+figure.math-figure .math-label {
+    display: table-cell !important;
+    width: 5em !important;
+    text-align: right !important;
+    vertical-align: middle !important;
+    white-space: nowrap !important;
+}
+figure.math-figure .math-image img,
+figure.math-figure .math-image svg {
+    max-width: 100% !important;
+    max-height: 18cm !important;
+    width: auto !important;
+    height: auto !important;
+}
+"""
+
 
 @dataclass(slots=True)
 class RenderOptions:
@@ -54,6 +98,7 @@ class RenderOptions:
     no_cover: bool = False
     no_toc: bool = False
     media_guard: bool = False
+    math_guard: bool = False
     defer_strict: bool = False
 
 
@@ -80,6 +125,10 @@ def _strip_attrs(soup: BeautifulSoup) -> None:
         "data-table",
         "table-figure",
         "figure",
+        "math-figure",
+        "math-image",
+        "math-label",
+        "math-spacer",
         "note",
         "bullet-list",
         "lead",
@@ -203,6 +252,107 @@ def _prepare_tables(soup: BeautifulSoup, chapter_number: int) -> None:
         figure.insert(0, cap)
 
 
+MATH_CLASS_RE = re.compile(r"(?:math|equation|formula)(?![a-z])", re.I)
+EQUATION_LABEL_RE = re.compile(r"^[\(\[]\s*\d+(?:\.\d+)*[A-Za-z]?\s*[\)\]]$")
+
+
+def _add_class(node: Tag, name: str) -> None:
+    classes = list(node.get("class", []))
+    if name not in classes:
+        classes.append(name)
+    node["class"] = classes
+
+
+def _is_math_class(node: Tag) -> bool:
+    return any(MATH_CLASS_RE.search(str(name)) for name in node.get("class", []))
+
+
+def _equation_label(node: Tag) -> str:
+    text = _text(node)
+    return text if EQUATION_LABEL_RE.fullmatch(text) else ""
+
+
+def _math_content(figure: Tag) -> Tag | None:
+    math = figure.find("math")
+    if math is not None:
+        return math
+    images = figure.find_all("img")
+    for image in images:
+        parent = image.parent
+        if _is_math_class(image) or (isinstance(parent, Tag) and _is_math_class(parent)):
+            return image
+    return images[0] if images else None
+
+
+def _prepare_math(soup: BeautifulSoup) -> None:
+    """Tag equation figures so equations centre and numbers right-align.
+
+    Publisher EPUBs use several conventions (``figure.BS_math``,
+    ``p.BS_mathImage``/``p.BS_mathLabel``, or a figure containing only an
+    image and a parenthesised number).  Normalise all of them into
+    ``figure.math-figure`` with ``.math-image`` and ``.math-label`` cells.
+    """
+    for figure in list(soup.find_all("figure")):
+        content = _math_content(figure)
+        if content is None:
+            continue
+        label_node = None
+        label_text = ""
+        for node in figure.find_all(["p", "div", "span"]):
+            text = _equation_label(node)
+            if text:
+                label_node = node
+                label_text = text
+                break
+
+        is_math = _is_math_class(figure) or _is_math_class(content) or content.name == "math"
+        if not is_math and label_text:
+            # Structural fallback: exactly one image/math and no other text.
+            parts = len(figure.find_all("img")) + len(figure.find_all("math"))
+            if parts == 1 and _text(figure) == label_text:
+                is_math = True
+        if not is_math:
+            continue
+
+        _add_class(figure, "math-figure")
+        figcaption = figure.find("figcaption")
+        if figcaption is None:
+            figcaption = soup.new_tag("figcaption")
+            for child in list(figure.children):
+                figcaption.append(child.extract())
+            figure.append(figcaption)
+
+        parent = content.parent
+        if isinstance(parent, Tag) and parent.name == "p":
+            image_para = parent
+        else:
+            image_para = soup.new_tag("p")
+            content.wrap(image_para)
+        _add_class(image_para, "math-image")
+
+        if label_text:
+            if label_node is not None and label_node.name == "p":
+                label_para = label_node
+            elif (
+                label_node is not None
+                and isinstance(label_node.parent, Tag)
+                and label_node.parent.name == "p"
+                and _text(label_node.parent) == label_text
+            ):
+                label_para = label_node.parent
+            else:
+                label_para = soup.new_tag("p")
+                if label_node is not None:
+                    label_node.extract()
+                label_para.string = label_text
+                image_para.insert_after(label_para)
+            _add_class(label_para, "math-label")
+            if figcaption.find("span", class_="math-spacer") is None:
+                spacer = soup.new_tag("span")
+                spacer["class"] = ["math-spacer"]
+                figcaption.insert(0, spacer)
+
+
 def _prepare_images(soup: BeautifulSoup) -> None:
     for img in list(soup.find_all("img")):
         if img.find_parent("figure"):
@@ -225,6 +375,7 @@ def _prepare_chapter(
     chapter: Chapter, chapter_number: int, toc_depth: int, counter: list[int]
 ) -> tuple[str, list[TocEntry], list[CodeBlock]]:
     soup = BeautifulSoup(chapter.html, "lxml")
+    _prepare_math(soup)
     _strip_attrs(soup)
     _prepare_images(soup)
     _prepare_tables(soup, chapter_number)
@@ -336,6 +487,8 @@ def render_book(book: Book, output: Path, options: RenderOptions | None = None) 
     css = load_css(options.style, options.page_size)
     if options.media_guard:
         css += MEDIA_GUARD_CSS
+    if options.math_guard:
+        css += MATH_GUARD_CSS
     document = f"""<!DOCTYPE html>
 <html lang="{html.escape(book.language or "en")}">
 <head>

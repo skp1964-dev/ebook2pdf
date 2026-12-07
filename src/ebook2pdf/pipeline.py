@@ -242,29 +242,48 @@ def convert(
         )
         render = render_book(book, target, render_options)
 
-        if options.agent and render.verification is not None and render.verification.media_out:
+        verification = render.verification
+        if (
+            options.agent
+            and verification is not None
+            and (verification.media_out or verification.equation_issues)
+        ):
             from .agent import AgentReviewer
 
             try:
                 layout = AgentReviewer().review_layout(
-                    render.verification,
+                    verification,
                     extra_prompt=options.agent_prompt,
                 )
                 warnings.append(layout.summary())
-                if "fit_media" in layout.actions:
+                media_guard = bool(verification.media_out) and "fit_media" in layout.actions
+                math_guard = (
+                    bool(verification.equation_issues) and "align_equations" in layout.actions
+                )
+                if media_guard or math_guard:
                     guarded = render_book(
                         book,
                         target,
-                        replace(render_options, media_guard=True),
+                        replace(
+                            render_options,
+                            media_guard=media_guard,
+                            math_guard=math_guard,
+                        ),
                     )
-                    before = len(render.verification.media_out)
-                    after = (
+                    after_media = (
                         len(guarded.verification.media_out)
                         if guarded.verification is not None
                         else 0
                     )
+                    after_equations = (
+                        len(guarded.verification.equation_issues)
+                        if guarded.verification is not None
+                        else 0
+                    )
                     warnings.append(
-                        f"layout fix: fit media to the text box; media outside {before} -> {after}"
+                        f"layout fix: {', '.join(layout.actions)}; media outside "
+                        f"{len(verification.media_out)} -> {after_media}; equation "
+                        f"issues {len(verification.equation_issues)} -> {after_equations}"
                     )
                     render = guarded
             except Exception as exc:
