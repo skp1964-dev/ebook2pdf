@@ -7,9 +7,13 @@ Run ``ebook2pdf --help`` for the command list, and
 from __future__ import annotations
 
 import json
+import pydoc
 import shutil
+import sys
 from pathlib import Path
+from typing import Any
 
+import click
 import typer
 from rich.console import Console
 from rich.panel import Panel
@@ -24,11 +28,13 @@ from .roundtrip import check_roundtrip
 from .verify import Margins, verify_pdf
 
 console = Console()
+HELP_CONTEXT = {"help_option_names": ["-h", "--help"]}
 app = typer.Typer(
     name="ebook2pdf",
     add_completion=False,
     rich_markup_mode="rich",
     no_args_is_help=True,
+    context_settings=HELP_CONTEXT,
     help=(
         "Convert ebooks of most formats into cleaned-up, well-formatted PDFs.\n\n"
         "Default layout is Manning 'in Action' inspired; use --style oreilly for "
@@ -65,7 +71,13 @@ def _page_size(value: str) -> PageSize:
     raise typer.BadParameter("page size must be A4, Letter or Legal")
 
 
-@app.command("convert")
+def _command(*args, **kwargs):
+    """Register a command that accepts -h as well as --help."""
+    kwargs.setdefault("context_settings", HELP_CONTEXT)
+    return app.command(*args, **kwargs)
+
+
+@_command("convert")
 def convert_command(
     source: str = typer.Argument(..., help="Input file, HTML directory, or http(s) URL."),
     output: Path | None = typer.Option(None, "--output", "-o", help="Destination PDF."),
@@ -137,7 +149,7 @@ def convert_command(
         console.print(result.render.verification.summary())
 
 
-@app.command("inspect")
+@_command("inspect")
 def inspect_command(
     source: str = typer.Argument(..., help="Input file, HTML directory, or URL."),
     as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
@@ -185,7 +197,7 @@ def inspect_command(
             shutil.rmtree(book.workdir, ignore_errors=True)
 
 
-@app.command("verify")
+@_command("verify")
 def verify_command(
     pdf: Path = typer.Argument(..., exists=True, dir_okay=False, help="Generated PDF."),
     top_cm: float = typer.Option(2.35, "--top-cm"),
@@ -205,7 +217,7 @@ def verify_command(
         raise typer.Exit(1)
 
 
-@app.command("roundtrip")
+@_command("roundtrip")
 def roundtrip_command(
     source: str = typer.Argument(..., help="Input book."),
     output: Path | None = typer.Option(None, "--output", "-o", help="Keep the test PDF here."),
@@ -238,7 +250,7 @@ def roundtrip_command(
     console.print(f"[green]round-trip OK[/green] — {target}")
 
 
-@app.command("formats")
+@_command("formats")
 def formats_command() -> None:
     """List supported input extensions and which engine handles them."""
     table = Table(title="Supported inputs")
@@ -249,7 +261,7 @@ def formats_command() -> None:
     console.print(table)
 
 
-@app.command("styles")
+@_command("styles")
 def styles_command() -> None:
     """Describe the built-in page layouts."""
     table = Table(title="Styles")
@@ -260,7 +272,7 @@ def styles_command() -> None:
     console.print(table)
 
 
-@app.command("doctor")
+@_command("doctor")
 def doctor_command() -> None:
     """Check Python, libraries, Calibre, Pandoc, packaging tools and LLM availability."""
     table = Table(title=version_info())
@@ -280,7 +292,7 @@ def doctor_command() -> None:
         raise typer.Exit(1)
 
 
-@app.command("gui")
+@_command("gui")
 def gui_command() -> None:
     """Launch the Tk GUI (same pipeline as the CLI)."""
     from .gui import launch_gui
@@ -291,7 +303,54 @@ def gui_command() -> None:
         _fail(str(exc))
 
 
-@app.command("version")
+@_command("help")
+def help_command(
+    ctx: typer.Context,
+    topic: str | None = typer.Argument(
+        None, help="Command to describe, e.g. convert or roundtrip."
+    ),
+) -> None:
+    """Show the main help or the help for one command.
+
+    Examples:
+      ebook2pdf help
+      ebook2pdf help convert
+      ebook2pdf convert -h
+    """
+    root_ctx = ctx.find_root()
+    root: Any = root_ctx.command
+    if not topic:
+        click.echo(root.get_help(root_ctx))
+        return
+    command = root.get_command(root_ctx, topic)
+    if command is None:
+        console.print(f"[red]Unknown command:[/red] {topic}")
+        console.print("Run [bold]ebook2pdf help[/bold] for the command list.")
+        raise typer.Exit(2)
+    sub_ctx = click.Context(command, info_name=topic, parent=root_ctx)  # type: ignore[arg-type]
+    click.echo(command.get_help(sub_ctx))
+
+
+@_command("userguide")
+def userguide_command(
+    no_pager: bool = typer.Option(
+        False, "--no-pager", help="Print the guide instead of using a pager."
+    ),
+) -> None:
+    """Show the complete user guide, using $PAGER/less when available."""
+    from importlib.resources import files
+
+    try:
+        guide = files("ebook2pdf").joinpath("USERGUIDE.md").read_text(encoding="utf-8")
+    except (FileNotFoundError, ModuleNotFoundError):
+        _fail("USERGUIDE.md is missing from this installation.")
+    if no_pager or not sys.stdout.isatty():
+        click.echo(guide)
+        return
+    pydoc.pager(guide)
+
+
+@_command("version")
 def version_command() -> None:
     """Print the version and Python/platform details."""
     console.print(version_info())

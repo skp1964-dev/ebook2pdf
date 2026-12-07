@@ -67,6 +67,11 @@ ebook2pdf convert notes.md --attachments
 # Inspect without rendering
 ebook2pdf inspect book.mobi
 
+# Help and the complete guide
+ebook2pdf -h
+ebook2pdf help convert
+ebook2pdf userguide
+
 # Convert and measure source -> PDF coverage
 ebook2pdf roundtrip book.epub --min-text 0.97 --min-code 0.95
 
@@ -87,6 +92,8 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `formats` | List supported extensions and their handling path. |
 | `styles` | Describe the Manning and O’Reilly layouts. |
 | `doctor` | Check Python, libraries, Calibre, Pandoc, packaging tools and LLM reachability. |
+| `help` | Show the main help or one command's help (`ebook2pdf help convert`). |
+| `userguide` | Show the complete guide through `$PAGER` (`--no-pager` prints it). |
 | `gui` | Launch the Tk front end over the same pipeline. |
 | `version` | Print version and platform details. |
 

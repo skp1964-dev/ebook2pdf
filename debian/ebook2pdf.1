@@ -28,6 +28,12 @@ Convert and compare the source text/code with the text extracted from the PDF.
 .B doctor
 Report Python, library, Calibre, Pandoc, packaging and LLM availability.
 .TP
+.B help
+Show the main help or the help for one command.
+.TP
+.B userguide
+Show the complete user guide through the system pager.
+.TP
 .B formats
 List supported input extensions.
 .TP
@@ -42,6 +48,8 @@ Launch the optional Tk GUI.
 ebook2pdf convert book.epub
 ebook2pdf convert book.mobi -o book.pdf --style oreilly
 ebook2pdf roundtrip book.epub --min-text 0.97
+ebook2pdf help convert
+ebook2pdf userguide
 ebook2pdf doctor
 .fi
 .SH ENVIRONMENT

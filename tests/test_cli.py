@@ -5,12 +5,27 @@ from ebook2pdf.cli import app
 runner = CliRunner()
 
 
-def test_help() -> None:
-    result = runner.invoke(app, ["--help"])
+def test_help_aliases() -> None:
+    for argv in (["--help"], ["-h"], ["help"]):
+        result = runner.invoke(app, argv)
+        assert result.exit_code == 0
+        assert "convert" in result.stdout
+        assert "roundtrip" in result.stdout
+        assert "userguide" in result.stdout
+
+
+def test_subcommand_help_aliases() -> None:
+    for argv in (["convert", "--help"], ["convert", "-h"], ["help", "convert"]):
+        result = runner.invoke(app, argv)
+        assert result.exit_code == 0
+        assert "Convert one book to PDF" in result.stdout
+
+
+def test_userguide_no_pager() -> None:
+    result = runner.invoke(app, ["userguide", "--no-pager"])
     assert result.exit_code == 0
-    assert "convert" in result.stdout
-    assert "roundtrip" in result.stdout
-    assert "doctor" in result.stdout
+    assert "complete user guide" in result.stdout
+    assert "Command reference" in result.stdout
 
 
 def test_formats_and_styles() -> None:
