@@ -44,3 +44,8 @@ debian/*.substvars
 ../*.changes
 *.pdf
 book.html
+
+# Local data & tooling artefacts (never commit)
+graphify-out/
+.codegraph/
+ebooks/
