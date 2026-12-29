@@ -1,51 +1,211 @@
 """Open XML (DOCX) serialization for the normalized book model."""
 
 from __future__ import annotations
-import zipfile
+
+import re
 from pathlib import Path
+
+from bs4 import BeautifulSoup, NavigableString, Tag
 from docx import Document
-from docx.shared import Pt
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.shared import Inches, Pt
+
 from ..model import Book
-from .common import AssetCollector, chapter_heading, html_body
+from .common import chapter_heading, find_asset, html_body
 
-def _escape_odx(text: str) -> str:
-    """Escape characters that are special in OOXML content."""
-    return (
-        text.replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-    )
 
-def _write_document_xml(book: Book, assets: AssetCollector) -> str:
-    """Build the word/document.xml OOXML document."""
-    doc = Document()
-    style = doc.styles['Normal']
-    font = style.font
-    font.name = 'Liberation Serif'
-    font.size = Pt(12)
-    doc.add_heading(book.title or '', level=1)
-    p = doc.add_paragraph(book.author or '')
-    p.runs[0].font.name = 'Liberation Serif'
-    p.runs[0].font.size = Pt(12)
-    doc.save("/tmp/test_docx_temp.docx")
-    # Return the document XML or just indicate success
-    return 'Document created successfully'
+BODY_FONT = "Liberation Serif"
+CODE_FONT = "Liberation Mono"
+BODY_SIZE = 12
+HEADING_SIZE = 14
+
+
+def _set_font(style, *, name: str, size: int, bold: bool | None = None) -> None:
+    style.font.name = name
+    style.font.size = Pt(size)
+    if bold is not None:
+        style.font.bold = bold
+
+
+def _add_inline(
+    paragraph,
+    node: Tag | BeautifulSoup,
+    book: Book,
+    assets_dir: Path | None,
+    *,
+    bold: bool = False,
+    italic: bool = False,
+    code: bool = False,
+    superscript: bool = False,
+    subscript: bool = False,
+    skip_lists: bool = False,
+) -> None:
+    """Append HTML inline content while retaining common character styling."""
+    for child in node.children:
+        if isinstance(child, NavigableString):
+            text = re.sub(r"\s+", " ", str(child))
+            if not text:
+                continue
+            run = paragraph.add_run(text)
+            run.font.name = CODE_FONT if code else BODY_FONT
+            run.font.size = Pt(9 if code else BODY_SIZE)
+            run.bold = bold or None
+            run.italic = italic or None
+            run.font.superscript = superscript
+            run.font.subscript = subscript
+            continue
+
+        if not isinstance(child, Tag):
+            continue
+        name = child.name.lower()
+        if skip_lists and name in {"ul", "ol"}:
+            continue
+        if name == "br":
+            paragraph.add_run().add_break()
+        elif name == "img":
+            src = child.get("src")
+            asset = find_asset(book, str(src), assets_dir) if src else None
+            if asset is not None:
+                paragraph.add_run().add_picture(asset, width=Inches(5.5))
+        else:
+            _add_inline(
+                paragraph,
+                child,
+                book,
+                assets_dir,
+                bold=bold or name in {"b", "strong"},
+                italic=italic or name in {"i", "em"},
+                code=code or name in {"code", "kbd", "samp"},
+                superscript=superscript or name == "sup",
+                subscript=subscript or name == "sub",
+                skip_lists=skip_lists,
+            )
+
+
+def _add_list(doc, node: Tag, book: Book, assets_dir: Path | None, level: int = 0) -> None:
+    list_kind = "Number" if node.name.lower() == "ol" else "Bullet"
+    style_name = f"List {list_kind}" if level == 0 else f"List {list_kind} {min(level + 1, 3)}"
+    for item in node.find_all("li", recursive=False):
+        paragraph = doc.add_paragraph(style=style_name)
+        _add_inline(paragraph, item, book, assets_dir, skip_lists=True)
+
+        # Only recurse into lists owned by this item. Lists inside a nested list
+        # are handled when that list's own items are rendered.
+        for nested_list in item.find_all(["ul", "ol"]):
+            ancestor = nested_list.parent
+            while ancestor is not item and isinstance(ancestor, Tag):
+                if ancestor.name.lower() in {"ul", "ol"}:
+                    break
+                ancestor = ancestor.parent
+            else:
+                _add_list(doc, nested_list, book, assets_dir, level + 1)
+
+
+def _add_table(doc, node: Tag, book: Book, assets_dir: Path | None) -> None:
+    rows = node.find_all("tr")
+    if not rows:
+        return
+    row_cells = [row.find_all(["th", "td"], recursive=False) for row in rows]
+    columns = max((len(cells) for cells in row_cells), default=0)
+    if not columns:
+        return
+    table = doc.add_table(rows=len(row_cells), cols=columns)
+    table.style = "Table Grid"
+    for row_index, cells in enumerate(row_cells):
+        for column_index, cell_node in enumerate(cells):
+            cell = table.cell(row_index, column_index)
+            paragraph = cell.paragraphs[0]
+            _add_inline(paragraph, cell_node, book, assets_dir, bold=cell_node.name == "th")
+
+
+def _render_blocks(
+    doc,
+    node: Tag | BeautifulSoup,
+    book: Book,
+    assets_dir: Path | None,
+    *,
+    chapter_title: str = "",
+) -> None:
+    for child in node.children:
+        if not isinstance(child, Tag):
+            continue
+        name = child.name.lower()
+        if name in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+            text = child.get_text(" ", strip=True)
+            if text and text.casefold() != chapter_title.casefold():
+                source_level = int(name[1])
+                doc.add_heading(text, level=min(source_level + 1, 9))
+        elif name == "p":
+            paragraph = doc.add_paragraph()
+            _add_inline(paragraph, child, book, assets_dir)
+        elif name in {"ul", "ol"}:
+            _add_list(doc, child, book, assets_dir)
+        elif name == "pre":
+            paragraph = doc.add_paragraph(style="No Spacing")
+            paragraph.paragraph_format.left_indent = Inches(0.25)
+            paragraph.paragraph_format.space_before = Pt(5)
+            paragraph.paragraph_format.space_after = Pt(7)
+            run = paragraph.add_run(child.get_text().strip("\n"))
+            run.font.name = CODE_FONT
+            run.font.size = Pt(9)
+        elif name == "blockquote":
+            paragraph = doc.add_paragraph()
+            paragraph.paragraph_format.left_indent = Inches(0.3)
+            paragraph.paragraph_format.right_indent = Inches(0.2)
+            _add_inline(paragraph, child, book, assets_dir, italic=True)
+        elif name == "table":
+            _add_table(doc, child, book, assets_dir)
+        elif name == "img":
+            paragraph = doc.add_paragraph()
+            _add_inline(paragraph, child, book, assets_dir)
+        elif name in {"hr", "script", "style"}:
+            continue
+        else:
+            _render_blocks(doc, child, book, assets_dir, chapter_title=chapter_title)
+
 
 def write_docx(book: Book, output: Path, *, assets_dir: Path | None = None) -> Path:
-    """Write a DOCX (Microsoft Word) document from a book model."""
+    """Write a styled, editable DOCX document from a book model."""
     output.parent.mkdir(parents=True, exist_ok=True)
-    assets = AssetCollector(book, output, assets_dir)
-    # Use python-docx to create the document
     doc = Document()
-    style = doc.styles['Normal']
-    font = style.font
-    font.name = 'Liberation Serif'
-    font.size = Pt(12)
-    doc.add_heading(book.title or '', level=1)
-    p = doc.add_paragraph(book.author or '')
-    p.runs[0].font.name = 'Liberation Serif'
-    p.runs[0].font.size = Pt(12)
+
+    normal = doc.styles["Normal"]
+    _set_font(normal, name=BODY_FONT, size=BODY_SIZE)
+    normal.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    normal.paragraph_format.space_after = Pt(6)
+    normal.paragraph_format.line_spacing = 1.15
+
+    for level in range(1, 10):
+        style = doc.styles[f"Heading {level}"]
+        _set_font(style, name=BODY_FONT, size=HEADING_SIZE, bold=True)
+        style.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        style.paragraph_format.keep_with_next = True
+        style.paragraph_format.space_before = Pt(12 if level == 1 else 8)
+        style.paragraph_format.space_after = Pt(5)
+
+    title_style = doc.styles["Title"]
+    _set_font(title_style, name=BODY_FONT, size=20, bold=True)
+    title_style.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    title_style.paragraph_format.keep_with_next = True
+
+    if book.title:
+        doc.add_paragraph(book.title, style="Title")
+    if book.author:
+        author = doc.add_paragraph(book.author, style="Subtitle")
+        author.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        for run in author.runs:
+            run.font.name = BODY_FONT
+            run.font.size = Pt(BODY_SIZE)
+
+    for chapter in book.chapters:
+        heading = chapter_heading(chapter)
+        if heading:
+            doc.add_heading(heading, level=1)
+        body = html_body(chapter.html)
+        _render_blocks(doc, body, book, assets_dir, chapter_title=heading)
+
     doc.save(output)
     return output
+
 
 __all__ = ["write_docx"]
