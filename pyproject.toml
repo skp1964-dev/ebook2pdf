@@ -1,6 +1,6 @@
 [project]
 name = "ebook2pdf"
-version = "0.2.0"
+version = "0.2.1"
 description = "Convert poorly formatted ebooks into clean, margin-safe PDFs"
 readme = "README.md"
 requires-python = ">=3.12"

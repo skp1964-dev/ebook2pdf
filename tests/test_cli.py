@@ -16,6 +16,14 @@ def test_help_aliases() -> None:
         assert "userguide" in result.stdout
 
 
+def test_version_flag() -> None:
+    for argv in (["--version"], ["-v"]):
+        result = runner.invoke(app, argv)
+        assert result.exit_code == 0
+        assert "ebook2pdf" in result.stdout
+        assert any(ch.isdigit() for ch in result.stdout)
+
+
 def test_subcommand_help_aliases() -> None:
     for argv in (["convert", "--help"], ["convert", "-h"], ["help", "convert"]):
         result = runner.invoke(app, argv)

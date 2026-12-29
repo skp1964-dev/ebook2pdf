@@ -21,6 +21,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
+from . import __version__
 from .config import STYLE_NAMES, PageSize, Style
 from .diagnostics import checks, formats, style_summary, version_info
 from .errors import Ebook2PDFError
@@ -49,10 +50,32 @@ app = typer.Typer(
         "  [bold]ebook2pdf roundtrip book.epub --min-text 0.97[/bold]\n"
         "  [bold]ebook2pdf doctor[/bold]\n\n"
         "Environment:\n"
-        "  EBOOK2PDF_API_KEY, EBOOK2PDF_API_URL, EBOOK2PDF_API_MODEL\n"
-        "  configure an OpenAI-compatible model; a reachable local Ollama is the fallback."
+        "  No LLM setup is required: ebook2pdf probes local servers (Basalt :18080,\n"
+        "  Strata :8090, Ollama :11434) and uses the model they serve.\n"
+        "  EBOOK2PDF_API_URL, EBOOK2PDF_API_MODEL and EBOOK2PDF_API_KEY are\n"
+        "  optional overrides."
     ),
 )
+
+
+def _show_version(value: bool) -> None:
+    if value:
+        console.print(f"ebook2pdf {__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def _main(
+    version: bool = typer.Option(
+        False,
+        "-v",
+        "--version",
+        help="Show the version and exit.",
+        callback=_show_version,
+        is_eager=True,
+    ),
+) -> None:
+    """Top-level options; run a subcommand to convert."""
 
 
 def _fail(message: str, code: int = 1) -> None:
