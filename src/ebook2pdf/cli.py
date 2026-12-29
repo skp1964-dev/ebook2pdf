@@ -386,8 +386,9 @@ def convert_command(
       ebook2pdf convert a.epub b.epub c.mobi -O out/
       ebook2pdf convert ./books/*.epub -O out/ --fail-fast
       ebook2pdf convert book.epub -o book.pdf --style oreilly
-      ebook2pdf convert book.epub --format typst -o book.typ
-      ebook2pdf convert book.epub --format latex -o book.tex
+      ebook2pdf convert book.epub --format docx -o book.docx
+      ebook2pdf convert book.epub --format docx -o book.docx
+   ebook2pdf convert book.epub --format latex -o book.tex
       ebook2pdf convert book.epub --attachments --keep-work
     """
     _run_conversion(
@@ -430,7 +431,7 @@ def fetch_command(
         "pdf",
         "--format",
         "-f",
-        help="Output format: pdf (default), epub, html, odt, typst or latex.",
+        help="Output format: pdf (default), epub, html, odt, typst or latex, docx.",
     ),
     max_pages: int = typer.Option(
         80, "--max-pages", min=1, help="Cap on pages walked from a docs site."

@@ -11,6 +11,7 @@ from ..model import Book
 from .epub import write_epub
 from .html import write_single_html
 from .latex import write_latex
+from .docx import write_docx
 from .odt import write_odt
 from .typst import write_typst
 
@@ -24,6 +25,7 @@ class OutputFormat(StrEnum):
     TYPST = "typst"
     LATEX = "latex"
     ODT = "odt"
+    DOCX = "docx"
 
     @property
     def suffix(self) -> str:
@@ -34,6 +36,7 @@ class OutputFormat(StrEnum):
             OutputFormat.TYPST: ".typ",
             OutputFormat.LATEX: ".tex",
             OutputFormat.ODT: ".odt",
+    OutputFormat.DOCX: ".docx",
         }[self]
 
 
@@ -44,6 +47,7 @@ _EXTENSIONS = {
     ".html": OutputFormat.HTML,
     ".htm": OutputFormat.HTML,
     ".odt": OutputFormat.ODT,
+    ".docx": OutputFormat.DOCX,
     ".typ": OutputFormat.TYPST,
     ".typst": OutputFormat.TYPST,
     ".tex": OutputFormat.LATEX,
@@ -103,6 +107,7 @@ def write_export(
         OutputFormat.TYPST: write_typst,
         OutputFormat.LATEX: write_latex,
         OutputFormat.ODT: write_odt,
+        OutputFormat.DOCX: write_docx,
     }
     return writers[fmt](book, output, assets_dir=assets_dir)
 
@@ -115,7 +120,7 @@ __all__ = [
     "write_epub",
     "write_export",
     "write_latex",
-    "write_odt",
+    "write_docx, write_odt",
     "write_single_html",
     "write_typst",
 ]
