@@ -328,24 +328,28 @@ GUI has the same field under **Agent guidance / feedback**, with a
 
 ## LLM support (optional)
 
-The deterministic pipeline is the default and needs no network. Set:
+The deterministic pipeline is the default and needs no network. With `--llm`
+or `--agent`, ebook2pdf probes local OpenAI/Anthropic-compatible servers on
+their default ports — Basalt `http://127.0.0.1:18080` (highest priority),
+Strata `http://127.0.0.1:8090` and Ollama `http://127.0.0.1:11434` — and uses
+the model they serve. Embedding-only models are ignored. No configuration is
+required.
+
+The environment variables are optional overrides:
 
 ```bash
-export EBOOK2PDF_API_KEY=...
-export EBOOK2PDF_API_URL=https://api.openai.com/v1
-export EBOOK2PDF_API_MODEL=gpt-4.1-mini
+export EBOOK2PDF_API_URL=https://api.openai.com/v1  # replaces the probe list
+export EBOOK2PDF_API_MODEL=gpt-4.1-mini             # pins the model
+export EBOOK2PDF_API_KEY=sk-...                     # Bearer token for remotes
 ```
 
-Then use `--llm`. A local OpenAI-compatible server works the same way —
-point `EBOOK2PDF_API_URL` at it (for example `http://127.0.0.1:18080/v1`)
-and set `EBOOK2PDF_API_MODEL` to the model it serves. If those variables
-are not set, `ebook2pdf` probes
-`http://127.0.0.1:11434/api/tags` (override with `EBOOK2PDF_OLLAMA_URL`) and
-uses the first local model. The model pass only repairs **suspicious chapter
-titles/headings** and returns a warning if it is unreachable or returns
-malformed JSON. It never rewrites body prose.
+`EBOOK2PDF_OLLAMA_URL` moves the Ollama probe candidate. Every prompt is
+capped (40 headings, 200 characters each, ~8K-token budget) so models with
+small context windows are never overwhelmed. The model pass only repairs
+**suspicious chapter titles/headings** and returns a warning if it is
+unreachable or returns malformed JSON. It never rewrites body prose.
 
-`ebook2pdf doctor` shows which provider/model was found.
+`ebook2pdf doctor` shows which server, provider and model was found.
 
 ## Code attachments
 

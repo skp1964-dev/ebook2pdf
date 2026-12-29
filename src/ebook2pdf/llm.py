@@ -1,7 +1,16 @@
-"""Optional OpenAI-compatible and local Ollama helpers.
+"""Optional LLM helpers: local server probing plus environment overrides.
 
-The deterministic pipeline never needs a model.  ``--llm`` enables a
-conservative heading/title cleanup pass when a model is reachable.
+The deterministic pipeline never needs a model.  ``--llm`` (and ``--agent``)
+enable a conservative heading/title cleanup pass when a model is reachable.
+
+No configuration is required: ebook2pdf probes local OpenAI- or
+Anthropic-compatible servers on their default ports — Basalt (:18080,
+highest priority), Strata (:8090) and Ollama (:11434, movable with
+``EBOOK2PDF_OLLAMA_URL``) — and uses the model they serve.  The
+``EBOOK2PDF_API_*`` variables are optional overrides: ``EBOOK2PDF_API_URL``
+replaces the probe list, ``EBOOK2PDF_API_MODEL`` pins the model instead of
+auto-detection and ``EBOOK2PDF_API_KEY`` adds a Bearer token for remote
+endpoints.
 """
 
 from __future__ import annotations
@@ -18,6 +27,25 @@ from .config import LLMSettings
 from .errors import Ebook2PDFError
 from .model import Book
 
+# Local servers probed in priority order when no endpoint override is set.
+# Basalt is the highest-priority candidate; Strata answers the same
+# OpenAI-compatible API on port 8090.
+LOCAL_LLM_SERVERS: tuple[tuple[str, str], ...] = (
+    ("basalt", "http://127.0.0.1:18080/v1"),
+    ("strata", "http://127.0.0.1:8090/v1"),
+)
+PROBE_TIMEOUT = 3.0
+
+# Model names containing these markers are embedding models, never chat models.
+EMBEDDING_MARKERS = ("embed", "bge", "e5-", "minilm", "nomic-embed")
+
+# Prompt/response budget: local models may serve small context windows
+# (<128K), so every payload we build is capped well below that.
+MAX_TITLE_CANDIDATES = 40  # headings sent in one repair pass
+MAX_TITLE_TEXT_LEN = 200  # characters kept per candidate heading
+MAX_PROMPT_CHARS = 32_000  # ~8K tokens of prompt headroom
+MAX_RESPONSE_TOKENS = 2048  # caps rambling replies from small models
+
 
 @dataclass(slots=True)
 class LLMStatus:
@@ -28,92 +56,159 @@ class LLMStatus:
     detail: str = ""
 
 
+@dataclass(slots=True)
+class ResolvedLLM:
+    """A chosen endpoint with everything needed to call it."""
+
+    provider: str
+    base_url: str
+    model: str
+    key: str
+    detail: str
+
+
+def _auth_headers(key: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {key}"} if key.strip() else {}
+
+
+def _chat_model_ids(payload: Any) -> list[str]:
+    items = payload.get("data", []) if isinstance(payload, dict) else []
+    names: list[str] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("id", "")).strip()
+        if name and not any(marker in name.lower() for marker in EMBEDDING_MARKERS):
+            names.append(name)
+    return names
+
+
+def _probe_models(base_url: str, key: str) -> list[str] | None:
+    """Chat model ids served under ``base_url``; None when unreachable."""
+    try:
+        response = httpx.get(
+            base_url + "/models",
+            headers=_auth_headers(key),
+            timeout=PROBE_TIMEOUT,
+        )
+        if response.status_code >= 400:
+            return None
+        return _chat_model_ids(response.json())
+    except Exception:
+        return None
+
+
+def _candidates(settings: LLMSettings) -> list[tuple[str, str]]:
+    return [
+        *LOCAL_LLM_SERVERS,
+        ("ollama", settings.ollama_url.rstrip("/") + "/v1"),
+    ]
+
+
+def resolve(settings: LLMSettings) -> ResolvedLLM | None:
+    """Pick an endpoint: explicit override first, then probe local servers."""
+    if settings.api_url:
+        base = settings.api_url.rstrip("/")
+        if settings.model:
+            return ResolvedLLM(
+                "openai", base, settings.model, settings.api_key, "endpoint override"
+            )
+        models = _probe_models(base, settings.api_key)
+        if models:
+            return ResolvedLLM(
+                "openai",
+                base,
+                models[0],
+                settings.api_key,
+                "endpoint override; model auto-detected",
+            )
+        return None
+    for provider, base in _candidates(settings):
+        models = _probe_models(base, settings.api_key)
+        if models is None:
+            continue
+        if settings.model:
+            return ResolvedLLM(
+                provider,
+                base,
+                settings.model,
+                settings.api_key,
+                f"local {provider} server; model from environment",
+            )
+        if models:
+            return ResolvedLLM(
+                provider,
+                base,
+                models[0],
+                settings.api_key,
+                f"local {provider} server; model auto-detected",
+            )
+    return None
+
+
 class LLMClient:
     def __init__(self, settings: LLMSettings | None = None) -> None:
         self.settings = settings or LLMSettings.from_env()
-        self.provider = ""
-        self.model = ""
-        self.url = ""
+        self._resolved: ResolvedLLM | None = None
+        self._resolution_done = False
+
+    def _resolve(self) -> ResolvedLLM | None:
+        if not self._resolution_done:
+            self._resolved = resolve(self.settings)
+            # Cache only a successful resolution; retry later failures.
+            self._resolution_done = self._resolved is not None
+        return self._resolved
 
     def status(self) -> LLMStatus:
-        settings = self.settings
-        if settings.api_configured:
-            base = settings.api_url.rstrip("/")
-            if not base.endswith("/chat/completions"):
-                base = (
-                    base + "/chat/completions"
-                    if base.endswith("/v1")
-                    else base + "/v1/chat/completions"
-                )
-            try:
-                # Do not send a paid completion just to probe. The models endpoint
-                # is a cheap reachability check when available.
-                root = settings.api_url.rstrip("/")
-                if root.endswith("/chat/completions"):
-                    root = root.rsplit("/chat/completions", 1)[0]
-                response = httpx.get(
-                    root + "/models",
-                    headers={"Authorization": f"Bearer {settings.api_key}"},
-                    timeout=5,
-                )
-                reachable = response.status_code < 500
-                detail = (
-                    "OpenAI-compatible endpoint"
-                    if response.status_code < 400
-                    else f"HTTP {response.status_code}"
-                )
-                return LLMStatus("openai", settings.model, settings.api_url, reachable, detail)
-            except Exception as exc:
-                return LLMStatus("openai", settings.model, settings.api_url, False, str(exc))
-        try:
-            response = httpx.get(settings.ollama_url + "/api/tags", timeout=2)
-            response.raise_for_status()
-            names = [m.get("name", "") for m in response.json().get("models", []) if m.get("name")]
-            embedding_markers = ("embed", "bge", "e5-", "minilm", "nomic-embed")
-            chat_models = [
-                name
-                for name in names
-                if not any(marker in name.lower() for marker in embedding_markers)
-            ]
-            model = settings.model or (chat_models[0] if chat_models else "")
-            detail = (
-                "chat models: " + ", ".join(chat_models[:8])
-                if chat_models
-                else "no local chat model (only embeddings found)"
+        resolved = self._resolve()
+        if resolved is not None:
+            return LLMStatus(
+                resolved.provider,
+                resolved.model,
+                resolved.base_url,
+                True,
+                resolved.detail,
             )
-            return LLMStatus("ollama", model, settings.ollama_url, bool(model), detail)
-        except Exception as exc:
-            return LLMStatus("none", "", "", False, str(exc))
+        settings = self.settings
+        if settings.api_url:
+            return LLMStatus(
+                "openai",
+                settings.model,
+                settings.api_url,
+                False,
+                "override endpoint unreachable",
+            )
+        probed = ", ".join(f"{name} {url}" for name, url in _candidates(settings))
+        return LLMStatus("none", "", "", False, f"no reachable local LLM server (probed {probed})")
 
     def _endpoint(self) -> tuple[str, dict[str, str], str, str]:
-        if self.settings.api_configured:
-            base = self.settings.api_url.rstrip("/")
-            if base.endswith("/chat/completions"):
-                url = base
-            elif base.endswith("/v1"):
-                url = base + "/chat/completions"
-            else:
-                url = base + "/v1/chat/completions"
-            headers = {
-                "Authorization": f"Bearer {self.settings.api_key}",
-                "Content-Type": "application/json",
-            }
-            return url, headers, "openai", self.settings.model
-        status = self.status()
-        if status.provider != "ollama" or not status.model:
+        resolved = self._resolve()
+        if resolved is None:
+            probed = "; ".join(f"{name} {url}" for name, url in _candidates(self.settings))
             raise Ebook2PDFError(
-                "No LLM configured. Set EBOOK2PDF_API_KEY/EBOOK2PDF_API_URL/"
-                "EBOOK2PDF_API_MODEL or start a local Ollama with a model."
+                f"No reachable LLM server (probed {probed}). Start one of "
+                "them, or set EBOOK2PDF_API_URL (plus EBOOK2PDF_API_MODEL "
+                "and, for remote endpoints, EBOOK2PDF_API_KEY) to override."
             )
-        return (
-            self.settings.ollama_url + "/api/chat",
-            {"Content-Type": "application/json"},
-            "ollama",
-            status.model,
-        )
+        base = resolved.base_url.rstrip("/")
+        if base.endswith("/chat/completions"):
+            url = base
+        elif base.endswith("/v1"):
+            url = base + "/chat/completions"
+        else:
+            url = base + "/v1/chat/completions"
+        headers = {"Content-Type": "application/json"}
+        if resolved.key.strip():
+            headers["Authorization"] = f"Bearer {resolved.key}"
+        return url, headers, resolved.provider, resolved.model
 
     def chat(self, system: str, user: str, *, timeout: float | None = None) -> str:
-        url, headers, provider, model = self._endpoint()
+        url, headers, _provider, model = self._endpoint()
+        if len(system) + len(user) > MAX_PROMPT_CHARS:
+            # Trim to the budget so small-context models never overflow.
+            # Callers tolerate a truncated (malformed) reply and keep the
+            # deterministic output, so this is a safe degradation.
+            user = user[: max(0, MAX_PROMPT_CHARS - len(system))]
         payload = {
             "model": model,
             "messages": [
@@ -122,6 +217,7 @@ class LLMClient:
             ],
             "temperature": 0,
             "stream": False,
+            "max_tokens": MAX_RESPONSE_TOKENS,
         }
         response = httpx.post(
             url,
@@ -131,8 +227,6 @@ class LLMClient:
         )
         response.raise_for_status()
         data = response.json()
-        if provider == "ollama":
-            return data.get("message", {}).get("content", "")
         return data["choices"][0]["message"]["content"]
 
 
@@ -160,7 +254,14 @@ def normalize_book_titles(book: Book, client: LLMClient | None = None) -> list[s
                 candidates.append(("heading", text, heading))
     if not candidates:
         return []
-    payload = [{"id": i, "text": text} for i, (_kind, text, _obj) in enumerate(candidates)]
+    # Keep the payload small for models with limited context: chapter
+    # titles first, then headings, capped in count and per-item length.
+    candidates.sort(key=lambda item: 0 if item[0] == "chapter" else 1)
+    candidates = candidates[:MAX_TITLE_CANDIDATES]
+    payload = [
+        {"id": i, "text": text[:MAX_TITLE_TEXT_LEN]}
+        for i, (_kind, text, _obj) in enumerate(candidates)
+    ]
     answer = client.chat(
         "You repair OCR/PDF extraction artefacts in book headings. "
         "Return only a JSON array of objects with id and corrected text. "

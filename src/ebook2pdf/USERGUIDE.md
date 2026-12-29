@@ -468,17 +468,20 @@ Two levels of model assistance are available.
 
 ### `--llm`
 
-A conservative title/heading cleanup. Set:
+A conservative title/heading cleanup. No configuration is required: with
+`--llm`, ebook2pdf probes local OpenAI/Anthropic-compatible servers —
+Basalt `http://127.0.0.1:18080` (highest priority), Strata
+`http://127.0.0.1:8090` and Ollama `http://127.0.0.1:11434` — and uses the
+model they serve. Embedding-only models are ignored.
+
+The environment variables are optional overrides (usable in the project
+`.env` too):
 
 ```bash
-export EBOOK2PDF_API_KEY=...
-export EBOOK2PDF_API_URL=https://api.openai.com/v1
-export EBOOK2PDF_API_MODEL=...
+export EBOOK2PDF_API_URL=https://api.openai.com/v1  # replaces the probe list
+export EBOOK2PDF_API_MODEL=gpt-4.1-mini             # pins the model
+export EBOOK2PDF_API_KEY=sk-...                     # Bearer token for remotes
 ```
-
-or put those in the project `.env`. A local OpenAI-compatible server works
-the same way — for example `EBOOK2PDF_API_URL=http://127.0.0.1:18080/v1`
-with `EBOOK2PDF_API_MODEL` set to the model it serves. Then use `--llm`.
 
 ### `--agent` / `ebook2pdf agent`
 
@@ -613,8 +616,10 @@ the deterministic repair missed a pattern.
 
 **LLM/agent says no model**
 
-Run `ebook2pdf doctor`. Set the three `EBOOK2PDF_API_*` variables or start
-Ollama and pull a chat model. Embedding-only models are ignored.
+Run `ebook2pdf doctor`. ebook2pdf probes Basalt (`:18080`), Strata (`:8090`)
+and Ollama (`:11434`) by default — start one of them with a chat model, or
+set the `EBOOK2PDF_API_*` override variables. Embedding-only models are
+ignored.
 
 **Agent uses the fallback guide**
 
@@ -643,9 +648,9 @@ double-click for the note window; the note contains the saving instructions.
 
 | Variable | Purpose |
 |----------|---------|
-| `EBOOK2PDF_API_KEY` | OpenAI-compatible API key. |
-| `EBOOK2PDF_API_URL` | OpenAI-compatible base URL. |
-| `EBOOK2PDF_API_MODEL` | Model name. |
+| `EBOOK2PDF_API_KEY` | Optional Bearer token for remote endpoints. |
+| `EBOOK2PDF_API_URL` | Optional override: replaces the local server probe list. |
+| `EBOOK2PDF_API_MODEL` | Optional: pins the model instead of auto-detection. |
 | `EBOOK2PDF_SKILL_PATH` | Override the `ebook2pdf` skill file/directory. |
 | `EBOOK2PDF_OLLAMA_URL` | Ollama base URL; default `http://127.0.0.1:11434`. |
 | `PAGER` | Pager used by `ebook2pdf userguide`. |

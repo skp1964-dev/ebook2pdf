@@ -117,7 +117,13 @@ CALIBRE_EXTENSIONS = {
 
 @dataclass(slots=True)
 class LLMSettings:
-    """OpenAI-compatible endpoint plus the local Ollama fallback."""
+    """Optional LLM overrides; empty fields mean auto-detect.
+
+    Without an ``api_url`` override, ebook2pdf probes local
+    OpenAI/Anthropic-compatible servers — Basalt (:18080) first, then
+    Strata (:8090), then Ollama at ``ollama_url`` — and uses the model
+    they serve.
+    """
 
     api_key: str = ""
     api_url: str = ""
@@ -133,10 +139,6 @@ class LLMSettings:
             model=os.environ.get("EBOOK2PDF_API_MODEL", "").strip(),
             ollama_url=os.environ.get("EBOOK2PDF_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/"),
         )
-
-    @property
-    def api_configured(self) -> bool:
-        return bool(self.api_key and self.api_url and self.model)
 
 
 def executable(name: str) -> str | None:
