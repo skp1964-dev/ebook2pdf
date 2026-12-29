@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import re
 import shutil
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -15,6 +16,15 @@ from weasyprint import HTML
 from ..config import STYLE_ATTACHMENT_RIGHT_CM, STYLE_MARGINS_CM, PageSize, Style
 from ..ingest.text import canonical_lang, looks_like_prose
 from ..model import Book, Chapter, CodeBlock, TocEntry
+from ..progress import (
+    STAGE_ATTACHMENTS,
+    STAGE_HTML,
+    STAGE_LAYOUT,
+    STAGE_PDF,
+    STAGE_VERIFY,
+    ProgressCallback,
+    emit,
+)
 from .css import load_css
 
 if TYPE_CHECKING:
@@ -757,13 +767,22 @@ def _toc(book: Book) -> str:
     return "\n".join(rows)
 
 
-def render_book(book: Book, output: Path, options: RenderOptions | None = None) -> RenderResult:
+def render_book(
+    book: Book,
+    output: Path,
+    options: RenderOptions | None = None,
+    *,
+    progress: ProgressCallback | None = None,
+) -> RenderResult:
     options = options or RenderOptions()
     workdir = book.workdir
     if workdir is None:
         raise ValueError("Book.workdir is required for rendering")
     workdir.mkdir(parents=True, exist_ok=True)
     output.parent.mkdir(parents=True, exist_ok=True)
+
+    emit(progress, STAGE_HTML, started=True)
+    html_began = time.monotonic()
 
     counter = [0]
     body_parts = []
@@ -812,25 +831,65 @@ def render_book(book: Book, output: Path, options: RenderOptions | None = None) 
 </html>"""
 
     (workdir / "book.html").write_text(document, encoding="utf-8")
+    emit(
+        progress,
+        STAGE_HTML,
+        detail=f"{len(book.chapters)} chapters",
+        elapsed=time.monotonic() - html_began,
+    )
+
+    emit(progress, STAGE_LAYOUT, started=True, detail="WeasyPrint")
+    layout_began = time.monotonic()
     rendered = HTML(string=document, base_url=str(workdir) + "/").render()
+    emit(
+        progress,
+        STAGE_LAYOUT,
+        detail=f"{len(rendered.pages)} pages",
+        elapsed=time.monotonic() - layout_began,
+    )
+
+    emit(progress, STAGE_PDF, started=True)
+    pdf_began = time.monotonic()
     rendered.write_pdf(output)
+    emit(
+        progress,
+        STAGE_PDF,
+        detail=output.name,
+        elapsed=time.monotonic() - pdf_began,
+    )
 
     if options.attachments and all_blocks:
         from .attachments import add_code_attachments
 
+        emit(progress, STAGE_ATTACHMENTS, started=True)
+        attachments_began = time.monotonic()
         add_code_attachments(
             output,
             rendered,
             all_blocks,
             right_margin_cm=STYLE_ATTACHMENT_RIGHT_CM[options.style],
         )
+        emit(
+            progress,
+            STAGE_ATTACHMENTS,
+            detail=f"{len(all_blocks)} code blocks",
+            elapsed=time.monotonic() - attachments_began,
+        )
 
     verification = None
     if options.verify:
         from ..verify import Margins, verify_pdf
 
+        emit(progress, STAGE_VERIFY, started=True)
+        verify_began = time.monotonic()
         margins = Margins(*STYLE_MARGINS_CM[options.style])
         verification = verify_pdf(output, margins=margins, strict_media=True)
+        emit(
+            progress,
+            STAGE_VERIFY,
+            detail="ok" if verification.ok else "issues found",
+            elapsed=time.monotonic() - verify_began,
+        )
         if options.strict and not verification.ok and not options.defer_strict:
             from ..errors import VerificationError
 

@@ -336,7 +336,10 @@ export EBOOK2PDF_API_URL=https://api.openai.com/v1
 export EBOOK2PDF_API_MODEL=gpt-4.1-mini
 ```
 
-Then use `--llm`. If those variables are not set, `ebook2pdf` probes
+Then use `--llm`. A local OpenAI-compatible server works the same way —
+point `EBOOK2PDF_API_URL` at it (for example `http://127.0.0.1:18080/v1`)
+and set `EBOOK2PDF_API_MODEL` to the model it serves. If those variables
+are not set, `ebook2pdf` probes
 `http://127.0.0.1:11434/api/tags` (override with `EBOOK2PDF_OLLAMA_URL`) and
 uses the first local model. The model pass only repairs **suspicious chapter
 titles/headings** and returns a warning if it is unreachable or returns

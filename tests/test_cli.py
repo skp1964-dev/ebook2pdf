@@ -170,3 +170,31 @@ def test_auto_style_is_reported(markdown_book: Path, tmp_path: Path) -> None:
     assert explicit.exit_code == 0
     assert "style: packt" in explicit.stdout
     assert "auto-detected" not in explicit.stdout
+
+
+def test_convert_prints_stage_progress(markdown_book: Path, tmp_path: Path) -> None:
+    result = runner.invoke(
+        app,
+        ["convert", str(markdown_book), "-o", str(tmp_path / "progress.pdf"), "--force"],
+    )
+    assert result.exit_code == 0
+    assert "ingest" in result.stdout
+    assert "layout" in result.stdout
+    assert "PDF written" in result.stdout
+
+
+def test_convert_quiet_suppresses_progress(markdown_book: Path, tmp_path: Path) -> None:
+    result = runner.invoke(
+        app,
+        [
+            "convert",
+            str(markdown_book),
+            "-o",
+            str(tmp_path / "quiet.pdf"),
+            "--force",
+            "--quiet",
+        ],
+    )
+    assert result.exit_code == 0
+    assert "ingest" not in result.stdout
+    assert "PDF written" in result.stdout

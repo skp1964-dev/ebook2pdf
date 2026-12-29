@@ -14,6 +14,15 @@ from .errors import Ebook2PDFError, VerificationError
 from .ingest import ingest_book
 from .llm import LLMClient, normalize_book_titles
 from .model import Book
+from .progress import (
+    STAGE_AGENT,
+    STAGE_INGEST,
+    STAGE_LAYOUT_FIX,
+    STAGE_LLM,
+    STAGE_STYLE,
+    ProgressCallback,
+    emit,
+)
 from .render import RenderOptions, RenderResult, render_book
 from .style_detect import detect_style
 
@@ -134,6 +143,7 @@ def convert_many(
     fail_fast: bool = False,
     on_start: Callable[[int, int, str], None] | None = None,
     on_finish: Callable[[BatchItem], None] | None = None,
+    progress: ProgressCallback | None = None,
 ) -> BatchResult:
     """Convert sources sequentially, collecting failures instead of aborting."""
     options = options or ConvertOptions()
@@ -150,7 +160,7 @@ def convert_many(
         item = BatchItem(source=source, output=target, ok=False)
         began = time.monotonic()
         try:
-            item.result = convert(source, target, options)
+            item.result = convert(source, target, options, progress=progress)
             item.ok = True
         except Exception as exc:  # noqa: BLE001 - batch reports every failure
             item.error = str(exc)
@@ -168,6 +178,8 @@ def convert(
     source: Path | str,
     output: Path | None = None,
     options: ConvertOptions | None = None,
+    *,
+    progress: ProgressCallback | None = None,
 ) -> ConversionResult:
     options = options or ConvertOptions()
     start = time.monotonic()
@@ -188,12 +200,20 @@ def convert(
     workdir = _make_workdir(source_path, options, target)
     warnings: list[str] = []
     try:
+        emit(progress, STAGE_INGEST, started=True)
+        ingest_began = time.monotonic()
         book = ingest_book(
             source_path,
             workdir,
             title=options.title,
             author=options.author,
             cover=options.cover,
+        )
+        emit(
+            progress,
+            STAGE_INGEST,
+            detail=f"{len(book.chapters)} chapters",
+            elapsed=time.monotonic() - ingest_began,
         )
         if options.title:
             book.title = options.title
@@ -202,11 +222,22 @@ def convert(
         if options.cover:
             book.cover_path = options.cover
         warnings.extend(book.warnings)
+        emit(progress, STAGE_STYLE, started=True)
+        style_began = time.monotonic()
         resolved_style = options.style or detect_style(book) or Style.MANNING
+        emit(
+            progress,
+            STAGE_STYLE,
+            detail=f"{resolved_style.value}{' (auto)' if options.style is None else ''}",
+            elapsed=time.monotonic() - style_began,
+        )
 
         if options.agent:
             from .agent import AgentReviewer
 
+            emit(progress, STAGE_AGENT, started=True)
+            agent_began = time.monotonic()
+            agent_detail = "skipped"
             try:
                 review = AgentReviewer().review(book, extra_prompt=options.agent_prompt)
                 warnings.append(review.summary())
@@ -216,9 +247,23 @@ def convert(
                         "Agent requested but no model is reachable "
                         f"({review.status.provider}: {review.status.detail or 'unavailable'})"
                     )
+                if review.status:
+                    reach = "reachable" if review.status.reachable else "unreachable"
+                    agent_detail = f"{review.status.provider}: {reach}"
+                else:
+                    agent_detail = "done"
             except Exception as exc:
                 warnings.append(f"Agent pass skipped: {exc}")
+            emit(
+                progress,
+                STAGE_AGENT,
+                detail=agent_detail,
+                elapsed=time.monotonic() - agent_began,
+            )
         elif options.llm or options.engine in (Engine.LLM, Engine.AUTO):
+            emit(progress, STAGE_LLM, started=True)
+            llm_began = time.monotonic()
+            llm_detail = "unreachable"
             client = LLMClient()
             status = client.status()
             if status.reachable and status.model:
@@ -227,13 +272,22 @@ def convert(
                     warnings.extend(f"LLM title fix: {c}" for c in changes)
                     if not changes:
                         warnings.append("LLM reachable but found no suspicious titles.")
+                    llm_detail = f"{status.model}: {len(changes)} title fixes"
                 except Exception as exc:
                     warnings.append(f"LLM pass skipped: {exc}")
+                    llm_detail = f"{status.model}: skipped"
             else:
                 warnings.append(
                     "LLM requested but no model is reachable "
                     f"({status.provider}: {status.detail or 'unavailable'})"
                 )
+                llm_detail = f"{status.provider}: unreachable"
+            emit(
+                progress,
+                STAGE_LLM,
+                detail=llm_detail,
+                elapsed=time.monotonic() - llm_began,
+            )
 
         render_options = RenderOptions(
             style=resolved_style,
@@ -244,7 +298,7 @@ def convert(
             strict=options.strict,
             defer_strict=options.agent,
         )
-        render = render_book(book, target, render_options)
+        render = render_book(book, target, render_options, progress=progress)
 
         verification = render.verification
         if (
@@ -254,6 +308,9 @@ def convert(
         ):
             from .agent import AgentReviewer
 
+            emit(progress, STAGE_LAYOUT_FIX, started=True)
+            fix_began = time.monotonic()
+            fix_detail = "skipped"
             try:
                 layout = AgentReviewer().review_layout(
                     verification,
@@ -273,6 +330,7 @@ def convert(
                             media_guard=media_guard,
                             math_guard=math_guard,
                         ),
+                        progress=progress,
                     )
                     after_media = (
                         len(guarded.verification.media_out)
@@ -290,8 +348,17 @@ def convert(
                         f"issues {len(verification.equation_issues)} -> {after_equations}"
                     )
                     render = guarded
+                    fix_detail = f"applied: {', '.join(layout.actions)}"
+                else:
+                    fix_detail = "reviewed"
             except Exception as exc:
                 warnings.append(f"Agent layout pass skipped: {exc}")
+            emit(
+                progress,
+                STAGE_LAYOUT_FIX,
+                detail=fix_detail,
+                elapsed=time.monotonic() - fix_began,
+            )
 
         if options.strict and render.verification is not None and not render.verification.ok:
             raise VerificationError(render.verification.summary())

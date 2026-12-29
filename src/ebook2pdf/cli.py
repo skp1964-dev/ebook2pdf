@@ -26,6 +26,7 @@ from .diagnostics import checks, formats, style_summary, version_info
 from .errors import Ebook2PDFError
 from .ingest import detect_source
 from .pipeline import BatchItem, ConvertOptions, convert, convert_many, inspect_source, output_for
+from .progress import ProgressCallback, ProgressEvent
 from .roundtrip import check_roundtrip
 from .verify import Margins, verify_pdf
 
@@ -76,6 +77,23 @@ def _page_size(value: str) -> PageSize:
     raise typer.BadParameter("page size must be A4, Letter or Legal")
 
 
+def _stage_report(quiet: bool) -> ProgressCallback | None:
+    """Build the callback that prints per-stage progress lines."""
+    if quiet:
+        return None
+
+    def report(event: ProgressEvent) -> None:
+        detail = f" {event.detail}" if event.detail else ""
+        if event.started:
+            console.print(f"  [dim]{event.stage}{detail}…[/dim]")
+        else:
+            console.print(
+                f"  [bold cyan]{event.stage}[/bold cyan]{detail} [dim]({event.elapsed:.1f}s)[/dim]"
+            )
+
+    return report
+
+
 def _run_conversion(
     sources: list[str],
     *,
@@ -98,6 +116,7 @@ def _run_conversion(
     agent_prompt: str = "",
     agent_prompt_file: Path | None = None,
     fail_fast: bool = False,
+    quiet: bool = False,
 ) -> None:
     if not sources:
         _fail("At least one input is required.")
@@ -142,13 +161,15 @@ def _run_conversion(
         agent_prompt=prompt,
     )
 
+    progress = _stage_report(quiet)
+
     if not multiple:
         source = sources[0]
         target = output
         if target is None and output_dir is not None:
             target = output_dir / output_for(source, None).name
         try:
-            result = convert(source, target, options)
+            result = convert(source, target, options, progress=progress)
         except Ebook2PDFError as exc:
             _fail(str(exc))
         console.print(f"[bold green]PDF written:[/bold green] {result.pdf}")
@@ -191,6 +212,7 @@ def _run_conversion(
         fail_fast=fail_fast,
         on_start=on_start,
         on_finish=on_finish,
+        progress=progress,
     )
     table = Table(title="Batch summary")
     table.add_column("#", justify="right")
@@ -232,6 +254,12 @@ def convert_command(
     ),
     fail_fast: bool = typer.Option(
         False, "--fail-fast", help="Stop batch conversion at the first failure."
+    ),
+    quiet: bool = typer.Option(
+        False,
+        "--quiet",
+        "-q",
+        help="Suppress per-stage progress lines; results and warnings still print.",
     ),
     style: str = typer.Option(
         "auto",
@@ -284,6 +312,10 @@ def convert_command(
     there.  --output, --title, --author, --cover and --work-dir are
     single-book options.
 
+    Each stage (ingest, style, HTML build, layout, PDF write, attachments,
+    verification) prints a progress line with its duration; --quiet
+    suppresses those lines.
+
     Examples:
       ebook2pdf convert novel.epub
       ebook2pdf convert a.epub b.epub c.mobi -O out/
@@ -312,6 +344,7 @@ def convert_command(
         agent_prompt=agent_prompt,
         agent_prompt_file=agent_prompt_file,
         fail_fast=fail_fast,
+        quiet=quiet,
     )
 
 
@@ -509,6 +542,7 @@ def agent_command(
         None, "--output-dir", "-O", help="Directory for batch outputs."
     ),
     fail_fast: bool = typer.Option(False, "--fail-fast"),
+    quiet: bool = typer.Option(False, "--quiet", "-q", help="Suppress per-stage progress lines."),
     style: str = typer.Option(
         "auto",
         "--style",
@@ -564,6 +598,7 @@ def agent_command(
         agent_prompt=agent_prompt,
         agent_prompt_file=agent_prompt_file,
         fail_fast=fail_fast,
+        quiet=quiet,
     )
 
 

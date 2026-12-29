@@ -96,6 +96,10 @@ ebook2pdf convert SOURCE... [OPTIONS]
 Ingests one book, rebuilds its structure, renders a PDF and verifies the
 result.
 
+Each stage — ingest, style detection, HTML build, layout, PDF write,
+attachments and verification — prints a progress line with its duration
+while the conversion runs. `-q, --quiet` suppresses those lines.
+
 Options:
 
 | Option | Meaning |
@@ -103,6 +107,7 @@ Options:
 | `-o, --output PATH` | Destination PDF. Single input only. Default: input stem + `.pdf`. |
 | `-O, --output-dir PATH` | Directory for batch outputs (or one input's named output). |
 | `--fail-fast` | Stop a batch at the first failure. |
+| `-q, --quiet` | Suppress per-stage progress lines; results still print. |
 | `-s, --style auto|manning|oreilly|packt|bpb|rheinwerk|wiley|crc|iop|leanpub|zavora` | Page layout. Default: `auto`. |
 | `--page-size A4|Letter|Legal` | Paper size. Default: `A4`. |
 | `--toc-depth 1..3` | Contents depth. Default: `2`. |
@@ -471,7 +476,9 @@ export EBOOK2PDF_API_URL=https://api.openai.com/v1
 export EBOOK2PDF_API_MODEL=...
 ```
 
-or put those in the project `.env`. Then use `--llm`.
+or put those in the project `.env`. A local OpenAI-compatible server works
+the same way — for example `EBOOK2PDF_API_URL=http://127.0.0.1:18080/v1`
+with `EBOOK2PDF_API_MODEL` set to the model it serves. Then use `--llm`.
 
 ### `--agent` / `ebook2pdf agent`
 

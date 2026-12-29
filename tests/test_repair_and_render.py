@@ -105,7 +105,7 @@ def test_agent_layout_retry_uses_media_guard(
 
     calls = []
 
-    def fake_render(book, output, options):
+    def fake_render(book, output, options, *, progress=None):
         calls.append(options)
         media_out = [(8, "image", (90.7, 400.0, 630.7, 600.0))] if len(calls) == 1 else []
         verification = VerifyResult(
@@ -227,7 +227,7 @@ def test_agent_equation_retry_uses_math_guard(
 
     calls = []
 
-    def fake_render(book, output, options):
+    def fake_render(book, output, options, *, progress=None):
         calls.append(options)
         issues = [(3, "number", 80.8, "(0.1)")] if len(calls) == 1 else []
         verification = VerifyResult(
