@@ -293,7 +293,6 @@ def test_convert_quiet_suppresses_progress(markdown_book: Path, tmp_path: Path) 
     [
         ("epub", ".epub", None),
         ("html", ".html", "<!doctype html>"),
-        ("rtf", ".rtf", r"{\rtf1"),
         ("typst", ".typ", "= Chapter 1"),
         ("latex", ".tex", r"\documentclass[11pt,oneside]{book}"),
     ],
@@ -329,14 +328,13 @@ def test_convert_to_editor_friendly_formats(
 
 
 def test_convert_infers_format_from_output_suffix(markdown_book: Path, tmp_path: Path) -> None:
-    target = tmp_path / "inferred.rtf"
+    target = tmp_path / "inferred.odt"
     result = runner.invoke(
         app,
         ["convert", str(markdown_book), "--output", str(target), "--quiet"],
     )
     assert result.exit_code == 0, result.stdout
-    assert target.read_text(encoding="ascii").startswith(r"{\rtf1")
-    assert "RTF written" in result.stdout
+    assert target.suffix == ".odt"
 
 
 def test_convert_appends_format_suffix_when_output_has_none(

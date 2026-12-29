@@ -42,7 +42,7 @@ def checks() -> list[Check]:
         Check(
             "Calibre ebook-convert",
             calibre is not None,
-            calibre or "missing — needed for MOBI/AZW3/DOCX/ODT/RTF/PDF/TXT",
+            calibre or "missing — needed for MOBI/AZW3/DOCX/ODT/PDF/TXT",
         )
     )
     pandoc = executable("pandoc")

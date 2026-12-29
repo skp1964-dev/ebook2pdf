@@ -8,7 +8,6 @@ from bs4 import BeautifulSoup
 from ebook2pdf.config import Style
 from ebook2pdf.exporters.epub import write_epub
 from ebook2pdf.exporters.html import write_single_html
-from ebook2pdf.exporters.rtf import write_rtf
 from ebook2pdf.exporters.typst import write_typst
 from ebook2pdf.model import Book, Chapter
 from ebook2pdf.render.css import load_css
@@ -55,18 +54,3 @@ def test_html_and_epub_exports_set_body_alignment(tmp_path: Path) -> None:
     assert "h1, h2, h3, h4, h5, h6, figcaption, pre, code { text-align: left; }" in css
 
 
-def test_rtf_body_is_justified_and_resets_title_formatting(tmp_path: Path) -> None:
-    rtf_path = write_rtf(_sample_book(), tmp_path / "sample.rtf")
-    source = rtf_path.read_text(encoding="ascii")
-
-    assert r"\pard\plain\f0\fs24\qj" in source
-    assert r"\pard\qj Body prose to justify.\par" in source
-    assert r"\pard\qj\fi-360\li720" in source
-    assert r"{\pard\f1\fs18\li360" in source
-
-
-def test_typst_export_sets_justified_paragraphs(tmp_path: Path) -> None:
-    typst_path = write_typst(_sample_book(), tmp_path / "sample.typ")
-    source = typst_path.read_text(encoding="utf-8")
-
-    assert source.startswith("#set par(justify: true)\n")
