@@ -90,10 +90,13 @@ qEbook2pdf --backend tk
 .SH ENVIRONMENT
 .TP
 .B EBOOK2PDF_API_KEY, EBOOK2PDF_API_URL, EBOOK2PDF_API_MODEL
-OpenAI-compatible endpoint used only when \fB--llm\fR is requested.
+Optional overrides for the LLM pass (\fB--llm\fR, \fB--agent\fR).
+Without them, ebook2pdf probes local OpenAI/Anthropic-compatible servers
+(Basalt :18080 first, then Strata :8090 and Ollama) and uses the model
+they serve.
 .TP
 .B EBOOK2PDF_OLLAMA_URL
-Local Ollama base URL (default: http://127.0.0.1:11434).
+Local Ollama base URL probe candidate (default: http://127.0.0.1:11434).
 .TP
 .B EBOOK2PDF_SKILL_PATH
 Optional path to the ebook2pdf skill file or directory.

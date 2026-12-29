@@ -1,3 +1,17 @@
+ebook2pdf (0.2.0) unstable; urgency=medium
+
+  * Report per-stage conversion progress with a --quiet option.
+  * Probe local OpenAI/Anthropic-compatible servers by default (Basalt
+    :18080 highest priority, Strata :8090, Ollama :11434) and use the
+    model they serve; the EBOOK2PDF_API_* environment variables are now
+    optional overrides.
+  * Cap LLM payloads (40 headings, 200 characters each, ~8K-token prompt
+    budget, max_tokens=2048) so models with small context windows are
+    never overwhelmed.
+  * Preserve Manning chapter numbers and titles.
+
+ -- ebook2pdf contributors <ebook2pdf@example.invalid>  Tue, 29 Dec 2026 10:30:20 +0000
+
 ebook2pdf (0.1.0) unstable; urgency=medium
 
   * Initial release: deterministic ebook-to-PDF pipeline, Manning and

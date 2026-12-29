@@ -46,7 +46,7 @@ Description: convert poorly formatted ebooks into clean, margin-safe PDFs
  branding), checks that text, images and tables stay inside the page
  margins, and can embed every code block as a saveable attachment.
  .
- The deterministic pipeline needs no network.  If EBOOK2PDF_API_KEY,
- EBOOK2PDF_API_URL and EBOOK2PDF_API_MODEL are set, an OpenAI-compatible
- model can optionally repair suspicious headings; a reachable local
- Ollama instance is used as a fallback.
+ The deterministic pipeline needs no network.  With --llm or --agent,
+ ebook2pdf probes local OpenAI/Anthropic-compatible servers (Basalt,
+ Strata, Ollama) by default and uses the model they serve; the
+ EBOOK2PDF_API_* environment variables are optional overrides.
