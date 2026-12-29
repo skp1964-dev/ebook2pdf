@@ -30,3 +30,14 @@ gui = "uv run ebook2pdf gui"
 clean = "rm -rf build build-dir .flatpak-builder dist src/*.egg-info .pytest_cache .ruff_cache .mypy_cache htmlcov .coverage ../*.deb ../*.changes ../*.buildinfo debian/.debhelper debian/files debian/*.substvars"
 add = "uv add"
 add-dev = "uv add --dev"
+
+[tasks.rungui]
+run = "uv run ebook2pdf gui"
+
+[_.pscaf]
+stack = "uv"
+schema = 1
+created = "2026-12-29"
+
+[_.pscaf.options]
+python = "3.12"
