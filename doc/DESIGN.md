@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Document title | ebook2pdf Design |
-| Document version | 1.9 |
+| Document version | 2.0 |
 | Application version | 0.3.0 |
 | Status | Current |
 | Last updated | 2026-12-29 |
@@ -31,6 +31,7 @@ can be reviewed without forcing an application release.
 | 1.7 | 0.1.0 | 2026-12-07 | Added Wiley, CRC Press, IOP, Leanpub and Zavora templates and detection. |
 | 1.8 | 0.1.0 | 2026-12-07 | Prune synthetic sections, source contents pages and front-matter ToC entries. |
 | 1.9 | 0.3.0 | 2026-12-29 | Format-aware PDF/EPUB/HTML/RTF/Typst/LaTeX exporters and bounded web fetching. |
+| 2.0 | 0.3.0 | 2026-12-29 | Qt-only SDI GUI, bounded LLM-assisted link ranking and local reviewed-learning journal. |
 
 ---
 
@@ -67,12 +68,12 @@ line, `●` bullets and demoted headings.
 | Attribute | Design response |
 |-----------|-----------------|
 | Determinism | The deterministic pipeline is always the execution authority; model passes return only structured, validated decisions. |
-| Safety | Outputs are verified against margins; overwrite requires `force`; agent actions are restricted by candidate kind. |
-| Modularity | Front ends call `pipeline`; ingestion, repair, render, verify and round-trip are separate packages/modules. |
+| Safety | Outputs are verified against margins; overwrite requires `force`; aggressive fetch is same-host/path, robots-compliant, paced and capped. |
+| Modularity | Front ends call shared services; ingestion, repair, render, verify, round-trip and learning journal are separate modules. |
 | Extensibility | New input formats enter through `ingest`; new front ends use `convert`/`convert_many`; MCP tools are thin adapters. |
 | Testability | Synthetic EPUB/HTML/Markdown fixtures; direct pipeline, CLI, Qt and MCP tests. |
 | Observability | Warnings, verification summaries, round-trip coverage and `doctor` checks. |
-| Portability | PySide6 is preferred for the GUI, Tk is a fallback; the CLI/MCP work without either GUI toolkit. |
+| Portability | PySide6 is optional and required only for the Qt GUI; the CLI/MCP work without GUI dependencies. |
 
 ---
 
@@ -86,7 +87,7 @@ flowchart LR
     User["Reader / operator"]
     Agent["Agent host<br/>OpenCode, Claude, etc."]
     CLI["ebook2pdf CLI"]
-    GUI["ebook2pdf GUI<br/>PySide6 preferred, Tk fallback"]
+    GUI["ebook2pdf Qt GUI<br/>SDI tabs + dockable activity"]
     MCP["MCP server<br/>stdio JSON-RPC"]
 
     subgraph Core["ebook2pdf core"]
@@ -150,7 +151,7 @@ flowchart LR
 
 | Layer | Modules | Responsibility |
 |-------|---------|----------------|
-| Front ends | `cli.py`, `gui.py`, `qt_gui.py`, `tk_gui.py`, `mcp_server.py` | Parse human/agent intent, present progress, call the pipeline. |
+| Front ends | `cli.py`, `gui.py`, `qt_gui.py`, `mcp_server.py` | Parse human/agent intent, present progress, call shared services. |
 | Orchestration | `pipeline.py` | Single and batch conversion, workdir lifecycle, optional model pass, result aggregation. |
 | Web fetch | `fetch.py` | Fetch one page or crawl a bounded docs site, respecting robots.txt/crawl delay and staging images. |
 | Domain | `model.py` | `Book`, `Chapter`, `CodeBlock`, batch/result types. |
@@ -159,6 +160,7 @@ flowchart LR
 | Output exporters | `exporters/` | Format selection and EPUB, single-file HTML, RTF, Typst and LaTeX writing; PDF remains the default pipeline. |
 | Quality | `verify.py`, `roundtrip.py` | Margin/media checks and source→PDF coverage. |
 | Intelligence | `llm.py`, `agent.py`, `skill.py` | Optional model client and skill-guided repair decisions. |
+| Learning journal | `learning.py` | Explicitly curated, sanitized local fixes and verified lesson exports. |
 | Operations | `diagnostics.py`, `errors.py`, `config.py` | Doctor checks, typed errors, environment/tool discovery. |
 
 ---
@@ -644,31 +646,34 @@ JSON-RPC; diagnostics are sent to stderr.
 
 ## 10. GUI architecture
 
-**UML component/class view.** Both GUI back ends call the same batch runner.
+**UML component/class view.** The Qt SDI front end presents conversion,
+web-fetch and journal workspaces while calling the same core services.
 
 ```mermaid
 flowchart LR
-    Dispatcher["gui.launch_gui(backend)"]
-    Qt["qt_gui<br/>QMainWindow + QThread + signals"]
-    Tk["tk_gui<br/>Tk + worker thread + queue"]
+    Dispatcher["gui.launch_gui()"]
+    Qt["qt_gui<br/>QMainWindow + tabs + dock + QThread"]
     Pipeline["pipeline.convert_many"]
+    Fetch["fetch.fetch_to_output"]
+    Journal["learning.py<br/>local JSONL + sanitized export"]
 
-    Dispatcher -->|auto / qt| Qt
-    Dispatcher -->|auto fallback / tk| Tk
+    Dispatcher --> Qt
     Qt --> Pipeline
-    Tk --> Pipeline
+    Qt --> Fetch
+    Qt --> Journal
 ```
 
-- **PySide6** is preferred: `QListWidget` multi-select, `QFileDialog`,
-  `QThread`/signals for batch conversion, and an agent-guidance editor with a
-  feedback-file loader.
+- The Qt-only **SDI** uses Convert, Fetch and Learning Journal tabs; File, Run,
+  Tools, View and Help menus; a text toolbar; and a dockable Activity panel.
+- `QThread`/signals keep conversion batches and network fetches off the GUI
+  thread. The fetch workspace always honors robots.txt and bounded limits.
+- The learning journal records only explicit user/agent-curated resolutions,
+  sanitizes common identifiers before local storage, and exports verified
+  lessons only.
 - The `qEbook2pdf` console script forwards to `ebook2pdf gui`, so the GUI can
   be launched without the subcommand.
-- **Tk** is the fallback: listbox multi-select, worker thread and a
-  queue polled from the Tk main loop.
-- Both expose output directory, style, attachments, verification, LLM/agent
-  options and batch progress, and every control has a hover tooltip.
-- GUI code never imports ingestion/rendering internals; it uses the pipeline.
+- GUI code never imports ingestion/rendering internals; it calls the conversion,
+  fetch and journal services.
 
 ---
 
@@ -782,7 +787,7 @@ flowchart TD
 - `debian/`: `dh-python`/`pybuild`; `debian/rules` prefers `/usr/bin` so a
   mise-managed `python3` shim does not break the system interpreter.
 - Runtime Debian dependencies are explicit; Calibre/Pandoc are recommendations,
-  PySide6/Tk are suggestions.
+  PySide6 is optional and available through the `gui` extra.
 
 ---
 
@@ -871,7 +876,7 @@ When changing behavior:
 
 | Design element | Implementation |
 |----------------|----------------|
-| Front ends | `src/ebook2pdf/cli.py`, `gui.py`, `qt_gui.py`, `tk_gui.py`, `mcp_server.py` |
+| Front ends | `src/ebook2pdf/cli.py`, `gui.py`, `qt_gui.py`, `mcp_server.py` |
 | Orchestration | `src/ebook2pdf/pipeline.py` |
 | Web fetching | `src/ebook2pdf/fetch.py` |
 | Domain | `src/ebook2pdf/model.py` |
@@ -883,6 +888,7 @@ When changing behavior:
 | Style detection | `src/ebook2pdf/style_detect.py` |
 | Attachments | `src/ebook2pdf/render/attachments.py` |
 | LLM + agent | `src/ebook2pdf/llm.py`, `agent.py`, `skill.py` |
+| Reviewed lessons | `src/ebook2pdf/learning.py` |
 | Margin checks | `src/ebook2pdf/verify.py` |
 | Coverage checks | `src/ebook2pdf/roundtrip.py` |
 | Diagnostics | `src/ebook2pdf/diagnostics.py` |
@@ -898,7 +904,7 @@ When changing behavior:
 - Source truncations cannot be reconstructed.
 - PDF→EPUB through Calibre is convenience, not fidelity.
 - WeasyPrint has no JavaScript; PDF attachments are the portable save mechanism.
-- The GUI is intentionally small; PySide6 is preferred and Tk is a fallback.
+- The optional Qt GUI is still a focused utility application; the CLI remains the primary interface.
 - Long conversions block a single MCP tool call; hosts should inspect first.
 - Agent output is only as good as the model and skill guide; the deterministic
   pipeline remains the authority.

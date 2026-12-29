@@ -71,13 +71,6 @@ def checks() -> list[Check]:
     )
     result.append(
         Check(
-            "GUI (Tk)",
-            find_spec("tkinter") is not None,
-            "tkinter available" if find_spec("tkinter") is not None else "optional",
-        )
-    )
-    result.append(
-        Check(
             "MCP server",
             find_spec("mcp") is not None,
             "mcp available" if find_spec("mcp") is not None else "optional — uv sync --extra mcp",

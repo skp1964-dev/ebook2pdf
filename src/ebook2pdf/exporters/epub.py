@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import hashlib
+import html as html_lib
 import mimetypes
 from pathlib import Path
 
 from bs4 import BeautifulSoup
 
 from ..model import Book
-from .common import find_asset
+from .common import BODY_ALIGNMENT_CSS, find_asset
 
 
 def _media_type(path: Path) -> str:
@@ -28,6 +29,14 @@ def write_epub(book: Book, assets: Path, out_path: Path) -> Path:
     if book.author:
         volume.add_author(book.author)
 
+    alignment_stylesheet = epub.EpubItem(
+        uid="ebook2pdf_body_alignment",
+        file_name="styles/ebook2pdf.css",
+        media_type="text/css",
+        content=BODY_ALIGNMENT_CSS,
+    )
+    volume.add_item(alignment_stylesheet)
+
     image_items: dict[Path, str] = {}
     chapters = []
     for index, chapter in enumerate(book.chapters, start=1):
@@ -42,8 +51,28 @@ def write_epub(book: Book, assets: Path, out_path: Path) -> Path:
                 image_items[source] = image_name
             image["src"] = "../images/" + image_items[source]
         body = soup.body.decode_contents() if soup.body else soup.decode_contents()
+        matching_title = next(
+            (
+                heading
+                for heading in soup.find_all("h1")
+                if heading.get_text(" ", strip=True) == chapter.title.strip()
+            ),
+            None,
+        )
+        if matching_title is not None:
+            matching_title.decompose()
+            body = soup.body.decode_contents() if soup.body else soup.decode_contents()
+        chapter_heading = (
+            f"<h1>{html_lib.escape(chapter.title)}</h1>" if chapter.title.strip() else ""
+        )
+        chapter_label = html_lib.escape(chapter.label, quote=True)
+        body = (
+            '<section class="ebook2pdf-chapter" data-ebook2pdf-chapter="true" '
+            f'data-ebook2pdf-label="{chapter_label}">{chapter_heading}{body}</section>'
+        )
         item = epub.EpubHtml(title=chapter.title, file_name=f"text/chapter-{index:04d}.xhtml")
         item.content = f"<html><body>{body}</body></html>".encode()
+        item.add_item(alignment_stylesheet)
         volume.add_item(item)
         chapters.append(item)
 
@@ -57,8 +86,26 @@ def write_epub(book: Book, assets: Path, out_path: Path) -> Path:
         volume.add_item(image_item)
 
     volume.toc = tuple(chapters)
+    nav_items = "".join(
+        '<li><a href="'
+        + html_lib.escape(chapter.file_name, quote=True)
+        + '">'
+        + html_lib.escape(chapter.title or f"Chapter {index}")
+        + "</a></li>"
+        for index, chapter in enumerate(chapters, start=1)
+    )
+    nav = epub.EpubHtml(uid="nav", file_name="nav.xhtml", title="Contents")
+    nav.content = (
+        '<html xmlns="http://www.w3.org/1999/xhtml" '
+        'xmlns:epub="http://www.idpf.org/2007/ops">'
+        "<head><title>Contents</title></head>"
+        '<body><nav epub:type="toc" id="toc"><h1>Contents</h1><ol>'
+        + nav_items
+        + "</ol></nav></body></html>"
+    ).encode("utf-8")
+    nav.add_item(alignment_stylesheet)
     volume.add_item(epub.EpubNcx())
-    volume.add_item(epub.EpubNav())
+    volume.add_item(nav)
     volume.spine = ["nav", *chapters]
     out_path.parent.mkdir(parents=True, exist_ok=True)
     epub.write_epub(str(out_path), volume)

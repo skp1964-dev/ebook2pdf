@@ -7,6 +7,7 @@ from pathlib import Path
 
 from bs4 import NavigableString, Tag
 
+from ..config import DEFAULT_BODY_ALIGNMENT
 from ..model import Book
 from .common import AssetCollector, chapter_heading, html_body, tag_classes
 
@@ -26,7 +27,7 @@ def _string_literal(text: str) -> str:
         if char == "\\":
             chunks.append(r"\\")
         elif char == '"':
-            chunks.append(r'\"')
+            chunks.append(r"\"")
         elif char == "\n":
             chunks.append(r"\n")
         elif char == "\r":
@@ -164,16 +165,15 @@ def _blocks(node, assets: AssetCollector) -> str:
         if name == "figcaption" and content:
             return f"_Figure: {content}_"
         return content
-    return "\n".join(
-        value for child in node.children if (value := _blocks(child, assets)).strip()
-    )
+    return "\n".join(value for child in node.children if (value := _blocks(child, assets)).strip())
 
 
 def write_typst(book: Book, output: Path, *, assets_dir: Path | None = None) -> Path:
     """Write editable Typst markup, copying referenced media to a sidecar directory."""
     output.parent.mkdir(parents=True, exist_ok=True)
     assets = AssetCollector(book, output, assets_dir)
-    parts: list[str] = []
+    justified = str(DEFAULT_BODY_ALIGNMENT == "justify").lower()
+    parts: list[str] = [f"#set par(justify: {justified})"]
     cover = assets.cover()
     if cover:
         parts.append(f"#image({_string_literal(cover)})")

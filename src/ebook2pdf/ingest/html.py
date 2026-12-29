@@ -280,6 +280,69 @@ def _title_from_blocks(container: Tag) -> tuple[str, str, list[Tag]]:
     return label, title, used if title else []
 
 
+def chapter_from_web_page(
+    soup: BeautifulSoup,
+    fallback_title: str,
+    source: str = "",
+    *,
+    role: str = "",
+) -> Chapter | None:
+    """Keep a fetched HTML page as one chapter, preserving its section headings."""
+    container = _pick_container(soup)
+    _remove_chrome(container)
+    if role in ROLE_SKIP:
+        return None
+
+    heading = next(
+        (
+            item
+            for item in container.find_all(["h1", "h2"])
+            if norm_space(item.get_text(" ", strip=True))
+        ),
+        None,
+    )
+    label = ""
+    title = ""
+    if heading is not None:
+        text = norm_space(heading.get_text(" ", strip=True))
+        following = None
+        if re.fullmatch(r"Chapter\s+\d+|Appendix\s+[A-Z]", text, re.I):
+            following = heading.find_next(["h2", "h3"])
+        label, title = _title_and_label(heading, following)
+        heading_parent = heading.parent
+        heading.extract()
+        if following is not None and label.startswith(("Chapter", "Appendix")):
+            following.extract()
+        if (
+            isinstance(heading_parent, Tag)
+            and not norm_space(heading_parent.get_text(" ", strip=True))
+            and not heading_parent.find(["img", "svg", "table", "pre", "code"])
+        ):
+            heading_parent.decompose()
+
+    if not title:
+        title_tag = soup.find("title")
+        title = norm_space(title_tag.get_text(" ", strip=True)) if title_tag else ""
+        if title:
+            title = re.split(r"\s+(?:[|—–]|-)\s+", title, maxsplit=1)[0]
+            title = clean_heading(title)
+    title = title or fallback_title
+    if not title or is_spurious_front_title(title):
+        return None
+
+    children = [el for el in container.find_all(recursive=False) if isinstance(el, Tag)]
+    content = _fragment_html(children or [container])
+    if not content:
+        return None
+    return Chapter(
+        title=title,
+        label=label,
+        html=content,
+        source=source,
+        include_in_toc=True,
+    )
+
+
 def chapters_from_soup(
     soup: BeautifulSoup,
     fallback_title: str,

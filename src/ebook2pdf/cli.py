@@ -25,9 +25,10 @@ from . import __version__
 from .config import STYLE_NAMES, PageSize, Style
 from .diagnostics import checks, formats, style_summary, version_info
 from .errors import Ebook2PDFError
-from .exporters import OutputFormat, parse_output_format, write_export
-from .fetch import fetch_book, fetch_to_pdf
+from .exporters import parse_output_format
+from .fetch import fetch_target_path, fetch_to_output
 from .ingest import detect_source
+from .learning import JournalError, add_entry, export_lessons, journal_path, list_entries
 from .pipeline import BatchItem, ConvertOptions, convert, convert_many, inspect_source, output_for
 from .progress import ProgressCallback, ProgressEvent
 from .roundtrip import check_roundtrip
@@ -58,6 +59,12 @@ app = typer.Typer(
         "  EBOOK2PDF_API_URL, EBOOK2PDF_API_MODEL and EBOOK2PDF_API_KEY are\n"
         "  optional overrides."
     ),
+)
+journal_app = typer.Typer(no_args_is_help=True, context_settings=HELP_CONTEXT)
+app.add_typer(
+    journal_app,
+    name="journal",
+    help="Review, record and export sanitized, verified lessons stored locally.",
 )
 
 
@@ -410,12 +417,7 @@ def convert_command(
 
 
 def _fetch_default_target(url: str, fmt: str) -> Path:
-    name = url.rstrip("/").rsplit("/", 1)[-1] or "book"
-    stem = Path(name).stem or "book"
-    output_format = parse_output_format(fmt)
-    if output_format is None:
-        raise typer.BadParameter("format is required")
-    return Path.cwd() / (stem + output_format.suffix)
+    return fetch_target_path(url, fmt)
 
 
 @_command("fetch")
@@ -447,6 +449,14 @@ def fetch_command(
     ignore_robots: bool = typer.Option(
         False, "--ignore-robots", help="Do not consult robots.txt (use with care)."
     ),
+    aggressive: bool = typer.Option(
+        False,
+        "--aggressive",
+        help=(
+            "Broaden bounded link discovery and use an available LLM to rank links "
+            "(robots-compliant)."
+        ),
+    ),
     force: bool = typer.Option(False, "--force", help="Overwrite the destination if it exists."),
     quiet: bool = typer.Option(False, "--quiet", "-q", help="Suppress per-stage progress lines."),
 ) -> None:
@@ -456,58 +466,121 @@ def fetch_command(
     breadth-first (respecting robots.txt and the site's crawl-delay), using
     the framework's declared reading order when it declares one. PDF, EPUB,
     HTML, RTF, Typst and LaTeX use the same final-output writers as convert.
+    ``--aggressive`` opts into broader discovery and LLM link ranking; it is
+    still same-site, capped, normally paced and always honors robots.txt.
 
     Examples:
       ebook2pdf fetch https://docs.example.com/guide/
       ebook2pdf fetch https://example.com/article.html -f epub
       ebook2pdf fetch https://docs.example.com/ -o book.pdf --max-pages 40
       ebook2pdf fetch https://example.com/post --depth 1 --title "My Post"
+      ebook2pdf fetch https://docs.example.com/ --aggressive --max-pages 120
     """
     output_format = parse_output_format(fmt)
     if output_format is None:
         raise typer.BadParameter("format must be one of: pdf, epub, html, rtf, typst, latex")
+    if aggressive and ignore_robots:
+        raise typer.BadParameter("--aggressive always honors robots.txt; remove --ignore-robots")
     target = output or _fetch_default_target(url, output_format.value)
     if target.exists() and not force:
         _fail(f"Output already exists: {target} (pass --force to overwrite)")
     on_progress = _stage_report(quiet)
     try:
-        if output_format is OutputFormat.PDF:
-            options = ConvertOptions(style=_style("auto"), llm=llm, force=force)
-            result = fetch_to_pdf(
-                url,
-                target,
-                options,
-                title=title or None,
-                author=author or None,
-                max_pages=max_pages,
-                depth=depth,
-                delay=delay,
-                follow_robots=not ignore_robots,
-                on_progress=on_progress,
-            )
-            console.print(
-                f"[bold green]Wrote[/bold green] {result.output} "
-                f"({len(result.book.chapters)} chapters, "
-                f"{result.render.pages if result.render is not None else 0} pages)"
-            )
-            return
-        book, assets = fetch_book(
+        result = fetch_to_output(
             url,
+            target,
+            output_format,
+            options=ConvertOptions(style=_style("auto"), llm=llm, force=force),
             title=title or None,
             author=author or None,
             max_pages=max_pages,
             depth=depth,
             delay=delay,
             follow_robots=not ignore_robots,
+            aggressive=aggressive,
             on_progress=on_progress,
         )
-        try:
-            write_export(book, target, output_format, assets_dir=assets)
-        finally:
-            shutil.rmtree(assets, ignore_errors=True)
-        console.print(f"[bold green]Wrote[/bold green] {target} ({len(book.chapters)} chapters)")
+        details = f"{result.chapters} chapters"
+        if result.pages is not None:
+            details += f", {result.pages} pages"
+        console.print(f"[bold green]Wrote[/bold green] {result.output} ({details})")
     except Ebook2PDFError as exc:
         _fail(str(exc))
+
+
+@journal_app.command("add")
+def journal_add_command(
+    category: str = typer.Option(
+        ..., "--category", help="Short area, e.g. fetch, layout or packaging."
+    ),
+    symptom: str = typer.Option(
+        ..., "--symptom", help="Sanitized summary of the important failure."
+    ),
+    resolution: str = typer.Option(..., "--resolution", help="What fixed it."),
+    lesson: str = typer.Option(..., "--lesson", help="Reusable advice for a future iteration."),
+    verified: bool = typer.Option(
+        False, "--verified", help="Allow this lesson in agent handoff exports."
+    ),
+) -> None:
+    """Record a curated error, resolution and lesson in the local journal."""
+    try:
+        entry = add_entry(
+            category=category,
+            symptom=symptom,
+            resolution=resolution,
+            lesson=lesson,
+            verified=verified,
+        )
+    except JournalError as exc:
+        _fail(str(exc))
+    console.print(f"Recorded {entry.id} in {journal_path()}")
+    if not verified:
+        console.print("Not marked verified; it will be omitted from lesson exports.")
+
+
+@journal_app.command("list")
+def journal_list_command(
+    limit: int = typer.Option(
+        25, "--limit", min=1, max=100, help="Maximum recent entries to show."
+    ),
+) -> None:
+    """Review recent local journal entries."""
+    try:
+        entries = list_entries()[-limit:]
+    except JournalError as exc:
+        _fail(str(exc))
+    table = Table(title=f"Learning journal — {journal_path()}")
+    table.add_column("Date", style="dim")
+    table.add_column("Category")
+    table.add_column("Verified")
+    table.add_column("Symptom")
+    for entry in entries:
+        table.add_row(
+            entry.created_at[:10], entry.category, "yes" if entry.verified else "no", entry.symptom
+        )
+    if entries:
+        console.print(table)
+    else:
+        console.print(
+            f"No journal entries yet. Use [bold]ebook2pdf journal add[/bold]. ({journal_path()})"
+        )
+
+
+@journal_app.command("export")
+def journal_export_command(
+    output: Path = typer.Option(
+        Path("ebook2pdf-lessons.md"), "--output", "-o", help="Markdown handoff file."
+    ),
+    force: bool = typer.Option(False, "--force", help="Overwrite the destination if it exists."),
+) -> None:
+    """Export only verified lessons as a sanitized Markdown handoff."""
+    if output.exists() and not force:
+        _fail(f"Output already exists: {output} (pass --force to overwrite)")
+    try:
+        count = export_lessons(output)
+    except JournalError as exc:
+        _fail(str(exc))
+    console.print(f"Exported {count} verified lesson(s) to {output}")
 
 
 @_command("inspect")
@@ -675,19 +748,12 @@ def mcp_command() -> None:
 
 
 @_command("gui")
-def gui_command(
-    backend: str = typer.Option(
-        "auto",
-        "--backend",
-        "-b",
-        help="GUI backend: auto (Qt if installed, else Tk), qt, or tk.",
-    ),
-) -> None:
-    """Launch the GUI (PySide6 preferred, Tk fallback)."""
+def gui_command() -> None:
+    """Launch the PySide6 desktop GUI."""
     from .gui import launch_gui
 
     try:
-        launch_gui(backend)
+        launch_gui()
     except Exception as exc:
         _fail(str(exc))
 

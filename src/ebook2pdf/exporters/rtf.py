@@ -10,8 +10,11 @@ from urllib.parse import quote
 from bs4 import NavigableString, Tag
 from PIL import Image
 
+from ..config import DEFAULT_BODY_ALIGNMENT
 from ..model import Book
 from .common import chapter_heading, find_asset, html_body
+
+_BODY_ALIGNMENT = r"\qj" if DEFAULT_BODY_ALIGNMENT == "justify" else r"\ql"
 
 
 def _escape_rtf(value: str) -> str:
@@ -118,7 +121,9 @@ def _list(node: Tag, book: Book, assets_dir: Path | None, ordered: bool) -> str:
             else:
                 inline.append(_inline(child, book, assets_dir))
         result.append(
-            r"\pard\fi-360\li720 "
+            r"\pard"
+            + _BODY_ALIGNMENT
+            + r"\fi-360\li720 "
             + _escape_rtf(prefix)
             + r"\tab "
             + "".join(inline)
@@ -150,7 +155,7 @@ def _table(node: Tag, book: Book, assets_dir: Path | None) -> str:
                 content = "".join(_inline(child, book, assets_dir) for child in cell.children)
                 if cell.name == "th":
                     content = "{\\b " + content + "}"
-            result.append(r"\intbl " + content + r"\cell ")
+        result.append(r"\intbl" + _BODY_ALIGNMENT + " " + content + r"\cell ")
         result.append(r"\row" + "\n")
     return "".join(result)
 
@@ -158,7 +163,9 @@ def _table(node: Tag, book: Book, assets_dir: Path | None) -> str:
 def _blocks(node, book: Book, assets_dir: Path | None) -> str:
     if isinstance(node, NavigableString):
         text = re.sub(r"\s+", " ", str(node)).strip()
-        return _escape_rtf(text) + (r"\par" if text else "")
+        if not text:
+            return ""
+        return r"\pard" + _BODY_ALIGNMENT + " " + _escape_rtf(text) + r"\par"
     if not isinstance(node, Tag):
         return ""
     name = node.name.lower()
@@ -176,7 +183,11 @@ def _blocks(node, book: Book, assets_dir: Path | None) -> str:
         content = "".join(_inline(child, book, assets_dir) for child in node.children)
         return f"{{\\pard\\keepn\\b\\fs{size} {content}\\par}}\n"
     if name in {"p", "div", "section", "article", "figure", "figcaption", "blockquote"}:
-        prefix = r"\pard\li720 " if name == "blockquote" else r"\pard "
+        prefix = (
+            r"\pard" + _BODY_ALIGNMENT + r"\li720 "
+            if name == "blockquote"
+            else r"\pard" + _BODY_ALIGNMENT + " "
+        )
         if name == "figure":
             content = "".join(_blocks(child, book, assets_dir) for child in node.children)
             return content
@@ -209,7 +220,7 @@ def write_rtf(book: Book, output: Path, *, assets_dir: Path | None = None) -> Pa
     ]
     if book.author:
         parts.append("\\pard\\qc\\fs22 " + _escape_rtf(book.author) + r"\par")
-    parts.append(r"\pard\par\ql")
+    parts.append(r"\pard\plain\f0\fs24" + _BODY_ALIGNMENT)
     for chapter in book.chapters:
         heading = chapter_heading(chapter)
         if heading:

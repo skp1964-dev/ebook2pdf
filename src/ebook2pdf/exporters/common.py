@@ -9,7 +9,11 @@ from urllib.parse import unquote, urlparse
 
 from bs4 import BeautifulSoup, Tag
 
+from ..config import DEFAULT_BODY_ALIGNMENT
 from ..model import Book, Chapter
+
+BODY_ALIGNMENT_CSS = f"""body {{ text-align: {DEFAULT_BODY_ALIGNMENT}; }}
+h1, h2, h3, h4, h5, h6, figcaption, pre, code {{ text-align: left; }}"""
 
 
 def chapter_heading(chapter: Chapter) -> str:

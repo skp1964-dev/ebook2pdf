@@ -1,0 +1,43 @@
+# Session handoff — ebook2pdf web-fetch (phase A)
+
+## 1. State of Play
+Implementing the confirmed web-fetch feature (fetch pages/docs-sites/online books into EPUB, single-file HTML, or PDF); core modules and CLI are written and lint/type-clean, tests not yet written or run.
+
+## 2. Decisions Made
+- PoliteClient lives in new `src/ebook2pdf/net.py` (not fetch.py) so `ingest/html.py` can import it without a cycle; `SKIP_SCHEMES`, backoff constants moved there too.
+- No "single_page"/"docs_site" roles exist in the codebase; single-page detection is heuristic `_looks_single`: declared framework nav (≥2 links) wins → site; URL path ending .html/.htm/.xhtml → single; lone h1/h2 with zero internal links → single; else BFS crawl.
+- All signatures matched to real APIs: `emit(callback, stage, *, detail, started, elapsed)`; `chapters_from_soup(soup, fallback_title, source, *, role)`; `document_role(soup, source)`; `convert(source, output, options, *, progress)` returns ConversionResult; Book has no `volumes`; `norm_space` from `ingest.text`.
+- CLI `fetch`: `-f/--format` pdf|epub|html (default pdf), `--force` has no -f short flag (conflicts with --format); explicit kwargs, no dict splat (mypy).
+- `read_html` URL branch now uses PoliteClient; httpx import removed from ingest/html.py.
+- trafilatura dep was added per earlier decision but phase A code does not import it yet (Phase B discovery may use it).
+
+## 3. Files Changed (all uncommitted)
+- `src/ebook2pdf/net.py` — new PoliteClient (UA, robots gating, per-host delay honoring Crawl-delay, 429/403/503 backoff).
+- `src/ebook2pdf/fetch.py` — new: discover_pages, fetch_book, _looks_single, write_epub, write_single_html, fetch_to_pdf.
+- `src/ebook2pdf/cli.py` — fetch subcommand + imports + help example.
+- `src/ebook2pdf/errors.py` — FetchError, RobotsDisallowedError. `progress.py` — STAGE_FETCH.
+- `src/ebook2pdf/ingest/html.py` — URL branch → PoliteClient.
+- `tests/conftest.py` — `web_site` fixture (localhost ThreadingHTTPServer, mdBook-style nav index, ch1/ch2/article/pic.png, quiet handler).
+- `pyproject.toml`/`uv.lock` — trafilatura>=2.4.0, lxml>=6.1.3.
+
+## 4. Commands Run
+- `uv run ruff check --fix src tests` → no issues; `ruff format` → clean; `uv run mypy src` → "No issues found".
+- pytest NOT yet run.
+
+## 5. Open Questions / Blockers
+- Whether to keep or drop the trafilatura dependency until phase B uses it.
+- Tests not yet written; nothing committed.
+
+## 6. Next Steps
+1. Write `tests/test_fetch.py`: crawl order, declared-nav order, single page, EPUB image embed (read back via ebooklib), single-HTML base64 inlining, robots-disallow raise, `_site_delay` crawl-delay (inject parser into client.robots), backoff (monkeypatch net sleep + stub _client.get), 404 → FetchError.
+2. Add CLI tests in `tests/test_cli.py` using `web_site`: `fetch <url> -f epub -o ...` and `fetch --help`.
+3. `cd /home/sysadmin/Projects/00-local/ebook2pdf && uv run pytest`; fix failures.
+4. Update USERGUIDE/manpage/AGENT_GUIDE for fetch; bump 0.3.0 (pyproject + debian/changelog).
+5. Commit via `git commit -F <file>` (bare imperative subject), push to origin/master.
+6. `dpkg-buildpackage -us -uc -b` for the deb.
+
+## 7. Context Window Status
+Near-limit — start a new session now.
+
+## 8. Handoff Message (copy-ready)
+Continue the ebook2pdf web-fetch feature in /home/sysadmin/Projects/00-local/ebook2pdf (read ./.session-summary first). net.py/fetch.py/cli.py/errors.py/progress.py/ingest-html.py changes are done and ruff+mypy clean; the web_site fixture is in tests/conftest.py. Next: write tests/test_fetch.py plus CLI fetch tests, run uv run pytest, update docs, bump to 0.3.0, commit (git commit -F) and push.

@@ -34,6 +34,10 @@ class PageSize(StrEnum):
     LEGAL = "Legal"
 
 
+# Keep normal prose consistent across generated document formats.
+DEFAULT_BODY_ALIGNMENT = "justify"
+
+
 STYLE_LABELS = {
     Style.MANNING: "Manning 'in Action' inspired (no branding)",
     Style.OREILLY: "O'Reilly Programming inspired (no branding)",

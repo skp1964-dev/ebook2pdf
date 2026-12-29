@@ -23,7 +23,7 @@ Requirements:
 - WeasyPrint and its native libraries (Pango, cairo, gdk-pixbuf) on Linux.
 - Calibre (`ebook-convert`) for MOBI/AZW3/DOCX/ODT/RTF/TXT/PDF/CBZ inputs.
 - Pandoc is optional.
-- PySide6 is the preferred GUI (`uv sync --extra gui`); Tk (`python3-tk`) is the fallback.
+- PySide6 is the optional Qt GUI (`uv sync --extra gui`); the CLI works without GUI dependencies.
 
 From the project checkout:
 
@@ -46,7 +46,7 @@ ebook2pdf doctor
 
 The package’s runtime dependencies are the Debian packages for WeasyPrint,
 PyMuPDF, BeautifulSoup, lxml, EbookLib, Pillow, Markdown, HTTPX, Typer and
-Rich. Calibre and Pandoc are recommendations; `python3-tk` is a suggestion.
+Rich. Calibre and Pandoc are recommendations.
 
 ---
 
@@ -258,11 +258,39 @@ the output suffix.
 ebook2pdf fetch https://docs.example.com/guide/ --format epub
 ebook2pdf fetch https://example.com/article.html -f rtf -o article.rtf
 ebook2pdf fetch https://docs.example.com/ --format typst --max-pages 40 --depth 2
+ebook2pdf fetch https://docs.example.com/guide/ --aggressive --max-pages 120
 ```
 
 The site crawl respects robots.txt and the site's crawl delay by default.
 Use `--max-pages`, `--depth` and `--delay` to bound the crawl. `--ignore-robots`
-is available for cases where you have permission to disregard robots.txt.
+is available for normal fetches where you have permission to disregard
+robots.txt. The opt-in `--aggressive` mode uses an available LLM to rank links
+and broadens discovery, but remains same-host/path, honors robots.txt, keeps at
+least a 0.5-second request delay, and is capped at 200 pages / depth 8. When no
+LLM is reachable it continues with deterministic ordering. This is independent
+of `--llm`, which is the PDF title-repair option.
+
+### `journal`
+
+The local learning journal only stores entries you explicitly add. Each entry
+captures a category, symptom, resolution and reusable lesson. URLs, email
+addresses, home usernames and common credential assignments are redacted before
+storage. The journal is limited to 100 entries at
+`~/.local/var/ebook2pdf/learning.jsonl`; set `EBOOK2PDF_JOURNAL_PATH` to use a
+different location.
+
+```bash
+ebook2pdf journal add --category layout \
+  --symptom "A code block crossed the right margin" \
+  --resolution "Wrapped long lines before rendering" \
+  --lesson "Check extracted code width before final PDF verification" --verified
+ebook2pdf journal list
+ebook2pdf journal export --output lessons.md
+```
+
+Entries are unverified by default. Only `--verified` lessons appear in the
+sanitized Markdown handoff; export does not include raw sources or unresolved
+notes. The GUI has a Learning Journal tab for review, entry and export.
 
 ### `styles`
 
@@ -317,15 +345,17 @@ See `doc/MCP.md` for the configuration reference and
 
 ### `gui`
 
-Launches the GUI. PySide6 is preferred; if it is not installed, Tk is used.
-`--backend qt` requires PySide6, `--backend tk` forces Tk. The window supports
-multiple selected files/folders, an optional output directory, layout, code
-attachments, verification, optional LLM/agent passes and an agent guidance
-field. The CLI and GUI share the same pipeline.
+Launches the optional Qt GUI; install it with `uv sync --extra gui`. The
+single-document window has Convert, Fetch and Learning Journal tabs, File/Run/
+Tools/View menus, a toolbar and a dockable Activity panel. A dark theme is the
+default. The conversion tab supports multiple files/folders, output directory, layout, attachments,
+verification, optional LLM/agent passes and agent guidance. Fetch exposes a
+bounded, polite web workflow; aggressive LLM-assisted crawling remains CLI-only.
+The journal tab reviews local sanitized entries and exports verified lessons.
+The CLI and GUI share the same conversion/fetch services.
 
 The package also installs `qEbook2pdf`, a shortcut for `ebook2pdf gui`.
-Options are forwarded, so `qEbook2pdf --backend tk` works the same as
-`ebook2pdf gui --backend tk`.
+The shortcut launches the same Qt window as `ebook2pdf gui`.
 
 ### `version`
 
@@ -736,7 +766,7 @@ documentation. A source package can be built with `dpkg-buildpackage -S`.
 - Source truncations cannot be reconstructed.
 - PDF→EPUB through Calibre is convenience, not fidelity.
 - WeasyPrint has no JavaScript; attachments are the portable save mechanism.
-- The GUI is intentionally small; PySide6 is preferred, Tk is the fallback, and the CLI remains primary.
+- The optional GUI is Qt-only; the CLI remains usable without GUI dependencies.
 - Publisher-specific CSS is intentionally discarded in favour of a consistent
   book layout.
 

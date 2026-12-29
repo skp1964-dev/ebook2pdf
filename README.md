@@ -45,7 +45,7 @@ WeasyPrint.
   `debian/control`.
 - **Calibre** (`ebook-convert`) for MOBI/AZW3/DOCX/ODT/RTF/TXT/PDF inputs.
 - **Pandoc** is optional; the built-in Markdown and Calibre paths do not need it.
-- PySide6 is the preferred GUI (`uv sync --extra gui`); Tk (`python3-tk`) is the fallback.
+- PySide6 is the optional Qt GUI (`uv sync --extra gui`). The CLI does not require a GUI toolkit.
 - The optional MCP server needs `uv sync --extra mcp`; it is only required for agent-host integration.
 
 ## Install and run
@@ -56,7 +56,7 @@ mise trust
 mise install
 uv sync
 
-# Optional PySide6 GUI (otherwise Tk fallback is used)
+# Optional Qt desktop GUI
 uv sync --extra gui
 
 # Run from the checkout
@@ -93,6 +93,16 @@ ebook2pdf convert book.epub --format latex -o book.tex
 
 # Fetch a documentation site to EPUB
 ebook2pdf fetch https://docs.example.com/guide/ --format epub
+
+# Optional bounded, LLM-assisted link ranking (still respects robots.txt)
+ebook2pdf fetch https://docs.example.com/guide/ --aggressive --max-pages 120
+
+# Record and export a reviewed lesson for a future iteration
+ebook2pdf journal add --category fetch --symptom "A docs crawl missed chapters" \
+  --resolution "Used the site's rendered table of contents" \
+  --lesson "Prefer declared chapter order when it is available" --verified
+ebook2pdf journal list
+ebook2pdf journal export --output lessons.md
 
 # Inspect without rendering
 ebook2pdf inspect book.mobi
@@ -134,8 +144,9 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `doctor` | Check Python, libraries, Calibre, Pandoc, packaging tools and LLM/agent reachability. |
 | `help` | Show the main help or one command's help (`ebook2pdf help convert`). |
 | `userguide` | Show the complete guide through `$PAGER` (`--no-pager` prints it). |
-| `gui` | Launch the PySide6 GUI (Tk fallback) over the same pipeline. |
-| `qEbook2pdf` | Installed shortcut for `ebook2pdf gui`; extra options are forwarded. |
+| `gui` | Launch the optional PySide6 Qt desktop GUI. |
+| `journal` | Record, review and export sanitized local lessons. |
+| `qEbook2pdf` | Installed launcher for the Qt desktop GUI. |
 | `version` | Print version and platform details. |
 
 ### `convert` options
@@ -222,13 +233,21 @@ ebook2pdf fetch https://docs.example.com/ --format typst --max-pages 40
 ```
 
 Use `--max-pages`, `--depth` and `--delay` to bound the crawl. `--ignore-robots`
-is available for cases where you have permission to disregard robots.txt.
+is available for normal fetches where you have permission to disregard
+robots.txt. The opt-in `--aggressive` crawl stays on the starting host and path,
+honors robots.txt, keeps at least a 0.5-second request delay, and caps discovery
+at 200 pages / depth 8. If no LLM is reachable, it falls back to deterministic
+link ordering. This is separate from `--llm`, which repairs suspicious PDF
+titles.
 
-The GUI supports the same workflow: add several files or folders, choose an
-optional output folder, choose **auto** (the default) or an explicit style, and
-press **Convert all**. Every control has a hover tooltip explaining its purpose;
-the detected style is shown per book. PySide6 is preferred; use
-`--backend tk` to force Tk or `--backend qt` to require PySide6.
+The Qt GUI is a single-document window with **Convert**, **Fetch** and
+**Learning Journal** tabs, File/Run/Tools/View/Help menus, a toolbar and a
+dockable Activity panel. The GUI uses a dark theme by default. Fetch is always
+polite and bounded; the aggressive LLM crawl option is CLI-only. Journal
+entries are added intentionally, stored under `~/.local/var/ebook2pdf/`,
+sanitized before saving and limited to the newest 100. Only lessons marked
+verified are included in Markdown exports. Install the GUI with
+`uv sync --extra gui`.
 
 ## Styles
 
@@ -478,9 +497,9 @@ src/ebook2pdf/
   AGENT_GUIDE.md    packaged fallback guide
   verify.py         margin/media checks
   roundtrip.py      source vs PDF coverage
-  gui.py            backend selection (PySide6 first, Tk fallback)
-  qt_gui.py         PySide6 front end, single and batch
-  tk_gui.py         Tk front end, single and batch
+  gui.py            Qt GUI launcher
+  qt_gui.py         PySide6 SDI front end, conversion/fetch/journal tabs
+  learning.py       sanitized local learning journal and Markdown export
   styles/           ten template stylesheets
 tests/              unit, repair, render, round-trip, CLI tests
 debian/             Debian source packaging
@@ -493,7 +512,7 @@ doc/               design and testing notes
   cannot be recovered and are left untouched.
 - WeasyPrint has no JavaScript. A true one-click save button is not portable,
   which is why attachments are used.
-- The GUI is intentionally small; PySide6 is preferred, Tk is the fallback, and the CLI remains primary.
+- The optional GUI is Qt-only; the CLI remains usable without GUI dependencies.
 - Calibre’s PDF→EPUB conversion is not a layout reconstruction tool. It is a
   convenience path, not a promise of fidelity.
 

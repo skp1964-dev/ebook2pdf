@@ -10,7 +10,7 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 
 from ..model import Book
-from .common import find_asset
+from .common import BODY_ALIGNMENT_CSS, find_asset
 
 
 def write_single_html(book: Book, assets: Path, out_path: Path) -> Path:
@@ -30,8 +30,8 @@ def write_single_html(book: Book, assets: Path, out_path: Path) -> Path:
         sections.append(f"<section>{content}</section>")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(
-        "<!doctype html>\n<html>\n<head><meta charset=\"utf-8\">"
-        f"<title>{html.escape(book.title)}</title></head>\n"
+        '<!doctype html>\n<html>\n<head><meta charset="utf-8">'
+        f"<title>{html.escape(book.title)}</title><style>{BODY_ALIGNMENT_CSS}</style></head>\n"
         f"<body>{''.join(sections)}</body>\n</html>\n",
         encoding="utf-8",
         newline="",

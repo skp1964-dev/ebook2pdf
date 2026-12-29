@@ -91,10 +91,11 @@ def test_mcp_help() -> None:
     assert "MCP tools" in result.stdout
 
 
-def test_gui_backend_help() -> None:
+def test_gui_help_is_qt_only() -> None:
     result = runner.invoke(app, ["gui", "--help"])
     assert result.exit_code == 0
-    assert "--backend" in result.stdout
+    assert "PySide6" in result.stdout
+    assert "--backend" not in result.stdout
 
 
 def test_agent_help() -> None:
@@ -143,9 +144,9 @@ def test_gui_shortcut_forwards_to_gui(monkeypatch) -> None:
         seen["args"] = kwargs.get("args")
 
     monkeypatch.setattr(cli, "app", fake_app)
-    monkeypatch.setattr(cli.sys, "argv", ["qEbook2pdf", "--backend", "tk"])
+    monkeypatch.setattr(cli.sys, "argv", ["qEbook2pdf"])
     cli.gui_shortcut()
-    assert seen["args"] == ["gui", "--backend", "tk"]
+    assert seen["args"] == ["gui"]
 
 
 def test_gui_shortcut_entry_point_declared() -> None:
@@ -154,6 +155,83 @@ def test_gui_shortcut_entry_point_declared() -> None:
     project = Path(__file__).resolve().parents[1]
     data = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
     assert data["project"]["scripts"]["qEbook2pdf"] == "ebook2pdf.cli:gui_shortcut"
+
+
+def test_journal_commands_add_list_export(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("EBOOK2PDF_JOURNAL_PATH", str(tmp_path / "journal.jsonl"))
+    added = runner.invoke(
+        app,
+        [
+            "journal",
+            "add",
+            "--category",
+            "fetch",
+            "--symptom",
+            "Crawl skipped a chapter",
+            "--resolution",
+            "Used declared reading order",
+            "--lesson",
+            "Prefer a site's table of contents when available",
+            "--verified",
+        ],
+    )
+    assert added.exit_code == 0, added.stdout
+    listed = runner.invoke(app, ["journal", "list"])
+    assert listed.exit_code == 0, listed.stdout
+    assert "Crawl skipped a chapter" in listed.stdout
+    output = tmp_path / "lessons.md"
+    exported = runner.invoke(app, ["journal", "export", "--output", str(output)])
+    assert exported.exit_code == 0, exported.stdout
+    assert "Prefer a site's table of contents" in output.read_text(encoding="utf-8")
+
+
+def test_aggressive_fetch_rejects_ignore_robots(tmp_path: Path) -> None:
+    result = runner.invoke(
+        app,
+        [
+            "fetch",
+            "https://example.test/guide/",
+            "--aggressive",
+            "--ignore-robots",
+            "--output",
+            str(tmp_path / "guide.epub"),
+            "--format",
+            "epub",
+        ],
+    )
+    assert result.exit_code == 2
+    assert "always honors robots.txt" in result.output
+
+
+def test_aggressive_fetch_is_separate_from_pdf_title_llm(monkeypatch, tmp_path: Path) -> None:
+    from ebook2pdf import cli
+    from ebook2pdf.fetch import FetchOutput
+
+    captured = {}
+
+    def fake_fetch(url, output, output_format, **kwargs):
+        captured.update(kwargs)
+        captured["format"] = output_format
+        return FetchOutput(output, chapters=2)
+
+    monkeypatch.setattr(cli, "fetch_to_output", fake_fetch)
+    result = runner.invoke(
+        app,
+        [
+            "fetch",
+            "https://example.test/guide/",
+            "--format",
+            "epub",
+            "--output",
+            str(tmp_path / "guide.epub"),
+            "--aggressive",
+            "--quiet",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert captured["aggressive"] is True
+    assert captured["follow_robots"] is True
+    assert captured["options"].llm is False
 
 
 def test_auto_style_is_reported(markdown_book: Path, tmp_path: Path) -> None:

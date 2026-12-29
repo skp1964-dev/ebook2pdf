@@ -13,7 +13,7 @@ import ebooklib
 from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
 from ebooklib import epub
 
-from ..model import Book
+from ..model import Book, Chapter
 from .html import (
     ROLE_SKIP,
     chapters_from_soup,
@@ -383,6 +383,28 @@ def read_epub(
             title_tag = soup.find("title")
             if title_tag and title_tag.get_text(strip=True):
                 fallback = title_tag.get_text(" ", strip=True)
+            generated_chapter = soup.find(attrs={"data-ebook2pdf-chapter": "true"})
+            if generated_chapter is not None:
+                heading = generated_chapter.find("h1", recursive=False)
+                chapter_title = (
+                    norm_space(heading.get_text(" ", strip=True)) if heading else fallback
+                )
+                if heading is not None:
+                    heading.decompose()
+                chapter_html = generated_chapter.decode_contents().strip()
+                if chapter_title and chapter_html:
+                    book.chapters.append(
+                        Chapter(
+                            title=chapter_title,
+                            label=norm_space(
+                                str(generated_chapter.get("data-ebook2pdf-label") or "")
+                            ),
+                            html=chapter_html,
+                            source=name,
+                            include_in_toc=True,
+                        )
+                    )
+                continue
             chapters = chapters_from_soup(
                 soup,
                 fallback,
