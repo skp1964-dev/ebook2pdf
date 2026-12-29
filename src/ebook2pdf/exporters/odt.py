@@ -69,7 +69,12 @@ def _write_content_xml(book: Book, assets: AssetCollector) -> str:
 
 
 def _body_children(node, assets: AssetCollector) -> list[str]:
-    """Recursively render HTML nodes into ODT text:children elements."""
+    """Render HTML nodes into ODT text:children elements.
+
+    Each element type handles its own content directly; no recursive
+    child processing is needed since get_text() already extracts all
+    descendant text, and find_all() handles nested structures.
+    """
     if isinstance(node, str):
         return [f'<text:p>{_escape_odt(node)}</text:p>']
 
@@ -134,11 +139,6 @@ def _body_children(node, assets: AssetCollector) -> list[str]:
         text = _escape_odt(node.get_text(" ", strip=True)) if hasattr(node, "get_text") else ""
         if text:
             result.append(f'<text:p>{text}</text:p>')
-
-    # Process children recursively
-    if hasattr(node, "children"):
-        for child in node.children:
-            result.extend(_body_children(child, assets))
 
     return result
 
