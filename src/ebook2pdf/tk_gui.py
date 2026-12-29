@@ -187,6 +187,21 @@ def launch_tk_gui() -> None:
                 f"All {len(batch.items)} conversions completed.",
             )
 
+    def item_finished(item) -> None:
+        if not item.ok or item.result is None:
+            append(f"FAIL {item.source}: {item.error}")
+            return
+        result = item.result
+        detail = (
+            f"{result.render.pages} pages"
+            if result.render is not None
+            else f"{len(result.book.chapters)} chapters"
+        )
+        append(
+            f"OK {item.output} (style={result.style.value}"
+            f"{' auto' if result.style_auto else ''}, {detail}, {item.elapsed:.1f}s)"
+        )
+
     def worker(
         sources: list[Path],
         output_dir: Path | None,
@@ -212,13 +227,7 @@ def launch_tk_gui() -> None:
                 output_dir=output_dir,
                 fail_fast=False,
                 on_start=lambda index, total, source: append(f"({index}/{total}) {source}"),
-                on_finish=lambda item: append(
-                    f"OK {item.output} (style={item.result.style.value}"
-                    f"{' auto' if item.result.style_auto else ''}, "
-                    f"{item.result.render.pages} pages, {item.elapsed:.1f}s)"
-                    if item.ok and item.result is not None
-                    else f"FAIL {item.source}: {item.error}"
-                ),
+                on_finish=item_finished,
             )
         except Exception as exc:  # noqa: BLE001 - report to the GUI
             events.put(("log", f"ERROR: {exc}"))

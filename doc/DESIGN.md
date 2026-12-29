@@ -5,10 +5,10 @@
 | Field | Value |
 |-------|-------|
 | Document title | ebook2pdf Design |
-| Document version | 1.8 |
-| Application version | 0.1.0 |
+| Document version | 1.9 |
+| Application version | 0.3.0 |
 | Status | Current |
-| Last updated | 2026-12-07 |
+| Last updated | 2026-12-29 |
 | Audience | Maintainers, reviewers, agent/tool integrators |
 | Diagram notation | UML, rendered with Mermaid |
 | Version source of truth | `pyproject.toml` and `src/ebook2pdf/__init__.py` |
@@ -30,19 +30,22 @@ can be reviewed without forcing an application release.
 | 1.6 | 0.1.0 | 2026-12-07 | Publisher/style auto-detection and GUI Auto option. |
 | 1.7 | 0.1.0 | 2026-12-07 | Added Wiley, CRC Press, IOP, Leanpub and Zavora templates and detection. |
 | 1.8 | 0.1.0 | 2026-12-07 | Prune synthetic sections, source contents pages and front-matter ToC entries. |
+| 1.9 | 0.3.0 | 2026-12-29 | Format-aware PDF/EPUB/HTML/RTF/Typst/LaTeX exporters and bounded web fetching. |
 
 ---
 
 ## 2. Purpose and scope
 
 ebook2pdf converts poorly formatted ebooks and book-like HTML into clean,
-paginated, margin-safe PDFs. It targets programming and technical books that a
+paginated, margin-safe PDFs by default, and can also export EPUB, HTML, RTF,
+Typst or LaTeX. It targets programming and technical books that a
 PDF extractor or lossy converter has reduced to one paragraph per visual code
 line, `●` bullets and demoted headings.
 
 ### Goals
 
-1. Convert EPUB, PDF-derived EPUB, HTML, Markdown and Calibre-supported formats.
+1. Ingest EPUB, PDF-derived EPUB, HTML, Markdown and Calibre-supported formats;
+   export PDF, EPUB, HTML, RTF, Typst or LaTeX.
 2. Prefer deterministic transformations; use models only for narrow,
    reviewable ambiguity.
 3. Keep ingestion, repair, rendering and verification independent of the CLI,
@@ -88,6 +91,8 @@ flowchart LR
 
     subgraph Core["ebook2pdf core"]
         Pipeline["pipeline<br/>convert / convert_many"]
+        Fetch["fetch<br/>web crawl + staged assets"]
+        Export["exporters<br/>PDF / EPUB / HTML / RTF / Typst / LaTeX"]
         Ingest["ingest<br/>detect + readers"]
         Repair["ingest.repair<br/>PDF-derived repair"]
         Render["render<br/>HTML + IDs + ToC"]
@@ -113,16 +118,20 @@ flowchart LR
     User --> GUI
     Agent --> MCP
     CLI --> Pipeline
+    CLI --> Fetch
     GUI --> Pipeline
     MCP --> Pipeline
     MCP --> Verify
     MCP --> RoundTrip
+    Fetch --> Pipeline
+    Fetch --> Export
     Pipeline --> Ingest
     Ingest --> Repair
     Pipeline --> AgentPass
     AgentPass --> Skill
     AgentPass --> LLM
     Pipeline --> Render
+    Pipeline --> Export
     Render --> Attach
     Pipeline --> Verify
     Pipeline --> RoundTrip
@@ -143,9 +152,11 @@ flowchart LR
 |-------|---------|----------------|
 | Front ends | `cli.py`, `gui.py`, `qt_gui.py`, `tk_gui.py`, `mcp_server.py` | Parse human/agent intent, present progress, call the pipeline. |
 | Orchestration | `pipeline.py` | Single and batch conversion, workdir lifecycle, optional model pass, result aggregation. |
+| Web fetch | `fetch.py` | Fetch one page or crawl a bounded docs site, respecting robots.txt/crawl delay and staging images. |
 | Domain | `model.py` | `Book`, `Chapter`, `CodeBlock`, batch/result types. |
 | Ingestion | `ingest/` | Format detection, EPUB/HTML/Markdown/Calibre readers, PDF-derived repair. |
-| Rendering | `render/` | HTML preparation, ToC, CSS, WeasyPrint, attachments. |
+| PDF rendering | `render/` | PDF HTML preparation, ToC, CSS, WeasyPrint, attachments and margin verification. |
+| Output exporters | `exporters/` | Format selection and EPUB, single-file HTML, RTF, Typst and LaTeX writing; PDF remains the default pipeline. |
 | Quality | `verify.py`, `roundtrip.py` | Margin/media checks and source→PDF coverage. |
 | Intelligence | `llm.py`, `agent.py`, `skill.py` | Optional model client and skill-guided repair decisions. |
 | Operations | `diagnostics.py`, `errors.py`, `config.py` | Doctor checks, typed errors, environment/tool discovery. |
@@ -381,6 +392,7 @@ sequenceDiagram
     participant P as pipeline.convert
     participant I as ingest_book
     participant R as render_book
+    participant E as exporters.write_export
     participant W as WeasyPrint
     participant A as attachments
     participant V as verify_pdf
@@ -394,16 +406,21 @@ sequenceDiagram
     opt agent/LLM requested and reachable
         P->>P: repair ambiguous headings/labels
     end
-    P->>R: render_book(book, target, render options)
-    R->>W: HTML/CSS → PDF
-    W-->>R: PDF
-    opt attachments
-        R->>A: add code files + ZIP
-        A-->>R: annotated PDF
+    alt PDF output (default)
+        P->>R: render_book(book, target, render options)
+        R->>W: HTML/CSS → PDF
+        W-->>R: PDF
+        opt attachments
+            R->>A: add code files + ZIP
+            A-->>R: annotated PDF
+        end
+        R->>V: verify margins/media
+        V-->>R: VerifyResult
+        R-->>P: RenderResult
+    else EPUB / HTML / RTF / Typst / LaTeX
+        P->>E: write_export(book, target, format)
+        E-->>P: output artifact
     end
-    R->>V: verify margins/media
-    V-->>R: VerifyResult
-    R-->>P: RenderResult
     P->>FS: keep or remove workdir
     P-->>U: ConversionResult
 ```
@@ -495,8 +512,8 @@ heading levels from being incorrectly reconstructed.
 
 `convert_many()` runs `convert()` sequentially. It records success, failure,
 elapsed time and a target path for each item. `--output-dir` collects outputs
-and disambiguates duplicate stems with `-2`, `-3`; without it each PDF is
-written beside its source. `--fail-fast` stops at the first failure; the default
+and disambiguates duplicate stems with `-2`, `-3`; without it each selected
+format is written beside its source. `--fail-fast` stops at the first failure; the default
 continues and returns a non-zero exit status at the end.
 
 ---
@@ -856,10 +873,12 @@ When changing behavior:
 |----------------|----------------|
 | Front ends | `src/ebook2pdf/cli.py`, `gui.py`, `qt_gui.py`, `tk_gui.py`, `mcp_server.py` |
 | Orchestration | `src/ebook2pdf/pipeline.py` |
+| Web fetching | `src/ebook2pdf/fetch.py` |
 | Domain | `src/ebook2pdf/model.py` |
 | Input detection/readers | `src/ebook2pdf/ingest/` |
+| Output format selection and writers | `src/ebook2pdf/exporters/` |
 | PDF-derived repair | `src/ebook2pdf/ingest/repair.py` |
-| HTML preparation/ToC | `src/ebook2pdf/render/html.py` |
+| PDF HTML preparation/ToC and rendering | `src/ebook2pdf/render/` |
 | Styles | `src/ebook2pdf/styles/*.css` — Manning, O'Reilly, Packt, BPB, Rheinwerk, Wiley, CRC, IOP, Leanpub, Zavora |
 | Style detection | `src/ebook2pdf/style_detect.py` |
 | Attachments | `src/ebook2pdf/render/attachments.py` |

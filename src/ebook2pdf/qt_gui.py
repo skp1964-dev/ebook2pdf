@@ -288,10 +288,15 @@ class Ebook2PDFWindow(QMainWindow):
 
     def on_item_finished(self, item: BatchItem) -> None:
         if item.ok and item.result is not None:
+            detail = (
+                f"{item.result.render.pages} pages"
+                if item.result.render is not None
+                else f"{len(item.result.book.chapters)} chapters"
+            )
             self.append(
                 f"OK {item.output} (style={item.result.style.value}"
                 f"{' auto' if item.result.style_auto else ''}, "
-                f"{item.result.render.pages} pages, {item.elapsed:.1f}s)"
+                f"{detail}, {item.elapsed:.1f}s)"
             )
             for warning in item.result.warnings:
                 self.append(f"warning: {warning}")

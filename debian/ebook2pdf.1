@@ -1,6 +1,6 @@
-.TH EBOOK2PDF 1 "2026-12-07" "ebook2pdf 0.1.0" "User Commands"
+.TH EBOOK2PDF 1 "2026-12-29" "ebook2pdf 0.3.0" "User Commands"
 .SH NAME
-ebook2pdf, qEbook2pdf \- convert ebooks to clean, margin-safe PDFs
+ebook2pdf, qEbook2pdf \- convert ebooks to PDF and editable document formats
 .SH SYNOPSIS
 .B ebook2pdf
 .I command
@@ -11,10 +11,12 @@ ebook2pdf, qEbook2pdf \- convert ebooks to clean, margin-safe PDFs
 .SH DESCRIPTION
 .B ebook2pdf
 reads EPUB, PDF-derived EPUB, HTML, Markdown and other Calibre-supported
-formats and rebuilds them as paginated PDFs.  It reconstructs code blocks,
-lists, tables and headings, offers Manning, O'Reilly, Packt, BPB, Rheinwerk, Wiley, CRC, IOP,
-Leanpub and Zavora inspired layouts (auto-detected by default from publisher metadata),
-and verifies that text, images and tables remain inside the page margins.
+formats.  By default it rebuilds them as paginated, margin-checked PDFs; the
+convert command can also write EPUB, single-file HTML, RTF, Typst or LaTeX.
+It reconstructs code blocks, lists, tables and headings, offers Manning,
+O'Reilly, Packt, BPB, Rheinwerk, Wiley, CRC, IOP, Leanpub and Zavora inspired
+PDF layouts (auto-detected by default from publisher metadata), and verifies
+that PDF text, images and tables remain inside the page margins.
 .PP
 .B convert
 and
@@ -24,7 +26,13 @@ reported and the batch continues unless --fail-fast is used.
 .SH COMMANDS
 .TP
 .B convert
-Convert one or many books to PDF.
+Convert one or many books to PDF (default), EPUB, HTML, RTF, Typst or LaTeX.
+The final format can be selected with --format or inferred from a recognized
+output suffix. PDF layout and margin verification apply only to PDF output.
+.TP
+.B fetch
+Fetch one web page or crawl a bounded documentation site into any supported
+output format. The crawl respects robots.txt and crawl delays by default.
 .TP
 .B inspect
 Show metadata, chapters and extraction warnings without rendering.
@@ -48,7 +56,7 @@ Show the main help or the help for one command.
 Show the complete user guide through the system pager.
 .TP
 .B formats
-List supported input extensions.
+List supported input extensions and their handling path.
 .TP
 .B styles
 Describe the built-in layouts.
@@ -77,6 +85,10 @@ ebook2pdf convert book.epub
 ebook2pdf convert book.mobi -o book.pdf --style oreilly
 ebook2pdf convert book.epub -o book.pdf --style packt
 ebook2pdf convert book.epub -o book.pdf --style auto
+ebook2pdf convert book.epub --format rtf -o book.rtf
+ebook2pdf convert book.epub -o book.typ
+ebook2pdf convert book.epub --format latex -o book.tex
+ebook2pdf fetch https://docs.example.com/guide/ --format epub
 ebook2pdf roundtrip book.epub --min-text 0.97
 ebook2pdf agent book.epub
 ebook2pdf agent book.epub --agent-prompt "Treat short lowercase lines as code."
@@ -87,6 +99,18 @@ ebook2pdf doctor
 qEbook2pdf
 qEbook2pdf --backend tk
 .fi
+.SH OUTPUT FORMATS
+PDF is the default and is the only output that uses the page-layout templates,
+PDF attachments and margin verification. EPUB contains referenced images;
+HTML embeds images as data URLs; RTF embeds images in the document. Typst
+(.typ) and LaTeX (.tex) are editable source files. Their referenced images and
+code listings are written under a sibling <name>.assets directory. Compile
+Typst or LaTeX source with its respective compiler when a PDF is needed; the
+compiler is not required for export.
+.PP
+For convert, a recognized -o suffix selects the output format unless
+--format is supplied; if both are supplied, they must match. fetch uses
+--format (PDF by default) and does not infer a format from -o.
 .SH ENVIRONMENT
 .TP
 .B EBOOK2PDF_API_KEY, EBOOK2PDF_API_URL, EBOOK2PDF_API_MODEL

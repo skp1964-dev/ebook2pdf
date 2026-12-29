@@ -1,7 +1,8 @@
 # ebook2pdf — complete user guide
 
 ebook2pdf converts ebooks and book-like HTML into clean, paginated,
-margin-safe PDFs. It is designed for programming and technical books that
+margin-safe PDFs by default. It can also export EPUB, HTML, RTF, Typst and
+LaTeX. The PDF pipeline is designed for programming and technical books that
 were produced by a PDF extractor or a lossy ebook converter: code split into
 one paragraph per visual line, bullets represented by `●`, headings demoted
 to paragraphs, and publisher CSS that no longer makes sense.
@@ -39,7 +40,7 @@ uv run ebook2pdf --help
 From a Debian package:
 
 ```bash
-sudo dpkg -i ebook2pdf_0.1.0_all.deb
+sudo dpkg -i ebook2pdf_0.3.0_all.deb
 ebook2pdf doctor
 ```
 
@@ -67,6 +68,14 @@ ebook2pdf convert ./handbook --title "Internal Handbook"
 # Markdown with saveable code attachments
 ebook2pdf convert notes.md --attachments
 
+# Editable/source formats
+ebook2pdf convert book.epub --format rtf -o book.rtf
+ebook2pdf convert book.epub -o book.typ
+ebook2pdf convert book.epub --format latex -o book.tex
+
+# Fetch a documentation site to EPUB
+ebook2pdf fetch https://docs.example.com/guide/ --format epub
+
 # Inspect without rendering
 ebook2pdf inspect book.mobi
 
@@ -93,21 +102,25 @@ ebook2pdf userguide
 ebook2pdf convert SOURCE... [OPTIONS]
 ```
 
-Ingests one book, rebuilds its structure, renders a PDF and verifies the
-result.
+Ingests one book and rebuilds its structure. It writes PDF by default; use
+`--format` or a recognized output suffix to select another final format. The
+PDF output is paginated and verified by default. Other formats are exported
+without PDF page rendering or margin verification.
 
-Each stage — ingest, style detection, HTML build, layout, PDF write,
-attachments and verification — prints a progress line with its duration
-while the conversion runs. `-q, --quiet` suppresses those lines.
+Conversion stages print progress with their duration. PDF output runs the HTML,
+layout, render, optional attachment and verification stages; non-PDF output
+runs the shared ingest steps followed by its format exporter. `-q, --quiet`
+suppresses progress lines.
 
 Options:
 
 | Option | Meaning |
 |--------|---------|
-| `-o, --output PATH` | Destination PDF. Single input only. Default: input stem + `.pdf`. |
+| `-o, --output PATH` | Destination file. Single input only. A recognized suffix selects the format; otherwise the default is input stem + `.pdf`. |
 | `-O, --output-dir PATH` | Directory for batch outputs (or one input's named output). |
 | `--fail-fast` | Stop a batch at the first failure. |
 | `-q, --quiet` | Suppress per-stage progress lines; results still print. |
+| `--format, --output-format FORMAT` | `pdf` (default), `epub`, `html`, `rtf`, `typst` or `latex`. Also accepts `typ`/`tex`; a recognized `-o` suffix can select the format. |
 | `-s, --style auto|manning|oreilly|packt|bpb|rheinwerk|wiley|crc|iop|leanpub|zavora` | Page layout. Default: `auto`. |
 | `--page-size A4|Letter|Legal` | Paper size. Default: `A4`. |
 | `--toc-depth 1..3` | Contents depth. Default: `2`. |
@@ -116,7 +129,7 @@ Options:
 | `--strict` | Exit non-zero on a verification issue. |
 | `--keep-work` | Keep intermediate HTML and assets. |
 | `--work-dir PATH` | Explicit intermediate directory. |
-| `-f, --force` | Overwrite an existing output. |
+| `-f, --force` | Overwrite an existing output file. |
 | `--title TEXT` | Override the book title (single input only). |
 | `--author TEXT` | Override the author (single input only). |
 | `--cover PATH` | Explicit cover image (single input only). |
@@ -136,7 +149,29 @@ ebook2pdf convert book.epub --attachments --keep-work
 ebook2pdf convert book.epub --llm --strict
 ebook2pdf convert a.epub b.mobi c.md -O out/
 ebook2pdf convert ./books/*.epub -O out/ --fail-fast
+ebook2pdf convert book.epub --format typst -o book.typ
+ebook2pdf convert book.epub --format epub -O out/
 ```
+
+#### Output formats
+
+PDF remains the default. If both `--format` and a recognized output suffix are
+given, they must agree. The suffixes `.typ`/`.typst` and `.tex` select Typst
+and LaTeX respectively.
+
+| Format | Output behavior |
+|--------|-----------------|
+| PDF | Paginated output with the selected template, optional code attachments and margin verification. |
+| EPUB | EPUB package containing referenced images. |
+| HTML | One HTML document with referenced images embedded as data URLs. |
+| RTF | Standalone editable RTF with images embedded. |
+| Typst | Editable `.typ` source; referenced images and code listings are copied into a sibling `<name>.assets/` directory. |
+| LaTeX | Editable `.tex` source; referenced images and code listings are copied into a sibling `<name>.assets/` directory. |
+
+The layout templates, page size, PDF attachments and margin verification are
+PDF-rendering features. Typst and LaTeX exports are source files; compile them
+with the matching compiler if you need a PDF. Compilers are not needed to
+export the source.
 
 ### `agent`
 
@@ -154,9 +189,9 @@ ambiguous headings and unknown code labels. It is equivalent to
 
 `convert` and `agent` accept more than one input. They are processed one by
 one; each result is reported and the batch continues after a failure unless
-`--fail-fast` is used. Use `--output-dir` to collect the PDFs in one place;
-otherwise each PDF is written beside its source. `--output`, `--title`,
-`--author`, `--cover` and `--work-dir` remain single-book options.
+`--fail-fast` is used. Use `--output-dir` to collect the selected output files
+in one place; otherwise each output is written beside its source. `--output`,
+`--title`, `--author`, `--cover` and `--work-dir` remain single-book options.
 
 The exit status is non-zero if any item failed. The GUI exposes the same
 workflow with a multi-select input list and **Convert all**.
@@ -203,8 +238,31 @@ non-zero when either threshold is not met.
 
 ### `formats`
 
-Lists supported extensions and whether they are native, Markdown, HTML or
-Calibre paths.
+Lists supported **input** extensions and whether they use native, Markdown,
+HTML or Calibre handling. See [Output formats](#output-formats) for final
+conversion formats.
+
+### `fetch`
+
+```text
+ebook2pdf fetch URL [OPTIONS]
+```
+
+Fetches one web page or crawls a bounded documentation site and writes PDF by
+default. `--format`/`-f` selects `pdf`, `epub`, `html`, `rtf`, `typst` or
+`latex`; `-o` selects the destination file. Unlike `convert`, `fetch` uses the
+explicit format option (PDF by default) rather than inferring the format from
+the output suffix.
+
+```bash
+ebook2pdf fetch https://docs.example.com/guide/ --format epub
+ebook2pdf fetch https://example.com/article.html -f rtf -o article.rtf
+ebook2pdf fetch https://docs.example.com/ --format typst --max-pages 40 --depth 2
+```
+
+The site crawl respects robots.txt and the site's crawl delay by default.
+Use `--max-pages`, `--depth` and `--delay` to bound the crawl. `--ignore-robots`
+is available for cases where you have permission to disregard robots.txt.
 
 ### `styles`
 

@@ -5,10 +5,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import httpx
 from bs4 import BeautifulSoup, Tag
 
 from ..model import Book, Chapter
+from ..net import PoliteClient
 from .assets import rewrite_images
 from .text import clean_heading, heading_label, norm_space
 
@@ -438,12 +438,11 @@ def read_html(
 ) -> Book:
     workdir.mkdir(parents=True, exist_ok=True)
     if isinstance(source, str) and source.startswith(("http://", "https://")):
-        with httpx.Client(follow_redirects=True, timeout=30) as client:
-            response = client.get(source)
-            response.raise_for_status()
+        with PoliteClient() as polite:
+            response = polite.get(source)
             soup = BeautifulSoup(response.text, "lxml")
             assets_dir = workdir / "assets"
-            rewrite_images(soup, Path("."), assets_dir, page_url=source, client=client)
+            rewrite_images(soup, Path("."), assets_dir, page_url=source, client=polite.http)
             fallback = title or norm_space(
                 (soup.find("title").get_text() if soup.find("title") else "")
                 or source.rstrip("/").rsplit("/", 1)[-1]

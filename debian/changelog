@@ -1,3 +1,15 @@
+ebook2pdf (0.3.0) unstable; urgency=medium
+
+  * Add format-aware conversion outputs: EPUB, HTML, RTF, Typst and LaTeX,
+    retaining PDF as the default.
+  * Reuse the EPUB and HTML exporters for web-page and documentation-site
+    fetching; stage remote images and respect robots.txt/crawl delays.
+  * Add editable Typst and LaTeX source exports with sidecar assets, and
+    standalone RTF output with embedded images.
+  * Expand output-format CLI coverage, documentation and export validation.
+
+ -- ebook2pdf contributors <ebook2pdf@example.invalid>  Tue, 29 Dec 2026 11:00:00 +0000
+
 ebook2pdf (0.2.1) unstable; urgency=medium
 
   * Add -v/--version to the top-level CLI.

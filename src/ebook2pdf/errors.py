@@ -25,3 +25,11 @@ class RenderError(Ebook2PDFError):
 
 class VerificationError(Ebook2PDFError):
     """The generated PDF failed the layout checks."""
+
+
+class FetchError(Ebook2PDFError):
+    """A web document could not be downloaded or parsed."""
+
+
+class RobotsDisallowedError(FetchError):
+    """robots.txt forbids fetching the requested URL."""

@@ -30,6 +30,8 @@ class ProgressEvent:
 ProgressCallback = Callable[[ProgressEvent], None]
 
 # Stage names emitted by the pipeline and the renderer.
+STAGE_FETCH = "fetch"
+STAGE_EXPORT = "export"
 STAGE_INGEST = "ingest"
 STAGE_STYLE = "style"
 STAGE_LLM = "llm"

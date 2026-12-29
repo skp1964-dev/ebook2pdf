@@ -47,7 +47,8 @@ def rewrite_images(
             img.decompose()
             continue
         target: Path | None = None
-        if src.startswith(("http://", "https://")):
+        is_http_page = page_url is not None and urlparse(page_url).scheme in {"http", "https"}
+        if src.startswith(("http://", "https://")) or is_http_page:
             if page_url and client is not None:
                 url = urljoin(page_url, src)
                 try:

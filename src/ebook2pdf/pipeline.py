@@ -11,11 +11,13 @@ from pathlib import Path
 
 from .config import Engine, PageSize, Style
 from .errors import Ebook2PDFError, VerificationError
+from .exporters import OutputFormat, resolve_output_format, write_export
 from .ingest import ingest_book
 from .llm import LLMClient, normalize_book_titles
 from .model import Book
 from .progress import (
     STAGE_AGENT,
+    STAGE_EXPORT,
     STAGE_INGEST,
     STAGE_LAYOUT_FIX,
     STAGE_LLM,
@@ -29,6 +31,7 @@ from .style_detect import detect_style
 
 @dataclass(slots=True)
 class ConvertOptions:
+    output_format: OutputFormat | str | None = None
     style: Style | None = None
     page_size: PageSize = PageSize.A4
     toc_depth: int = 2
@@ -50,14 +53,22 @@ class ConvertOptions:
 
 @dataclass(slots=True)
 class ConversionResult:
-    pdf: Path
+    output: Path
+    output_format: OutputFormat
     book: Book
-    render: RenderResult
+    render: RenderResult | None
     workdir: Path
     style: Style = Style.MANNING
     style_auto: bool = False
     elapsed: float = 0.0
     warnings: list[str] = field(default_factory=list)
+
+    @property
+    def pdf(self) -> Path:
+        """Backward-compatible PDF path; use ``output`` for other formats."""
+        if self.output_format is not OutputFormat.PDF:
+            raise AttributeError("This conversion produced a non-PDF output; use result.output.")
+        return self.output
 
 
 @dataclass(slots=True)
@@ -88,16 +99,23 @@ class BatchResult:
         return bool(self.items) and not self.failures
 
 
-def output_for(source: Path | str, output: Path | None) -> Path:
+def output_for(
+    source: Path | str,
+    output: Path | None,
+    output_format: OutputFormat | str | None = None,
+) -> Path:
+    fmt = resolve_output_format(output, output_format)
     if output is not None:
+        if not output.suffix and output_format is not None:
+            return output.with_suffix(fmt.suffix)
         return output
     if isinstance(source, str) and source.startswith(("http://", "https://")):
         name = source.rstrip("/").rsplit("/", 1)[-1] or "book"
-        return Path.cwd() / (Path(name).stem + ".pdf")
+        return Path.cwd() / (Path(name).stem + fmt.suffix)
     path = Path(source)
     if path.is_dir():
-        return path.with_name(path.name + ".pdf")
-    return path.with_suffix(".pdf")
+        return path.with_name(path.name + fmt.suffix)
+    return path.with_suffix(fmt.suffix)
 
 
 def _make_workdir(source: Path | str, options: ConvertOptions, output: Path) -> Path:
@@ -121,15 +139,21 @@ def _source_stem(source: Path | str) -> str:
     return path.stem if path.suffix else path.name
 
 
-def _batch_target(source: Path | str, output_dir: Path | None, used: set[Path]) -> Path:
+def _batch_target(
+    source: Path | str,
+    output_dir: Path | None,
+    used: set[Path],
+    output_format: OutputFormat | str | None,
+) -> Path:
     if output_dir is None:
-        target = output_for(source, None)
+        target = output_for(source, None, output_format)
     else:
         stem = _source_stem(source)
-        target = output_dir / f"{stem}.pdf"
+        fmt = resolve_output_format(None, output_format)
+        target = output_dir / f"{stem}{fmt.suffix}"
         n = 2
         while target in used:
-            target = output_dir / f"{stem}-{n}.pdf"
+            target = output_dir / f"{stem}-{n}{fmt.suffix}"
             n += 1
     used.add(target)
     return target
@@ -156,7 +180,7 @@ def convert_many(
     for index, source in enumerate(sources, start=1):
         if on_start:
             on_start(index, total, source)
-        target = _batch_target(source, output_dir, used)
+        target = _batch_target(source, output_dir, used, options.output_format)
         item = BatchItem(source=source, output=target, ok=False)
         began = time.monotonic()
         try:
@@ -191,7 +215,8 @@ def convert(
         if not source_path.exists():
             raise Ebook2PDFError(f"Input does not exist: {source_path}")
 
-    target = output_for(source, output)
+    output_format = resolve_output_format(output, options.output_format)
+    target = output_for(source, output, output_format)
     if target.exists() and not options.force:
         raise Ebook2PDFError(
             f"Output already exists: {target} (pass --force or force=true to overwrite)"
@@ -289,20 +314,33 @@ def convert(
                 elapsed=time.monotonic() - llm_began,
             )
 
-        render_options = RenderOptions(
-            style=resolved_style,
-            page_size=options.page_size,
-            toc_depth=options.toc_depth,
-            attachments=options.attachments,
-            verify=options.verify,
-            strict=options.strict,
-            defer_strict=options.agent,
-        )
-        render = render_book(book, target, render_options, progress=progress)
+        render: RenderResult | None = None
+        if output_format is OutputFormat.PDF:
+            render_options = RenderOptions(
+                style=resolved_style,
+                page_size=options.page_size,
+                toc_depth=options.toc_depth,
+                attachments=options.attachments,
+                verify=options.verify,
+                strict=options.strict,
+                defer_strict=options.agent,
+            )
+            render = render_book(book, target, render_options, progress=progress)
+        else:
+            emit(progress, STAGE_EXPORT, detail=f"writing {output_format.value}", started=True)
+            export_began = time.monotonic()
+            write_export(book, target, output_format, assets_dir=workdir)
+            emit(
+                progress,
+                STAGE_EXPORT,
+                detail=output_format.value,
+                elapsed=time.monotonic() - export_began,
+            )
 
-        verification = render.verification
+        verification = render.verification if render is not None else None
         if (
-            options.agent
+            output_format is OutputFormat.PDF
+            and options.agent
             and verification is not None
             and (verification.media_out or verification.equation_issues)
         ):
@@ -360,11 +398,17 @@ def convert(
                 elapsed=time.monotonic() - fix_began,
             )
 
-        if options.strict and render.verification is not None and not render.verification.ok:
+        if (
+            options.strict
+            and render is not None
+            and render.verification is not None
+            and not render.verification.ok
+        ):
             raise VerificationError(render.verification.summary())
 
         return ConversionResult(
-            pdf=target,
+            output=target,
+            output_format=output_format,
             book=book,
             render=render,
             workdir=workdir,

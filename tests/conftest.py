@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import http.server
+import threading
 from pathlib import Path
 
 import pytest
@@ -114,3 +116,114 @@ pip install ebook2pdf
         encoding="utf-8",
     )
     return path
+
+@pytest.fixture
+def web_site(tmp_path: Path) -> dict:
+    """A minimal mdBook-style website served on localhost for fetch tests.
+
+    Serves:
+      - /         : index with nav links to ch1, ch2, article
+      - /ch1      : Chapter 1
+      - /ch2      : Chapter 2
+      - /article  : a standalone article
+      - /pic.png  : a small PNG image
+    """
+    # Build simple HTML pages
+    index_html = """<!doctype html>
+<html><head><meta charset="utf-8"><title>Test Book</title></head>
+<body>
+<h1>Contents</h1>
+<nav>
+  <a href="/ch1">Chapter 1</a> |
+  <a href="/ch2">Chapter 2</a> |
+  <a href="/article">Article</a>
+</nav>
+<h2>Welcome</h2>
+<p>This is a test documentation site.</p>
+</body></html>"""
+
+    ch1_html = """<!doctype html>
+<html><head><meta charset="utf-8"><title>Chapter 1</title></head>
+<body>
+<h1>Chapter 1: Introduction</h1>
+<p>This is chapter 1 content.</p>
+<p>Some text with <strong>formatting</strong>.</p>
+<p><img src="/pic.png" alt="Test image"></p>
+</body></html>"""
+
+    ch2_html = """<!doctype html>
+<html><head><meta charset="utf-8"><title>Chapter 2</title></head>
+<body>
+<h1>Chapter 2: Advanced</h1>
+<p>This is chapter 2 content.</p>
+<p>More advanced topics.</p>
+</body></html>"""
+
+    article_html = """<!doctype html>
+<html><head><meta charset="utf-8"><title>Article</title></head>
+<body>
+<h1>Standalone Article</h1>
+<p>This is a standalone article with a lone h1 and no internal links.</p>
+<p>It should be detected as a single-page.</p>
+</body></html>"""
+
+    # Create a small PNG image
+    from PIL import Image
+    img = Image.new("RGB", (100, 100), (32, 80, 120))
+    img_path = tmp_path / "pic.png"
+    img.save(img_path)
+
+    # Set up a simple HTTP server
+    handler_class = http.server.BaseHTTPRequestHandler
+
+    class QuietHandler(handler_class):
+        def log_message(self, format, *args):
+            pass  # suppress log output
+
+    class IndexHandler(QuietHandler):
+        def do_GET(self):
+            if self.path == "/":
+                self.send_response(200)
+                self.send_header("Content-type", "text/html")
+                self.end_headers()
+                self.wfile.write(index_html.encode())
+            elif self.path == "/ch1":
+                self.send_response(200)
+                self.send_header("Content-type", "text/html")
+                self.end_headers()
+                self.wfile.write(ch1_html.encode())
+            elif self.path == "/ch2":
+                self.send_response(200)
+                self.send_header("Content-type", "text/html")
+                self.end_headers()
+                self.wfile.write(ch2_html.encode())
+            elif self.path == "/article":
+                self.send_response(200)
+                self.send_header("Content-type", "text/html")
+                self.end_headers()
+                self.wfile.write(article_html.encode())
+            elif self.path == "/pic.png":
+                self.send_response(200)
+                self.send_header("Content-type", "image/png")
+                self.end_headers()
+                self.wfile.write(img_path.read_bytes())
+            else:
+                self.send_response(404)
+                self.end_headers()
+            return
+
+    def run_server():
+        server = http.server.HTTPServer(("127.0.0.1", 0), IndexHandler)
+        return server
+
+    server = run_server()
+    port = server.server_address[1]
+
+    # Run server in a thread
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    yield {"server": server, "port": port, "base": f"http://127.0.0.1:{port}"}
+
+    server.shutdown()
+    server.server_close()

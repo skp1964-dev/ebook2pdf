@@ -25,6 +25,8 @@ from . import __version__
 from .config import STYLE_NAMES, PageSize, Style
 from .diagnostics import checks, formats, style_summary, version_info
 from .errors import Ebook2PDFError
+from .exporters import OutputFormat, parse_output_format, write_export
+from .fetch import fetch_book, fetch_to_pdf
 from .ingest import detect_source
 from .pipeline import BatchItem, ConvertOptions, convert, convert_many, inspect_source, output_for
 from .progress import ProgressCallback, ProgressEvent
@@ -45,6 +47,7 @@ app = typer.Typer(
         "manning, oreilly, packt, bpb or rheinwerk to override it.\n\n"
         "Examples:\n"
         "  [bold]ebook2pdf convert book.epub[/bold]\n"
+        "  [bold]ebook2pdf fetch https://docs.example.com/guide/[/bold]\n"
         "  [bold]ebook2pdf convert book.epub -o book.pdf --style packt --attachments[/bold]\n"
         "  [bold]ebook2pdf inspect book.mobi[/bold]\n"
         "  [bold]ebook2pdf roundtrip book.epub --min-text 0.97[/bold]\n"
@@ -131,6 +134,7 @@ def _run_conversion(
     keep_work: bool,
     work_dir: Path | None,
     force: bool,
+    output_format: str | None,
     title: str,
     author: str,
     cover: Path | None,
@@ -166,6 +170,10 @@ def _run_conversion(
     if prompt:
         agent = True
 
+    try:
+        resolved_output_format = parse_output_format(output_format)
+    except Ebook2PDFError as exc:
+        _fail(str(exc))
     options = ConvertOptions(
         style=_style(style),
         page_size=_page_size(page_size),
@@ -182,6 +190,7 @@ def _run_conversion(
         llm=llm,
         agent=agent,
         agent_prompt=prompt,
+        output_format=resolved_output_format,
     )
 
     progress = _stage_report(quiet)
@@ -190,25 +199,31 @@ def _run_conversion(
         source = sources[0]
         target = output
         if target is None and output_dir is not None:
-            target = output_dir / output_for(source, None).name
+            target = output_dir / output_for(source, None, options.output_format).name
         try:
             result = convert(source, target, options, progress=progress)
         except Ebook2PDFError as exc:
             _fail(str(exc))
-        console.print(f"[bold green]PDF written:[/bold green] {result.pdf}")
-        style_note = " (auto-detected)" if result.style_auto else ""
-        console.print(
-            f"  style: {result.style.value}{style_note} · {result.render.pages} pages · "
-            f"{result.render.toc_entries} ToC entries · "
-            f"{len(result.render.code_blocks)} code blocks · {result.elapsed:.1f}s"
-        )
-        if result.style_auto:
-            console.print(f"  [dim]override: --style {STYLE_NAMES}[/dim]")
+        if result.render is not None:
+            console.print(f"[bold green]PDF written:[/bold green] {result.output}")
+            style_note = " (auto-detected)" if result.style_auto else ""
+            console.print(
+                f"  style: {result.style.value}{style_note} · {result.render.pages} pages · "
+                f"{result.render.toc_entries} ToC entries · "
+                f"{len(result.render.code_blocks)} code blocks · {result.elapsed:.1f}s"
+            )
+            if result.style_auto:
+                console.print(f"  [dim]override: --style {STYLE_NAMES}[/dim]")
+        else:
+            console.print(
+                f"[bold green]{result.output_format.value.upper()} written:[/bold green] "
+                f"{result.output} ({len(result.book.chapters)} chapters, {result.elapsed:.1f}s)"
+            )
         if result.workdir.exists() and (keep_work or work_dir):
             console.print(f"  work directory: {result.workdir}")
         for warning in result.warnings:
             console.print(f"  [yellow]warning:[/yellow] {warning}")
-        if result.render.verification is not None:
+        if result.render is not None and result.render.verification is not None:
             console.print(result.render.verification.summary())
         return
 
@@ -217,11 +232,16 @@ def _run_conversion(
 
     def on_finish(item: BatchItem) -> None:
         if item.ok and item.result is not None:
+            detail = (
+                f"{item.result.render.pages} pages"
+                if item.result.render is not None
+                else f"{len(item.result.book.chapters)} chapters"
+            )
             console.print(
                 f"  [green]OK[/green] {item.output} "
                 f"(style={item.result.style.value}"
                 f"{' auto' if item.result.style_auto else ''}, "
-                f"{item.result.render.pages} pages, {item.elapsed:.1f}s)"
+                f"{detail}, {item.elapsed:.1f}s)"
             )
             for warning in item.result.warnings:
                 console.print(f"  [yellow]warning:[/yellow] {warning}")
@@ -244,7 +264,11 @@ def _run_conversion(
     table.add_column("Pages", justify="right")
     table.add_column("Time", justify="right")
     for index, item in enumerate(batch.items, start=1):
-        pages = str(item.result.render.pages) if item.result else "-"
+        pages = (
+            str(item.result.render.pages)
+            if item.result is not None and item.result.render is not None
+            else "-"
+        )
         status = "OK" if item.ok else f"FAIL: {item.error[:80]}"
         table.add_row(str(index), item.source, status, pages, f"{item.elapsed:.1f}s")
     console.print(table)
@@ -267,7 +291,10 @@ def convert_command(
         ..., help="One or more inputs: files, HTML directories, or http(s) URLs."
     ),
     output: Path | None = typer.Option(
-        None, "--output", "-o", help="Destination PDF (single input only)."
+        None,
+        "--output",
+        "-o",
+        help="Destination file (single input only); format follows its suffix or --format.",
     ),
     output_dir: Path | None = typer.Option(
         None,
@@ -283,6 +310,15 @@ def convert_command(
         "--quiet",
         "-q",
         help="Suppress per-stage progress lines; results and warnings still print.",
+    ),
+    output_format: str | None = typer.Option(
+        None,
+        "--format",
+        "--output-format",
+        help=(
+            "Final output: pdf (default), epub, html, rtf, typst or latex. "
+            "Also inferred from -o suffix."
+        ),
     ),
     style: str = typer.Option(
         "auto",
@@ -303,7 +339,7 @@ def convert_command(
     work_dir: Path | None = typer.Option(
         None, "--work-dir", help="Explicit intermediate directory (single input only)."
     ),
-    force: bool = typer.Option(False, "--force", "-f", help="Overwrite existing PDFs."),
+    force: bool = typer.Option(False, "--force", "-f", help="Overwrite an existing output file."),
     title: str = typer.Option("", "--title", help="Override the title (single input only)."),
     author: str = typer.Option("", "--author", help="Override the author (single input only)."),
     cover: Path | None = typer.Option(None, "--cover", help="Explicit cover (single input only)."),
@@ -328,15 +364,14 @@ def convert_command(
         help="Read extra agent guidance/feedback from a file; implies --agent.",
     ),
 ) -> None:
-    """Convert one or many books to PDF.
+    """Convert one or many books to PDF or an editable output format.
 
     Batch mode converts each input sequentially.  Without --output-dir, each
-    PDF is written beside its source; with --output-dir, all PDFs are written
-    there.  --output, --title, --author, --cover and --work-dir are
+    selected output is written beside its source; with --output-dir, outputs
+    are written there.  --output, --title, --author, --cover and --work-dir are
     single-book options.
 
-    Each stage (ingest, style, HTML build, layout, PDF write, attachments,
-    verification) prints a progress line with its duration; --quiet
+    Each stage prints a progress line with its duration; --quiet
     suppresses those lines.
 
     Examples:
@@ -344,6 +379,8 @@ def convert_command(
       ebook2pdf convert a.epub b.epub c.mobi -O out/
       ebook2pdf convert ./books/*.epub -O out/ --fail-fast
       ebook2pdf convert book.epub -o book.pdf --style oreilly
+      ebook2pdf convert book.epub --format typst -o book.typ
+      ebook2pdf convert book.epub --format latex -o book.tex
       ebook2pdf convert book.epub --attachments --keep-work
     """
     _run_conversion(
@@ -359,6 +396,7 @@ def convert_command(
         keep_work=keep_work,
         work_dir=work_dir,
         force=force,
+        output_format=output_format,
         title=title,
         author=author,
         cover=cover,
@@ -369,6 +407,107 @@ def convert_command(
         fail_fast=fail_fast,
         quiet=quiet,
     )
+
+
+def _fetch_default_target(url: str, fmt: str) -> Path:
+    name = url.rstrip("/").rsplit("/", 1)[-1] or "book"
+    stem = Path(name).stem or "book"
+    output_format = parse_output_format(fmt)
+    if output_format is None:
+        raise typer.BadParameter("format is required")
+    return Path.cwd() / (stem + output_format.suffix)
+
+
+@_command("fetch")
+def fetch_command(
+    url: str = typer.Argument(..., help="Web page, docs site, or online book URL to download."),
+    output: Path | None = typer.Option(
+        None, "--output", "-o", help="Destination file (default: derived from the URL)."
+    ),
+    fmt: str = typer.Option(
+        "pdf",
+        "--format",
+        "-f",
+        help="Output format: pdf (default), epub, html, rtf, typst or latex.",
+    ),
+    max_pages: int = typer.Option(
+        80, "--max-pages", min=1, help="Cap on pages walked from a docs site."
+    ),
+    depth: int = typer.Option(4, "--depth", min=0, help="Link-walk depth below the start page."),
+    delay: float = typer.Option(
+        0.5, "--delay", min=0.0, help="Base seconds between requests to one host."
+    ),
+    title: str = typer.Option("", "--title", help="Override the book title."),
+    author: str = typer.Option("", "--author", help="Override the book author."),
+    llm: bool = typer.Option(
+        False,
+        "--llm/--no-llm",
+        help="Use an available model to repair suspicious titles (PDF format).",
+    ),
+    ignore_robots: bool = typer.Option(
+        False, "--ignore-robots", help="Do not consult robots.txt (use with care)."
+    ),
+    force: bool = typer.Option(False, "--force", help="Overwrite the destination if it exists."),
+    quiet: bool = typer.Option(False, "--quiet", "-q", help="Suppress per-stage progress lines."),
+) -> None:
+    """Download a web document -- page, docs site or online book -- to a file.
+
+    A single URL becomes a one-chapter book.  A docs site is walked
+    breadth-first (respecting robots.txt and the site's crawl-delay), using
+    the framework's declared reading order when it declares one. PDF, EPUB,
+    HTML, RTF, Typst and LaTeX use the same final-output writers as convert.
+
+    Examples:
+      ebook2pdf fetch https://docs.example.com/guide/
+      ebook2pdf fetch https://example.com/article.html -f epub
+      ebook2pdf fetch https://docs.example.com/ -o book.pdf --max-pages 40
+      ebook2pdf fetch https://example.com/post --depth 1 --title "My Post"
+    """
+    output_format = parse_output_format(fmt)
+    if output_format is None:
+        raise typer.BadParameter("format must be one of: pdf, epub, html, rtf, typst, latex")
+    target = output or _fetch_default_target(url, output_format.value)
+    if target.exists() and not force:
+        _fail(f"Output already exists: {target} (pass --force to overwrite)")
+    on_progress = _stage_report(quiet)
+    try:
+        if output_format is OutputFormat.PDF:
+            options = ConvertOptions(style=_style("auto"), llm=llm, force=force)
+            result = fetch_to_pdf(
+                url,
+                target,
+                options,
+                title=title or None,
+                author=author or None,
+                max_pages=max_pages,
+                depth=depth,
+                delay=delay,
+                follow_robots=not ignore_robots,
+                on_progress=on_progress,
+            )
+            console.print(
+                f"[bold green]Wrote[/bold green] {result.output} "
+                f"({len(result.book.chapters)} chapters, "
+                f"{result.render.pages if result.render is not None else 0} pages)"
+            )
+            return
+        book, assets = fetch_book(
+            url,
+            title=title or None,
+            author=author or None,
+            max_pages=max_pages,
+            depth=depth,
+            delay=delay,
+            follow_robots=not ignore_robots,
+            on_progress=on_progress,
+        )
+        try:
+            write_export(book, target, output_format, assets_dir=assets)
+        finally:
+            shutil.rmtree(assets, ignore_errors=True)
+        console.print(f"[bold green]Wrote[/bold green] {target} ({len(book.chapters)} chapters)")
+    except Ebook2PDFError as exc:
+        _fail(str(exc))
 
 
 @_command("inspect")
@@ -580,6 +719,12 @@ def agent_command(
     keep_work: bool = typer.Option(False, "--keep-work"),
     work_dir: Path | None = typer.Option(None, "--work-dir"),
     force: bool = typer.Option(False, "--force", "-f"),
+    output_format: str | None = typer.Option(
+        None,
+        "--format",
+        "--output-format",
+        help="Final output: pdf (default), epub, html, rtf, typst or latex.",
+    ),
     title: str = typer.Option("", "--title"),
     author: str = typer.Option("", "--author"),
     cover: Path | None = typer.Option(None, "--cover"),
@@ -613,6 +758,7 @@ def agent_command(
         keep_work=keep_work,
         work_dir=work_dir,
         force=force,
+        output_format=output_format,
         title=title,
         author=author,
         cover=cover,

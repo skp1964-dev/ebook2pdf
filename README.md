@@ -14,10 +14,11 @@ WeasyPrint.
 - **Layouts:** Manning “in Action” inspired (fallback default), O’Reilly
   Programming, Packt, BPB, Rheinwerk, Wiley, CRC Press, IOP Publishing, Leanpub
   and Zavora inspired. All are unbranded.
-- **Output:** A4/Letter/Legal PDF with a cover, title page, linked table of
-  contents with real page numbers, running footers, code panels, tables and
-  notes. Source title pages, source contents pages and synthetic “Section N”
-  placeholders are not copied into the generated contents.
+- **Output:** PDF by default, with A4/Letter/Legal page layouts, a cover,
+  linked contents, running footers, code panels, tables and notes. You can
+  also export EPUB, single-file HTML, RTF, editable Typst (`.typ`) or editable
+  LaTeX (`.tex`). PDF-only layout verification and attachments are not applied
+  to source/document exports.
 - **Figures:** publisher figures and images are capped to the text width,
   keep their aspect ratio and are centred; oversized media is reported by page.
 - **Equations:** display equations are centred and their numbers are justified
@@ -85,6 +86,14 @@ ebook2pdf convert ./handbook --title "Internal Handbook" --toc-depth 3
 # Markdown with saveable code attachments
 ebook2pdf convert notes.md --attachments
 
+# Editable/source outputs (also inferred from a recognized -o suffix)
+ebook2pdf convert book.epub --format rtf -o book.rtf
+ebook2pdf convert book.epub -o book.typ
+ebook2pdf convert book.epub --format latex -o book.tex
+
+# Fetch a documentation site to EPUB
+ebook2pdf fetch https://docs.example.com/guide/ --format epub
+
 # Inspect without rendering
 ebook2pdf inspect book.mobi
 
@@ -117,6 +126,7 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `inspect` | Show format, metadata, chapters and extraction warnings without rendering. |
 | `verify` | Re-check a generated PDF against explicit margins. |
 | `roundtrip` | Convert, then compare source text/code with the PDF-extracted text. |
+| `fetch` | Fetch a web page or documentation site to any supported output format. |
 | `formats` | List supported extensions and their handling path. |
 | `styles` | Describe every built-in layout. |
 | `agent` | Convert with the optional repair agent; loads the `ebook2pdf` skill from `~/.config/opencode/skills/ebook2pdf/`. |
@@ -132,10 +142,11 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 
 | Option | Meaning |
 |--------|---------|
-| `-o, --output` | Destination PDF for a single input (default: input stem + `.pdf`). |
+| `-o, --output` | Destination file for one input. Its suffix selects the format when recognized; otherwise PDF is the default. |
 | `-O, --output-dir` | Directory for batch outputs, or one input's named output. |
 | `--fail-fast` | Stop a batch at the first failure. |
 | `-s, --style` | `auto` (default) or any template: `manning`, `oreilly`, `packt`, `bpb`, `rheinwerk`, `wiley`, `crc`, `iop`, `leanpub`, `zavora`. |
+| `--format, --output-format` | `pdf` (default), `epub`, `html`, `rtf`, `typst`, or `latex`; can be inferred from `-o`. |
 | `--page-size` | `A4` (default), `Letter`, `Legal`. |
 | `--toc-depth` | 1–3; level 2 is the default. |
 | `--attachments` | Embed each code panel as a file plus `code_examples.zip`. |
@@ -143,7 +154,7 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `--strict` | Exit non-zero if verification finds a layout problem. |
 | `--keep-work` | Keep the intermediate `book.html` and assets. |
 | `--work-dir` | Use a specific intermediate directory. |
-| `-f, --force` | Overwrite an existing PDF. |
+| `-f, --force` | Overwrite an existing output file. |
 | `--title`, `--author`, `--cover` | Override metadata/cover (single input only). |
 | `--llm/--no-llm` | Enable optional model-assisted heading repair. |
 | `--agent/--no-agent` | Enable the repair agent; loads the `ebook2pdf` skill guide. |
@@ -174,9 +185,44 @@ ebook2pdf convert first.epub second.mobi third.md -O converted/
 ```
 
 Books are converted sequentially. A failure is recorded and the remaining
-books continue unless `--fail-fast` is used. Without `--output-dir`, each PDF
-is written beside its source. `--output`, `--title`, `--author`, `--cover` and
+books continue unless `--fail-fast` is used. Without `--output-dir`, each
+selected output is written beside its source. `--output`, `--title`, `--author`, `--cover` and
 `--work-dir` are single-book options.
+
+## Output formats
+
+PDF remains the default. Use `--format` or a recognized output suffix to select
+another format; if both are supplied, they must agree. `typ` and `tex` are
+accepted aliases for `typst` and `latex`.
+
+| Format | Artifact and assets |
+|--------|---------------------|
+| PDF | Paginated output with the selected layout, optional attachments and margin verification. |
+| EPUB | EPUB package with its referenced images. |
+| HTML | One HTML file with images embedded as data URLs. |
+| RTF | Standalone editable RTF with images embedded. |
+| Typst | Editable `.typ` source; referenced images and code listings go in a sibling `<name>.assets/` directory. |
+| LaTeX | Editable `.tex` source; referenced images and code listings go in a sibling `<name>.assets/` directory. |
+
+The layout templates, page size, PDF attachments and margin verification are
+PDF-rendering features. Typst and LaTeX are source files; compile them with
+their respective tools if you need a PDF. Those compilers are not needed to
+export the source.
+
+## Fetch web pages and documentation sites
+
+`fetch` turns a page or a bounded crawl of a documentation site into any of the
+same output formats. It follows robots.txt by default and observes the site's
+crawl delay.
+
+```bash
+ebook2pdf fetch https://docs.example.com/guide/ --format epub
+ebook2pdf fetch https://example.com/article.html --format rtf -o article.rtf
+ebook2pdf fetch https://docs.example.com/ --format typst --max-pages 40
+```
+
+Use `--max-pages`, `--depth` and `--delay` to bound the crawl. `--ignore-robots`
+is available for cases where you have permission to disregard robots.txt.
 
 The GUI supports the same workflow: add several files or folders, choose an
 optional output folder, choose **auto** (the default) or an explicit style, and

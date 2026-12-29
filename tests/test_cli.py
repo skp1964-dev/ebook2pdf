@@ -1,5 +1,7 @@
+import zipfile
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from ebook2pdf.cli import app
@@ -206,3 +208,110 @@ def test_convert_quiet_suppresses_progress(markdown_book: Path, tmp_path: Path) 
     assert result.exit_code == 0
     assert "ingest" not in result.stdout
     assert "PDF written" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("output_format", "suffix", "marker"),
+    [
+        ("epub", ".epub", None),
+        ("html", ".html", "<!doctype html>"),
+        ("rtf", ".rtf", r"{\rtf1"),
+        ("typst", ".typ", "= Chapter 1"),
+        ("latex", ".tex", r"\documentclass[11pt,oneside]{book}"),
+    ],
+)
+def test_convert_to_editor_friendly_formats(
+    markdown_book: Path,
+    tmp_path: Path,
+    output_format: str,
+    suffix: str,
+    marker: str | None,
+) -> None:
+    target = tmp_path / f"converted{suffix}"
+    result = runner.invoke(
+        app,
+        [
+            "convert",
+            str(markdown_book),
+            "--format",
+            output_format,
+            "--output",
+            str(target),
+            "--quiet",
+        ],
+    )
+    assert result.exit_code == 0, result.stdout
+    assert target.is_file()
+    if marker is not None:
+        assert marker in target.read_text(encoding="utf-8")
+    else:
+        with zipfile.ZipFile(target) as volume:
+            assert "mimetype" in volume.namelist()
+            assert any(name.endswith("text/chapter-0001.xhtml") for name in volume.namelist())
+
+
+def test_convert_infers_format_from_output_suffix(markdown_book: Path, tmp_path: Path) -> None:
+    target = tmp_path / "inferred.rtf"
+    result = runner.invoke(
+        app,
+        ["convert", str(markdown_book), "--output", str(target), "--quiet"],
+    )
+    assert result.exit_code == 0, result.stdout
+    assert target.read_text(encoding="ascii").startswith(r"{\rtf1")
+    assert "RTF written" in result.stdout
+
+
+def test_convert_appends_format_suffix_when_output_has_none(
+    markdown_book: Path,
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "editable"
+    result = runner.invoke(
+        app,
+        ["convert", str(markdown_book), "--format", "typst", "-o", str(target), "--quiet"],
+    )
+    assert result.exit_code == 0, result.stdout
+    assert (tmp_path / "editable.typ").is_file()
+
+
+def test_convert_rejects_conflicting_format_and_suffix(
+    markdown_book: Path,
+    tmp_path: Path,
+) -> None:
+    result = runner.invoke(
+        app,
+        [
+            "convert",
+            str(markdown_book),
+            "--format",
+            "latex",
+            "-o",
+            str(tmp_path / "book.pdf"),
+            "--quiet",
+        ],
+    )
+    assert result.exit_code == 1
+    assert "suffix" in result.stdout
+
+
+def test_batch_convert_editor_format(markdown_book: Path, tmp_path: Path) -> None:
+    second = tmp_path / "second.md"
+    second.write_text(markdown_book.read_text(encoding="utf-8"), encoding="utf-8")
+    output_dir = tmp_path / "out"
+    result = runner.invoke(
+        app,
+        [
+            "convert",
+            str(markdown_book),
+            str(second),
+            "--format",
+            "latex",
+            "--output-dir",
+            str(output_dir),
+            "--force",
+            "--quiet",
+        ],
+    )
+    assert result.exit_code == 0, result.stdout
+    assert (output_dir / "notes.tex").is_file()
+    assert (output_dir / "second.tex").is_file()

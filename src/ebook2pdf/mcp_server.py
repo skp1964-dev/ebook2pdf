@@ -266,7 +266,12 @@ def convert_batch(
                 "output": str(item.output) if item.output else None,
                 "ok": item.ok,
                 "error": item.error,
-                "pages": item.result.render.pages if item.result else None,
+                "pages": (
+                    item.result.render.pages
+                    if item.result is not None and item.result.render is not None
+                    else None
+                ),
+                "output_format": item.result.output_format.value if item.result else None,
                 "style": item.result.style.value if item.result else None,
                 "style_auto": item.result.style_auto if item.result else None,
                 "elapsed": round(item.elapsed, 2),
