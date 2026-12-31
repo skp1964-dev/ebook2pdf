@@ -7,10 +7,10 @@ Convert poorly formatted ebooks (EPUB, PDF-derived EPUB, HTML, Markdown, Calibre
 ## Current State (as of latest commit)
 
 - **Branch:** `origin/master`, working tree clean
-- **Latest commit:** `187c190 test: add conversion quality validation tests`
+- **Latest commit:** `db54be7 feat(exporters): project publisher style into typst and latex`
 - **Version:** 0.3.0
-- **Test count:** ~199 passing (run all test files individually — `pytest tests/` directory collection is flaky; pass individual files)
-- **Coverage:** ~66% overall; key modules: docx.py 61%, odt.py 77%, pipeline.py 76%, agent.py 79%, llm.py 83%
+- **Test count:** 325 passing (run all test files individually — `pytest tests/` directory collection is flaky; pass individual files)
+- **Coverage:** 79% overall; key modules: latex.py 94%, odt.py 84%, typst.py 80%, docx.py 74%, pipeline.py 79%, agent.py 79%, llm.py 90%
 
 ## Completed Work
 
@@ -37,6 +37,16 @@ Convert poorly formatted ebooks (EPUB, PDF-derived EPUB, HTML, Markdown, Calibre
 - PDF (default), EPUB, HTML, ODT, DOCX, Typst, LaTeX
 - Styles: Manning (default), O'Reilly, Packt, BPB, Rheinwerk, Wiley, CRC, IOP, Leanpub, Zavora
 - Auto style detection from publisher/title metadata
+- Style projection now reaches every output family (see below)
+
+### Exporter Refactor + Style Projection (DONE)
+- Shared block walker across docx/odt/typst/latex (`b88ee98`) — pure refactor, behavior unchanged
+- Style projection layer (`db54be7`): `--style` now reaches Typst and LaTeX, which previously ignored it entirely
+- `exporters/common.py`: `LEFT_TITLE_STYLES` / `title_is_left()` — shared title rule (O'Reilly + Rheinwerk left-set, all others centered); docx/odt untouched
+- Typst: `#set page(margin: ...)` from `STYLE_MARGINS_CM`; title heading + author line wrapped in `#align(center)[...]` unless left-set (heading semantics preserved)
+- LaTeX: `\usepackage[top=…,bottom=…,left=…,right=…]{geometry}` in preamble; left-set styles use `\raggedright` title and `\parbox{\linewidth}{\raggedright …}` author (plain `\raggedright` in `\author` is swallowed by the book class's `tabular[c]`)
+- `write_export` passes `style=` through to both writers; style-less output is byte-identical to before
+- Verified end-to-end with the real toolchain: typst 0.15.1 and pdflatex compile all styles cleanly; rendered pages visually confirm margins and title alignment
 
 ## Architecture Overview
 
@@ -52,7 +62,7 @@ src/ebook2pdf/
   ingest/           format detection, EPUB/HTML/Markdown/Calibre readers
   ingest/repair.py  PDF-derived EPUB reconstruction (class_s9→code, ●→bullets)
   render/           HTML/TOC, style CSS, WeasyPrint, attachments
-  exporters/        write_docx, write_odt, write_epub, write_html, write_typst, write_latex
+  exporters/        common.py (shared block walker, title rule), write_docx, write_odt, write_epub, write_html, write_typst, write_latex
   verify.py         margin/media checks
   roundtrip.py      source vs PDF coverage (text + code)
   styles/           ten template stylesheets
@@ -80,12 +90,7 @@ mise run clean
 Pytest directory collection is flaky — **pass individual test files**:
 
 ```bash
-uv run pytest tests/test_llm.py tests/test_llm_config.py tests/test_conversion_quality.py \
-    tests/test_cli.py tests/test_exporters.py tests/test_agent.py tests/test_verify.py \
-    tests/test_roundtrip.py tests/test_style_detect.py tests/test_basic.py \
-    tests/test_repair_and_render.py tests/test_detect_and_text.py tests/test_html_dir.py \
-    tests/test_learning.py tests/test_output_alignment.py tests/test_progress.py \
-    tests/test_fetch.py -q
+uv run pytest $(ls tests/test_*.py | tr '\n' ' ') -q
 ```
 
 Clear caches if collection fails:
@@ -142,13 +147,13 @@ Package path: `/home/sysadmin/Projects/00-local/ebook2pdf/../ebook2pdf_0.3.0_all
 ## Pending Work / Next Steps
 
 1. **CI** — green on push to master: the test job passes (python-docx declared, Qt GUI tests skip cleanly on headless runners lacking libEGL, COLUMNS forced wide for stable help assertions) and the deb job verifies system deps against debian/control Build-Depends
-2. **Coverage improvement** — remaining lowest modules: `qt_gui.py` (70% local; skipped on CI runners), `exporters/typst.py` (79%), `exporters/odt.py` (82%), `ingest/repair.py` (85%), `gui.py` (75%), `ingest/__init__.py` (92%), `ingest/calibre.py` (93%)
+2. **Coverage improvement** — remaining lowest modules: `qt_gui.py` (70% local; skipped on CI runners), `exporters/common.py` (72%), `ingest/epub.py` (73%), `exporters/docx.py` (74%), `gui.py` (75%), `ingest/html.py` (76%), `mcp_server.py` (78%)
 3. **GUI** — `qt_gui.py` (70%) and `gui.py` (75%) have partial coverage; optional PySide6 frontend
-4. **MCP server** — `mcp_server.py` (77%) has partial coverage via `test_mcp.py` (requires `mcp` extra)
+4. **MCP server** — `mcp_server.py` (78%) has partial coverage via `test_mcp.py` (requires `mcp` extra)
 
 ## Coverage Summary (as of this commit)
 
-Total: 78% (up from ~67%)
+Total: 79% (up from ~67%)
 
 Key module improvements:
 - `ingest/repair.py`: 57% → 85% (`tests/test_repair.py`)
@@ -157,9 +162,10 @@ Key module improvements:
 - `qt_gui.py`: 0% → 70% (`tests/test_qt_gui.py`)
 - `ingest/calibre.py`: 21% → 93% (`tests/test_calibre.py`)
 - `ingest/__init__.py`: 52% → 92% (`tests/test_ingest_init.py`)
-- `exporters/latex.py`: 70% → 92% (`tests/test_latex.py`)
-- `exporters/typst.py`: 68% → 79% (`tests/test_typst.py`)
-- `exporters/odt.py`: 78% → 82% (added tests in `tests/test_exporters.py`)
+- `exporters/latex.py`: 70% → 94% (`tests/test_latex.py` + style-projection tests)
+- `exporters/typst.py`: 68% → 80% (`tests/test_typst.py` + style-projection tests)
+- `exporters/odt.py`: 78% → 84% (added tests in `tests/test_exporters.py`)
+- `exporters/common.py`: 72% (shared block walker + title rule)
 
 ## Important Context
 
@@ -177,6 +183,8 @@ Key module improvements:
 - `src/ebook2pdf/cli.py` — CLI commands and options
 - `src/ebook2pdf/exporters/docx.py` — DOCX export with MathML/alignment
 - `src/ebook2pdf/exporters/odt.py` — ODT export with MathML/alignment
+- `src/ebook2pdf/exporters/common.py` — shared block walker, title-alignment rule (`title_is_left`)
+- `src/ebook2pdf/exporters/typst.py` / `latex.py` — style projection (page margins, title alignment)
 - `tests/test_llm_config.py` — LLM config verification tests
 - `tests/test_conversion_quality.py` — output validation tests
 - `.github/workflows/ci.yml` — CI workflow
