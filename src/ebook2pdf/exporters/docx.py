@@ -12,7 +12,7 @@ from docx.shared import Cm, Inches, Pt
 
 from ..config import STYLE_MARGINS_CM, Style
 from ..model import Book
-from .common import chapter_heading, find_asset, html_body
+from .common import chapter_heading, find_asset, html_body, walk_blocks
 
 BODY_FONT = "Liberation Serif"
 CODE_FONT = "Liberation Mono"
@@ -196,45 +196,51 @@ def _render_blocks(
     *,
     chapter_title: str = "",
 ) -> None:
-    for child in node.children:
-        if not isinstance(child, Tag):
-            continue
-        name = child.name.lower()
-        if name == "math":
-            _add_math_paragraph(doc, child, book, assets_dir)
-        elif name in {"h1", "h2", "h3", "h4", "h5", "h6"}:
-            text = child.get_text(" ", strip=True)
-            if text and text.casefold() != chapter_title.casefold():
-                source_level = int(name[1])
-                paragraph = doc.add_heading(text, level=min(source_level + 1, 9))
-                paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        elif name == "p":
-            paragraph = doc.add_paragraph()
-            _add_inline(paragraph, child, book, assets_dir)
-        elif name in {"ul", "ol"}:
-            _add_list(doc, child, book, assets_dir)
-        elif name == "pre":
-            paragraph = doc.add_paragraph(style="No Spacing")
-            paragraph.paragraph_format.left_indent = Inches(0.25)
-            paragraph.paragraph_format.space_before = Pt(5)
-            paragraph.paragraph_format.space_after = Pt(7)
-            run = paragraph.add_run(child.get_text().strip("\n"))
-            run.font.name = CODE_FONT
-            run.font.size = Pt(9)
-        elif name == "blockquote":
-            paragraph = doc.add_paragraph()
-            paragraph.paragraph_format.left_indent = Inches(0.3)
-            paragraph.paragraph_format.right_indent = Inches(0.2)
-            _add_inline(paragraph, child, book, assets_dir, italic=True)
-        elif name == "table":
-            _add_table(doc, child, book, assets_dir)
-        elif name == "img":
-            paragraph = doc.add_paragraph()
-            _add_inline(paragraph, child, book, assets_dir)
-        elif name in {"hr", "script", "style"}:
-            continue
-        else:
-            _render_blocks(doc, child, book, assets_dir, chapter_title=chapter_title)
+    def heading(tag: Tag) -> None:
+        text = tag.get_text(" ", strip=True)
+        if text and text.casefold() != chapter_title.casefold():
+            paragraph = doc.add_heading(text, level=min(int(tag.name[1]) + 1, 9))
+            paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+
+    def body_paragraph(tag: Tag) -> None:
+        paragraph = doc.add_paragraph()
+        _add_inline(paragraph, tag, book, assets_dir)
+
+    def code(tag: Tag) -> None:
+        paragraph = doc.add_paragraph(style="No Spacing")
+        paragraph.paragraph_format.left_indent = Inches(0.25)
+        paragraph.paragraph_format.space_before = Pt(5)
+        paragraph.paragraph_format.space_after = Pt(7)
+        run = paragraph.add_run(tag.get_text().strip("\n"))
+        run.font.name = CODE_FONT
+        run.font.size = Pt(9)
+
+    def quote(tag: Tag) -> None:
+        paragraph = doc.add_paragraph()
+        paragraph.paragraph_format.left_indent = Inches(0.3)
+        paragraph.paragraph_format.right_indent = Inches(0.2)
+        _add_inline(paragraph, tag, book, assets_dir, italic=True)
+
+    walk_blocks(
+        node,
+        {
+            "math": lambda tag: _add_math_paragraph(doc, tag, book, assets_dir),
+            "h1": heading,
+            "h2": heading,
+            "h3": heading,
+            "h4": heading,
+            "h5": heading,
+            "h6": heading,
+            "p": body_paragraph,
+            "img": body_paragraph,
+            "ul": lambda tag: _add_list(doc, tag, book, assets_dir),
+            "ol": lambda tag: _add_list(doc, tag, book, assets_dir),
+            "pre": code,
+            "blockquote": quote,
+            "table": lambda tag: _add_table(doc, tag, book, assets_dir),
+        },
+        skip_tags=frozenset({"hr", "script", "style"}),
+    )
 
 
 def write_docx(

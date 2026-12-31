@@ -8,7 +8,14 @@ from pathlib import Path
 from bs4 import NavigableString, Tag
 
 from ..model import Book
-from .common import AssetCollector, chapter_heading, html_body, tag_classes
+from .common import (
+    AssetCollector,
+    BlockHandler,
+    chapter_heading,
+    html_body,
+    tag_classes,
+    walk_blocks,
+)
 
 
 def _escape(text: str) -> str:
@@ -145,20 +152,29 @@ def _code_language(node: Tag) -> str:
     return aliases.get(value.casefold(), "")
 
 
-def _blocks(node, assets: AssetCollector) -> str:
-    if isinstance(node, NavigableString):
-        text = re.sub(r"\s+", " ", str(node)).strip()
-        return _escape(text) if text else ""
-    if not isinstance(node, Tag):
-        return ""
-    name = node.name.lower()
-    if name in {"ul", "ol"}:
-        return _list(node, assets)
-    if name == "table":
-        return _table(node, assets)
-    if name == "pre":
+def _text(node: NavigableString) -> str:
+    """Render a loose text node as escaped, whitespace-normalized text."""
+    text = re.sub(r"\s+", " ", str(node)).strip()
+    return _escape(text) if text else ""
+
+
+def _block_handlers(assets: AssetCollector) -> dict[str, BlockHandler]:
+    commands = {
+        "h1": "section",
+        "h2": "subsection",
+        "h3": "subsubsection",
+        "h4": "paragraph",
+        "h5": "subparagraph",
+        "h6": "subparagraph",
+    }
+
+    def heading(tag: Tag) -> str:
+        content = "".join(_inline(child, assets) for child in tag.children).strip()
+        return rf"\{commands[tag.name.lower()]}{{{content}}}"
+
+    def pre(tag: Tag) -> str:
         extension = ".txt"
-        code = node.find("code")
+        code = tag.find("code")
         if code:
             language_class = next(
                 (
@@ -170,41 +186,58 @@ def _blocks(node, assets: AssetCollector) -> str:
             )
             suffix = re.sub(r"[^A-Za-z0-9]+", "", language_class.lower())
             extension = f".{suffix}" if suffix else ".txt"
-        filename = assets.code(node.get_text().rstrip("\n"), extension)
-        language = _code_language(node)
+        filename = assets.code(tag.get_text().rstrip("\n"), extension)
+        language = _code_language(tag)
         option = f"[language={{{language}}}]" if language else ""
         return r"\lstinputlisting" + option + "{" + _escape(filename) + "}"
-    if name in {"h1", "h2", "h3", "h4", "h5", "h6"}:
-        commands = {
-            "h1": "section",
-            "h2": "subsection",
-            "h3": "subsubsection",
-            "h4": "paragraph",
-            "h5": "subparagraph",
-            "h6": "subparagraph",
-        }
-        content = "".join(_inline(child, assets) for child in node.children).strip()
-        return rf"\{commands[name]}{{{content}}}"
-    if name == "img":
-        return _image(node, assets)
-    if name == "blockquote":
+
+    def blockquote(tag: Tag) -> str:
         content = "\n".join(
-            value for child in node.children if (value := _blocks(child, assets)).strip()
+            value
+            for value in walk_blocks(
+                tag, _block_handlers(assets), on_text=_text, join_unhandled=True
+            )
+            if value.strip()
         )
         return "\\begin{quote}\n" + content + "\n\\end{quote}"
-    if name == "hr":
-        return r"\par\noindent\rule{\linewidth}{0.4pt}"
-    if name in {"p", "div", "section", "article", "figure", "figcaption"}:
-        if name == "figure":
-            content = "\n".join(
-                value for child in node.children if (value := _blocks(child, assets)).strip()
+
+    def figure(tag: Tag) -> str:
+        content = "\n".join(
+            value
+            for value in walk_blocks(
+                tag, _block_handlers(assets), on_text=_text, join_unhandled=True
             )
-            return "\\begin{figure}[htbp]\n\\centering\n" + content + "\n\\end{figure}"
-        content = "".join(_inline(child, assets) for child in node.children).strip()
-        if name == "figcaption" and content:
+            if value.strip()
+        )
+        return "\\begin{figure}[htbp]\n\\centering\n" + content + "\n\\end{figure}"
+
+    def inline_block(tag: Tag) -> str:
+        content = "".join(_inline(child, assets) for child in tag.children).strip()
+        if tag.name.lower() == "figcaption" and content:
             return "\\caption{" + content + "}"
         return content
-    return "\n".join(value for child in node.children if (value := _blocks(child, assets)).strip())
+
+    return {
+        "ul": lambda tag: _list(tag, assets),
+        "ol": lambda tag: _list(tag, assets),
+        "table": lambda tag: _table(tag, assets),
+        "pre": pre,
+        "h1": heading,
+        "h2": heading,
+        "h3": heading,
+        "h4": heading,
+        "h5": heading,
+        "h6": heading,
+        "img": lambda tag: _image(tag, assets),
+        "blockquote": blockquote,
+        "hr": lambda tag: r"\par\noindent\rule{\linewidth}{0.4pt}",
+        "p": inline_block,
+        "div": inline_block,
+        "section": inline_block,
+        "article": inline_block,
+        "figure": figure,
+        "figcaption": inline_block,
+    }
 
 
 def write_latex(book: Book, output: Path, *, assets_dir: Path | None = None) -> Path:
@@ -246,8 +279,9 @@ def write_latex(book: Book, output: Path, *, assets_dir: Path | None = None) -> 
         if heading:
             parts.append(r"\chapter{" + _escape(heading) + "}")
         body = html_body(chapter.html)
-        for child in body.children:
-            rendered = _blocks(child, assets).strip()
+        blocks = walk_blocks(body, _block_handlers(assets), on_text=_text, join_unhandled=True)
+        for value in blocks:
+            rendered = value.strip()
             if rendered:
                 parts.append(rendered)
     parts.append(r"\end{document}")

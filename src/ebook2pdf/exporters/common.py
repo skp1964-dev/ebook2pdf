@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import re
 import shutil
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from bs4 import BeautifulSoup, Tag
+from bs4 import BeautifulSoup, NavigableString, Tag
 
 from ..config import DEFAULT_BODY_ALIGNMENT
 from ..model import Book, Chapter
+
+BlockHandler = Callable[[Tag], "str | None"]
 
 BODY_ALIGNMENT_CSS = f"""body {{ text-align: {DEFAULT_BODY_ALIGNMENT}; }}
 h1, h2, h3, h4, h5, h6, figcaption, pre, code {{ text-align: left; }}"""
@@ -36,6 +39,63 @@ def direct_tags(node: Tag | BeautifulSoup):
     for child in node.children:
         if isinstance(child, Tag):
             yield child
+
+
+def walk_blocks(
+    node: Tag | BeautifulSoup,
+    handlers: Mapping[str, BlockHandler],
+    *,
+    on_text: Callable[[NavigableString], str | None] | None = None,
+    skip_tags: frozenset[str] = frozenset(),
+    join_unhandled: bool = False,
+) -> list[str]:
+    """Walk a sanitized chapter fragment, dispatching elements to handlers.
+
+    Each element child whose lowercased tag name appears in ``handlers`` is
+    passed to that callable; a non-empty string it returns is collected into
+    the result list (imperative DOCX/ODT handlers emit into a document and
+    return ``None``).  Tags listed in ``skip_tags`` are dropped.  Any other
+    tag recurses into its children: with ``join_unhandled`` the children's
+    results are joined with newlines into one string (the source-exporter
+    convention for nested containers), otherwise they are collected
+    individually.  Text nodes go to ``on_text`` when given, and are ignored
+    otherwise.
+    """
+    results: list[str] = []
+    for child in node.children:
+        if isinstance(child, NavigableString):
+            if on_text is not None:
+                value = on_text(child)
+                if value:
+                    results.append(value)
+            continue
+        if not isinstance(child, Tag):
+            continue
+        name = child.name.lower()
+        if name in skip_tags:
+            continue
+        handler = handlers.get(name)
+        if handler is not None:
+            value = handler(child)
+            if value:
+                results.append(value)
+        elif join_unhandled:
+            joined = "\n".join(
+                value
+                for value in walk_blocks(
+                    child,
+                    handlers,
+                    on_text=on_text,
+                    skip_tags=skip_tags,
+                    join_unhandled=True,
+                )
+                if value.strip()
+            )
+            if joined:
+                results.append(joined)
+        else:
+            results.extend(walk_blocks(child, handlers, on_text=on_text, skip_tags=skip_tags))
+    return results
 
 
 def find_asset(book: Book, src: str, assets_dir: Path | None = None) -> Path | None:
@@ -138,6 +198,7 @@ def tag_classes(node: Tag) -> list[str]:
 
 __all__ = [
     "AssetCollector",
+    "BlockHandler",
     "chapter_heading",
     "direct_tags",
     "find_asset",
@@ -145,4 +206,5 @@ __all__ = [
     "inline_text",
     "safe_stem",
     "tag_classes",
+    "walk_blocks",
 ]

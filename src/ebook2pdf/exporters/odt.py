@@ -12,7 +12,7 @@ from bs4 import NavigableString, Tag
 
 from ..config import STYLE_MARGINS_CM, Style
 from ..model import Book
-from .common import AssetCollector, chapter_heading, direct_tags, html_body
+from .common import AssetCollector, chapter_heading, html_body, walk_blocks
 
 MIMETYPE = "application/vnd.oasis.opendocument.text"
 NS = {
@@ -259,68 +259,80 @@ def _render_blocks(
     *,
     chapter_title: str = "",
 ) -> None:
-    for child in direct_tags(node):
-        name = child.name.lower()
-        if name in {"h1", "h2", "h3", "h4", "h5", "h6"}:
-            text = child.get_text(" ", strip=True)
-            if text and text.casefold() != chapter_title.casefold():
-                level = min(int(name[1]) + 1, 6)
-                heading = ET.SubElement(
-                    parent,
-                    _qname("text", "h"),
-                    {
-                        _qname("text", "outline-level"): str(level),
-                        _qname("text", "style-name"): f"Heading {level}",
-                    },
-                )
-                _append_inline(heading, child, assets, image_number)
-        elif name == "p":
-            _paragraph(parent, child, assets, image_number)
-        elif name in {"ul", "ol"}:
-            _render_list(parent, child, assets, image_number)
-        elif name == "pre":
-            paragraph = ET.SubElement(
+    def heading(tag: Tag) -> None:
+        text = tag.get_text(" ", strip=True)
+        if text and text.casefold() != chapter_title.casefold():
+            level = min(int(tag.name[1]) + 1, 6)
+            element = ET.SubElement(
                 parent,
-                _qname("text", "p"),
-                {_qname("text", "style-name"): "Code"},
+                _qname("text", "h"),
+                {
+                    _qname("text", "outline-level"): str(level),
+                    _qname("text", "style-name"): f"Heading {level}",
+                },
             )
-            lines = child.get_text().strip("\n").split("\n")
-            for index, line in enumerate(lines):
-                if index:
-                    ET.SubElement(paragraph, _qname("text", "line-break"))
-                _append_text(paragraph, line)
-        elif name == "blockquote":
-            _paragraph(parent, child, assets, image_number, style="BlockQuote")
-        elif name == "table":
-            _render_table(parent, child, assets, image_number)
-        elif name == "img":
-            paragraph = ET.SubElement(
-                parent,
-                _qname("text", "p"),
-                {_qname("text", "style-name"): "Standard"},
-            )
-            src = child.get("src")
-            if src:
-                _append_image(paragraph, str(src), assets, image_number)
-        elif name == "math":
-            paragraph = ET.SubElement(
-                parent,
-                _qname("text", "p"),
-                {_qname("text", "style-name"): "Equation"},
-            )
-            math_text = _math_text(child).strip()
-            if math_text:
-                _append_text(paragraph, math_text)
-            else:
-                _append_text(paragraph, child.get_text(" ", strip=True))
-        elif name not in {"hr", "script", "style"}:
-            _render_blocks(
-                parent,
-                child,
-                assets,
-                image_number,
-                chapter_title=chapter_title,
-            )
+            _append_inline(element, tag, assets, image_number)
+
+    def body_paragraph(tag: Tag) -> None:
+        _paragraph(parent, tag, assets, image_number)
+
+    def code(tag: Tag) -> None:
+        paragraph = ET.SubElement(
+            parent,
+            _qname("text", "p"),
+            {_qname("text", "style-name"): "Code"},
+        )
+        lines = tag.get_text().strip("\n").split("\n")
+        for index, line in enumerate(lines):
+            if index:
+                ET.SubElement(paragraph, _qname("text", "line-break"))
+            _append_text(paragraph, line)
+
+    def quote(tag: Tag) -> None:
+        _paragraph(parent, tag, assets, image_number, style="BlockQuote")
+
+    def image(tag: Tag) -> None:
+        paragraph = ET.SubElement(
+            parent,
+            _qname("text", "p"),
+            {_qname("text", "style-name"): "Standard"},
+        )
+        src = tag.get("src")
+        if src:
+            _append_image(paragraph, str(src), assets, image_number)
+
+    def equation(tag: Tag) -> None:
+        paragraph = ET.SubElement(
+            parent,
+            _qname("text", "p"),
+            {_qname("text", "style-name"): "Equation"},
+        )
+        math_text = _math_text(tag).strip()
+        if math_text:
+            _append_text(paragraph, math_text)
+        else:
+            _append_text(paragraph, tag.get_text(" ", strip=True))
+
+    walk_blocks(
+        node,
+        {
+            "h1": heading,
+            "h2": heading,
+            "h3": heading,
+            "h4": heading,
+            "h5": heading,
+            "h6": heading,
+            "p": body_paragraph,
+            "ul": lambda tag: _render_list(parent, tag, assets, image_number),
+            "ol": lambda tag: _render_list(parent, tag, assets, image_number),
+            "pre": code,
+            "blockquote": quote,
+            "table": lambda tag: _render_table(parent, tag, assets, image_number),
+            "img": image,
+            "math": equation,
+        },
+        skip_tags=frozenset({"hr", "script", "style"}),
+    )
 
 
 def _write_content_xml(book: Book, assets: AssetCollector) -> str:

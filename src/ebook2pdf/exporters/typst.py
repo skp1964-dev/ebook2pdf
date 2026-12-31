@@ -9,7 +9,14 @@ from bs4 import NavigableString, Tag
 
 from ..config import DEFAULT_BODY_ALIGNMENT
 from ..model import Book
-from .common import AssetCollector, chapter_heading, html_body, tag_classes
+from .common import (
+    AssetCollector,
+    BlockHandler,
+    chapter_heading,
+    html_body,
+    tag_classes,
+    walk_blocks,
+)
 
 
 def _markup_escape(text: str) -> str:
@@ -129,43 +136,64 @@ def _table(node: Tag, assets: AssetCollector) -> str:
     return f"#table(columns: {columns},\n  " + ",\n  ".join(values) + "\n)"
 
 
-def _blocks(node, assets: AssetCollector) -> str:
-    if isinstance(node, NavigableString):
-        text = re.sub(r"\s+", " ", str(node)).strip()
-        return _markup_escape(text) if text else ""
-    if not isinstance(node, Tag):
-        return ""
-    name = node.name.lower()
-    if name in {"ul", "ol"}:
-        return _list(node, assets)
-    if name == "table":
-        return _table(node, assets)
-    if name == "pre":
-        code = node.find("code")
-        classes = (tag_classes(code) if code else []) + tag_classes(node)
+def _text(node: NavigableString) -> str:
+    """Render a loose text node as escaped, whitespace-normalized markup."""
+    text = re.sub(r"\s+", " ", str(node)).strip()
+    return _markup_escape(text) if text else ""
+
+
+def _block_handlers(assets: AssetCollector) -> dict[str, BlockHandler]:
+    def heading(tag: Tag) -> str:
+        # Chapter titles are level one; content headings remain nested beneath them.
+        level = max(2, int(tag.name[1]))
+        content = "".join(_inline(child, assets) for child in tag.children).strip()
+        return "=" * level + " " + content
+
+    def pre(tag: Tag) -> str:
+        code = tag.find("code")
+        classes = (tag_classes(code) if code else []) + tag_classes(tag)
         lang = next(
             (str(c).removeprefix("language-") for c in classes if str(c).startswith("language-")),
             "",
         )
-        return _raw(node.get_text().rstrip("\n"), lang=lang, block=True)
-    if name in {"h1", "h2", "h3", "h4", "h5", "h6"}:
-        # Chapter titles are level one; content headings remain nested beneath them.
-        level = max(2, int(name[1]))
-        heading = "".join(_inline(child, assets) for child in node.children).strip()
-        return "=" * level + " " + heading
-    if name == "img":
-        return _image(node, assets)
-    if name == "blockquote":
-        content = "\n".join(
-            value for child in node.children if (value := _blocks(child, assets)).strip()
-        )
-        return content
-    if name in {"p", "div", "section", "article", "figure", "figcaption"}:
-        content = "".join(_inline(child, assets) for child in node.children).strip()
-        if name == "figcaption" and content:
+        return _raw(tag.get_text().rstrip("\n"), lang=lang, block=True)
+
+    def inline_block(tag: Tag) -> str:
+        content = "".join(_inline(child, assets) for child in tag.children).strip()
+        if tag.name.lower() == "figcaption" and content:
             return f"_Figure: {content}_"
         return content
-    return "\n".join(value for child in node.children if (value := _blocks(child, assets)).strip())
+
+    def blockquote(tag: Tag) -> str:
+        content = "\n".join(
+            value
+            for value in walk_blocks(
+                tag, _block_handlers(assets), on_text=_text, join_unhandled=True
+            )
+            if value.strip()
+        )
+        return content
+
+    return {
+        "ul": lambda tag: _list(tag, assets),
+        "ol": lambda tag: _list(tag, assets),
+        "table": lambda tag: _table(tag, assets),
+        "pre": pre,
+        "h1": heading,
+        "h2": heading,
+        "h3": heading,
+        "h4": heading,
+        "h5": heading,
+        "h6": heading,
+        "img": lambda tag: _image(tag, assets),
+        "blockquote": blockquote,
+        "p": inline_block,
+        "div": inline_block,
+        "section": inline_block,
+        "article": inline_block,
+        "figure": inline_block,
+        "figcaption": inline_block,
+    }
 
 
 def write_typst(book: Book, output: Path, *, assets_dir: Path | None = None) -> Path:
@@ -186,8 +214,9 @@ def write_typst(book: Book, output: Path, *, assets_dir: Path | None = None) -> 
         if heading:
             parts.append("\n= " + _markup_escape(heading))
         body = html_body(chapter.html)
-        for child in body.children:
-            rendered = _blocks(child, assets).strip()
+        blocks = walk_blocks(body, _block_handlers(assets), on_text=_text, join_unhandled=True)
+        for value in blocks:
+            rendered = value.strip()
             if rendered:
                 parts.append(rendered)
     output.write_text("\n\n".join(parts).rstrip() + "\n", encoding="utf-8", newline="")
