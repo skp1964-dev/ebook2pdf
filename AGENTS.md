@@ -141,12 +141,25 @@ Package path: `/home/sysadmin/Projects/00-local/ebook2pdf/../ebook2pdf_0.3.0_all
 
 ## Pending Work / Next Steps
 
-1. **Rebuild and reinstall deb** after any source change: `mise run deb && sudo dpkg -i ../ebook2pdf_0.3.0_all.deb`
-2. **Commit and push** after changes (all work goes to `origin/master`)
-3. **CI hardening** — the GitHub Actions workflow exists but the deb job needs system deps verified on the runner
-4. **GUI** — `qt_gui.py` and `gui.py` exist but have 0% coverage; optional PySide6 frontend
-5. **MCP server** — `mcp_server.py` has 0% coverage; optional agent-host integration
-6. **Coverage improvement** — lowest modules: `mcp_server.py` (0%), `qt_gui.py` (0%), `gui.py` (0%), `ingest/calibre.py` (21%), `cli.py` (62%)
+1. **CI hardening** — the GitHub Actions workflow exists but the deb job needs system deps verified on the runner
+2. **Coverage improvement** — remaining lowest modules: `qt_gui.py` (70%), `exporters/latex.py` (81%), `exporters/typst.py` (79%), `exporters/odt.py` (82%), `ingest/repair.py` (85%), `gui.py` (75%), `ingest/__init__.py` (92%), `ingest/calibre.py` (93%)
+3. **GUI** — `qt_gui.py` (70%) and `gui.py` (75%) have partial coverage; optional PySide6 frontend
+4. **MCP server** — `mcp_server.py` (77%) has partial coverage via `test_mcp.py` (requires `mcp` extra)
+
+## Coverage Summary (as of this commit)
+
+Total: 78% (up from ~67%)
+
+Key module improvements:
+- `ingest/repair.py`: 57% → 85% (`tests/test_repair.py`)
+- `mcp_server.py`: 0% → 77% (`tests/test_mcp.py`, requires `mcp` extra)
+- `gui.py`: 0% → 75% (`tests/test_gui_backend.py`, `tests/test_gui.py`)
+- `qt_gui.py`: 0% → 70% (`tests/test_qt_gui.py`)
+- `ingest/calibre.py`: 21% → 93% (`tests/test_calibre.py`)
+- `ingest/__init__.py`: 52% → 92% (`tests/test_ingest_init.py`)
+- `exporters/latex.py`: 70% → 81% (`tests/test_latex.py`)
+- `exporters/typst.py`: 68% → 79% (`tests/test_typst.py`)
+- `exporters/odt.py`: 78% → 82% (added tests in `tests/test_exporters.py`)
 
 ## Important Context
 
