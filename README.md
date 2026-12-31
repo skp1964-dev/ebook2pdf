@@ -215,15 +215,16 @@ accepted aliases for `typst` and `latex`.
 | PDF | Paginated output with the selected layout, optional attachments and margin verification. |
 | EPUB | EPUB package with its referenced images. |
 | HTML | One HTML file with images embedded as data URLs. |
-| ODT | Standalone editable ODT document with images embedded. |
-| DOCX | Standalone editable DOCX (Word) document with images embedded. |
-| Typst | Editable `.typ` source; referenced images and code listings go in a sibling `<name>.assets/` directory. |
-| LaTeX | Editable `.tex` source; referenced images and code listings go in a sibling `<name>.assets/` directory. |
+| ODT | Standalone editable ODT document with images embedded; margins and title alignment follow the resolved style. |
+| DOCX | Standalone editable DOCX (Word) document with images embedded; margins and title alignment follow the resolved style. |
+| Typst | Editable `.typ` source; margins and title alignment follow the resolved style; referenced images and code listings go in a sibling `<name>.assets/` directory. |
+| LaTeX | Editable `.tex` source; margins and title alignment follow the resolved style; referenced images and code listings go in a sibling `<name>.assets/` directory. |
 
-The layout templates, page size, PDF attachments and margin verification are
-PDF-rendering features. Typst and LaTeX are source files; compile them with
-their respective tools if you need a PDF. Those compilers are not needed to
-export the source.
+The resolved style projects page margins and title alignment into every
+editable format (ODT, DOCX, Typst and LaTeX). PDF attachments, margin
+verification and the page-size setting remain PDF-rendering features. Typst
+and LaTeX are source files; compile them with their respective tools if you
+need a PDF. Those compilers are not needed to export the source.
 
 ## Fetch web pages and documentation sites
 
@@ -261,7 +262,9 @@ author, source filename and remaining metadata. A recognised publisher selects
 one of the built-in templates; if nothing is recognised, Manning is used. An
 explicit `--style` always wins. The CLI prints the resolved style as
 `style: <name> (auto-detected)` and shows the `--style` override command; the
-GUI logs `style=<name> auto` for each book.
+GUI logs `style=<name> auto` for each book. A resolved style projects page
+margins and title alignment into ODT, DOCX, Typst and LaTeX exports; in PDF
+output the full template applies (colours, code panels, tables, footers).
 
 ### Manning (default fallback)
 
