@@ -67,6 +67,12 @@ def _add_inline(
             asset = find_asset(book, str(src), assets_dir) if src else None
             if asset is not None:
                 paragraph.add_run().add_picture(asset, width=Inches(5.5))
+        elif name == "math":
+            math_text = _math_text(child).strip()
+            if math_text:
+                run = paragraph.add_run(f" {math_text} ")
+                run.font.name = CODE_FONT
+                run.font.size = Pt(9)
         else:
             _add_inline(
                 paragraph,
@@ -118,6 +124,50 @@ def _add_table(doc, node: Tag, book: Book, assets_dir: Path | None) -> None:
             _add_inline(paragraph, cell_node, book, assets_dir, bold=cell_node.name == "th")
 
 
+def _math_text(node: Tag) -> str:
+    """Extract readable text content from a MathML element.
+
+    Skips ``<annotation>`` (LaTeX source duplicate) and ``<semantics>``
+    wrappers so only the presentation MathML is rendered once.
+    """
+    parts: list[str] = []
+    for child in node.children:
+        if isinstance(child, NavigableString):
+            text = str(child).strip()
+            if text:
+                parts.append(text)
+        elif isinstance(child, Tag):
+            name = child.name.lower()
+            if name == "annotation":
+                continue  # LaTeX source duplicate, skip
+            if name == "semantics":
+                parts.append(_math_text(child))
+                continue
+            if name in {"mi", "mn", "mo", "mtext"}:
+                parts.append(child.get_text(" ", strip=True))
+            elif name == "mspace":
+                parts.append(" ")
+            else:
+                parts.append(_math_text(child))
+    return " ".join(parts)
+
+
+def _add_math_paragraph(
+    doc, node: Tag, book: Book, assets_dir: Path | None
+) -> None:
+    """Render a MathML <math> block as a centered equation paragraph."""
+    text = _math_text(node).strip()
+    if not text:
+        text = node.get_text(" ", strip=True)
+    paragraph = doc.add_paragraph()
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    paragraph.paragraph_format.space_before = Pt(8)
+    paragraph.paragraph_format.space_after = Pt(8)
+    run = paragraph.add_run(text)
+    run.font.name = CODE_FONT
+    run.font.size = Pt(10)
+
+
 def _render_blocks(
     doc,
     node: Tag | BeautifulSoup,
@@ -130,11 +180,14 @@ def _render_blocks(
         if not isinstance(child, Tag):
             continue
         name = child.name.lower()
-        if name in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+        if name == "math":
+            _add_math_paragraph(doc, child, book, assets_dir)
+        elif name in {"h1", "h2", "h3", "h4", "h5", "h6"}:
             text = child.get_text(" ", strip=True)
             if text and text.casefold() != chapter_title.casefold():
                 source_level = int(name[1])
-                doc.add_heading(text, level=min(source_level + 1, 9))
+                paragraph = doc.add_heading(text, level=min(source_level + 1, 9))
+                paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
         elif name == "p":
             paragraph = doc.add_paragraph()
             _add_inline(paragraph, child, book, assets_dir)
@@ -189,7 +242,8 @@ def write_docx(book: Book, output: Path, *, assets_dir: Path | None = None) -> P
     title_style.paragraph_format.keep_with_next = True
 
     if book.title:
-        doc.add_paragraph(book.title, style="Title")
+        paragraph = doc.add_paragraph(book.title, style="Title")
+        paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
     if book.author:
         author = doc.add_paragraph(book.author, style="Subtitle")
         author.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -200,7 +254,8 @@ def write_docx(book: Book, output: Path, *, assets_dir: Path | None = None) -> P
     for chapter in book.chapters:
         heading = chapter_heading(chapter)
         if heading:
-            doc.add_heading(heading, level=1)
+            paragraph = doc.add_heading(heading, level=1)
+            paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
         body = html_body(chapter.html)
         _render_blocks(doc, body, book, assets_dir, chapter_title=heading)
 

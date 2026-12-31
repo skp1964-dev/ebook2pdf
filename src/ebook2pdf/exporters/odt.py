@@ -52,6 +52,34 @@ def _append_text(parent: ET.Element, text: str) -> None:
         parent.text = (parent.text or "") + value
 
 
+def _math_text(node: Tag) -> str:
+    """Extract readable text content from a MathML element.
+
+    Skips ``<annotation>`` (LaTeX source duplicate) and ``<semantics>``
+    wrappers so only the presentation MathML is rendered once.
+    """
+    parts: list[str] = []
+    for child in node.children:
+        if isinstance(child, NavigableString):
+            text = str(child).strip()
+            if text:
+                parts.append(text)
+        elif isinstance(child, Tag):
+            name = child.name.lower()
+            if name == "annotation":
+                continue  # LaTeX source duplicate, skip
+            if name == "semantics":
+                parts.append(_math_text(child))
+                continue
+            if name in {"mi", "mn", "mo", "mtext"}:
+                parts.append(child.get_text(" ", strip=True))
+            elif name == "mspace":
+                parts.append(" ")
+            else:
+                parts.append(_math_text(child))
+    return " ".join(parts)
+
+
 def _append_image(
     parent: ET.Element,
     src: str,
@@ -104,6 +132,12 @@ def _append_inline(
             src = child.get("src")
             if src:
                 _append_image(parent, str(src), assets, image_number)
+        elif name == "math":
+            math_text = _math_text(child).strip()
+            if math_text:
+                _append_text(parent, math_text)
+            else:
+                _append_text(parent, child.get_text(" ", strip=True))
         elif name in {"strong", "b", "em", "i", "code", "kbd", "samp"}:
             style = {
                 "strong": "Strong",
@@ -266,6 +300,17 @@ def _render_blocks(
             src = child.get("src")
             if src:
                 _append_image(paragraph, str(src), assets, image_number)
+        elif name == "math":
+            paragraph = ET.SubElement(
+                parent,
+                _qname("text", "p"),
+                {_qname("text", "style-name"): "Equation"},
+            )
+            math_text = _math_text(child).strip()
+            if math_text:
+                _append_text(paragraph, math_text)
+            else:
+                _append_text(paragraph, child.get_text(" ", strip=True))
         elif name not in {"hr", "script", "style"}:
             _render_blocks(
                 parent,
@@ -456,6 +501,7 @@ def _write_styles_xml() -> str:
         margin_left="0.3in",
         margin_right="0.2in",
     )
+    paragraph_style("Equation", size=12, align="center")
     code_style = ET.SubElement(
         styles,
         _qname("style", "style"),
