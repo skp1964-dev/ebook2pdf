@@ -440,13 +440,13 @@ def _fetch_html(
 
 
 def _looks_single(page_html: str, root_url: str, declared: list[str]) -> bool:
-    """A standalone article, not a site: no framework nav, and either a file
-    URL or a lone heading with no internal links to walk."""
+    """A standalone article, not a site: no framework nav and no internal
+    links to other pages on the same host.  A bare ``.html`` file URL is
+    *not* treated as single by default -- an index page like
+    ``index.html`` may link to other chapters of a multi-page book, and
+    those links are what decide single vs multi-page."""
     if len(declared) >= 2:
         return False
-    path = urlparse(root_url).path
-    if Path(path).suffix.lower() in {".html", ".htm", ".xhtml"}:
-        return True
     soup = BeautifulSoup(page_html, "lxml")
     if len(soup.find_all(["h1", "h2"])) != 1:
         return False
