@@ -25,7 +25,7 @@ from . import __version__
 from .config import STYLE_NAMES, PageSize, Style
 from .diagnostics import checks, formats, style_summary, version_info
 from .errors import Ebook2PDFError
-from .exporters import parse_output_format
+from .exporters import OutputFormat, format_aliases, format_extensions, parse_output_format
 from .fetch import fetch_target_path, fetch_to_output
 from .ingest import detect_source
 from .learning import JournalError, add_entry, export_lessons, journal_path, list_entries
@@ -747,13 +747,35 @@ def roundtrip_command(
 
 @_command("formats")
 def formats_command() -> None:
-    """List supported input extensions and which engine handles them."""
+    """List supported input extensions and output formats."""
     table = Table(title="Supported inputs")
     table.add_column("Extension")
     table.add_column("Description")
     for extension, description in formats().items():
         table.add_row(f".{extension}", description)
     console.print(table)
+
+    outputs = Table(title="Supported outputs")
+    outputs.add_column("Format")
+    outputs.add_column("Suffix")
+    outputs.add_column("Also accepts")
+    outputs.add_column("Notes")
+    for fmt in sorted(OutputFormat, key=lambda item: item.value):
+        suffix = fmt.suffix
+        others = [ext for ext in format_extensions(fmt) if ext != suffix]
+        notes = []
+        if fmt is OutputFormat.PDF:
+            notes.append("default")
+        aliases = format_aliases(fmt)
+        if aliases:
+            notes.append("aliases: " + ", ".join(aliases))
+        outputs.add_row(
+            fmt.value,
+            suffix,
+            ", ".join(others) or "-",
+            "; ".join(notes) or "-",
+        )
+    console.print(outputs)
 
 
 @_command("styles")

@@ -115,6 +115,13 @@ def test_formats_and_styles() -> None:
     formats = runner.invoke(app, ["formats"])
     assert formats.exit_code == 0
     assert "epub" in formats.stdout
+    assert "Supported outputs" in formats.stdout
+    assert "pdf" in formats.stdout
+    assert "default" in formats.stdout
+    assert "latex" in formats.stdout
+    assert "typst" in formats.stdout
+    assert "aliases: typ" in formats.stdout
+    assert "aliases: tex" in formats.stdout
     styles = runner.invoke(app, ["styles"])
     assert styles.exit_code == 0
     assert "manning" in styles.stdout

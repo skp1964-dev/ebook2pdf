@@ -56,6 +56,16 @@ _EXTENSIONS = {
 NON_PDF_FORMATS = tuple(item for item in OutputFormat if item is not OutputFormat.PDF)
 
 
+def format_extensions(fmt: OutputFormat) -> tuple[str, ...]:
+    """Every file extension (with leading dot) that selects this output format."""
+    return tuple(sorted(ext for ext, target in _EXTENSIONS.items() if target is fmt))
+
+
+def format_aliases(fmt: OutputFormat) -> tuple[str, ...]:
+    """Short names accepted for this format, such as ``typ`` or ``tex``."""
+    return tuple(sorted(name for name, target in _ALIASES.items() if target is fmt))
+
+
 def parse_output_format(value: OutputFormat | str | None) -> OutputFormat | None:
     """Parse a requested format name, returning ``None`` for no override."""
     if value is None or value == "":
@@ -119,6 +129,8 @@ def write_export(
 __all__ = [
     "NON_PDF_FORMATS",
     "OutputFormat",
+    "format_aliases",
+    "format_extensions",
     "parse_output_format",
     "resolve_output_format",
     "write_epub",

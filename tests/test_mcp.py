@@ -10,7 +10,10 @@ from ebook2pdf import mcp_server  # noqa: E402
 
 
 def test_mcp_tools(markdown_book: Path, tmp_path: Path) -> None:
-    assert "epub" in mcp_server.list_formats()
+    listed = mcp_server.list_formats()
+    assert "epub" in listed["inputs"]
+    assert "pdf" in listed["outputs"]
+    assert "latex" in listed["outputs"]
     info = mcp_server.skill_info()
     assert info["chars"] > 0
     inspected = mcp_server.inspect_book(str(markdown_book))

@@ -24,6 +24,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from .config import PageSize, Style
 from .diagnostics import checks
 from .diagnostics import formats as format_list
+from .exporters import OutputFormat
 from .ingest import detect_source
 from .model import Book
 from .pipeline import ConvertOptions, convert, convert_many, inspect_source
@@ -123,9 +124,12 @@ def _result_summary(result) -> dict:
 
 
 @_tool
-def list_formats() -> dict[str, str]:
-    """List supported input extensions and how each is handled."""
-    return format_list()
+def list_formats() -> dict[str, Any]:
+    """List supported input extensions and output formats."""
+    return {
+        "inputs": format_list(),
+        "outputs": [fmt.value for fmt in sorted(OutputFormat, key=lambda item: item.value)],
+    }
 
 
 @_tool
