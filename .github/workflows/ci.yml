@@ -56,10 +56,41 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential debhelper dh-python python3-all \
-            python3-setuptools python3-pytest weasyprint \
+            python3-setuptools python3-pytest pybuild-plugin-pyproject weasyprint \
             python3-pymupdf python3-bs4 python3-lxml python3-ebooklib \
             python3-pillow python3-markdown python3-httpx \
             python3-typer python3-rich dpkg-dev
+
+      - name: Verify system deps cover debian/control Build-Depends
+        run: |
+          # Keep the install list above in sync with debian/control Build-Depends.
+          # If a build dependency is added to debian/control, add it above too.
+          set -e
+          # Package names only (version constraints stripped). The first line
+          # carries both the Build-Depends: header and the first dependency, so
+          # strip the header prefix instead of dropping the line; the trailing
+          # Standards-Version line is removed by head -n -1.
+          needed=$(sed -n '/^Build-Depends:/,/^Standards-Version:/p' debian/control \
+            | sed '1s/^Build-Depends:[[:space:]]*//' \
+            | head -n -1 \
+            | tr ',' '\n' \
+            | sed 's/ *([^*)]*)//g; s/[[:space:]]*$//; /^$/d')
+          # Install list above (python3-pil and python3-pillow are treated as
+          # equivalent; declare both so the check passes either way.
+          # debhelper-compat is a virtual package provided by debhelper).
+          declared="build-essential debhelper debhelper-compat dh-python python3-all python3-setuptools python3-pytest pybuild-plugin-pyproject weasyprint python3-pymupdf python3-bs4 python3-lxml python3-ebooklib python3-pil python3-pillow python3-markdown python3-httpx python3-typer python3-rich dpkg-dev"
+          missing=()
+          for dep in $needed; do
+            case " $declared " in
+              *" $dep "*) ;;
+              *) missing+=("$dep") ;;
+            esac
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "Missing system deps in CI install list vs debian/control Build-Depends: ${missing[*]}" >&2
+            exit 1
+          fi
+          echo "All debian/control Build-Depends are covered by CI system dependencies."
 
       - name: Build Debian package
         run: mise run deb
