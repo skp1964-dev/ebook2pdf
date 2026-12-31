@@ -117,6 +117,7 @@ pip install ebook2pdf
     )
     return path
 
+
 @pytest.fixture
 def web_site(tmp_path: Path) -> dict:
     """A minimal mdBook-style website served on localhost for fetch tests.
@@ -169,6 +170,7 @@ def web_site(tmp_path: Path) -> dict:
 
     # Create a small PNG image
     from PIL import Image
+
     img = Image.new("RGB", (100, 100), (32, 80, 120))
     img_path = tmp_path / "pic.png"
     img.save(img_path)

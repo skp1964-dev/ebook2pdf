@@ -45,7 +45,7 @@ def test_write_typst_bold_italic_code(tmp_path: Path) -> None:
     text = output.read_text(encoding="utf-8")
     assert "*bold*" in text
     assert "_italic_" in text
-    assert "#raw(\"code()\")" in text
+    assert '#raw("code()")' in text
 
 
 def test_write_typst_links(tmp_path: Path) -> None:
@@ -60,10 +60,7 @@ def test_write_typst_links(tmp_path: Path) -> None:
 
 def test_write_typst_headings(tmp_path: Path) -> None:
     """Heading tags map to Typst heading levels (h1=level 2+)."""
-    book = _make_book(
-        "<h2>Content Heading</h2>"
-        "<h3>Sub Heading</h3>"
-    )
+    book = _make_book("<h2>Content Heading</h2><h3>Sub Heading</h3>")
     output = write_typst(book, tmp_path / "out.typ")
     text = output.read_text(encoding="utf-8")
     assert "== Content Heading" in text
@@ -73,8 +70,7 @@ def test_write_typst_headings(tmp_path: Path) -> None:
 def test_write_typst_lists(tmp_path: Path) -> None:
     """Bullet and numbered lists become Typst lists."""
     book = _make_book(
-        "<ul><li>First</li><li>Second</li></ul>"
-        "<ol><li>One</li><li>Two</li></ol>",
+        "<ul><li>First</li><li>Second</li></ul><ol><li>One</li><li>Two</li></ol>",
     )
     output = write_typst(book, tmp_path / "out.typ")
     text = output.read_text(encoding="utf-8")
@@ -87,8 +83,7 @@ def test_write_typst_lists(tmp_path: Path) -> None:
 def test_write_typst_table(tmp_path: Path) -> None:
     """Tables become #table commands."""
     book = _make_book(
-        "<table><tr><th>A</th><th>B</th></tr>"
-        "<tr><td>1</td><td>2</td></tr></table>",
+        "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>",
     )
     output = write_typst(book, tmp_path / "out.typ")
     text = output.read_text(encoding="utf-8")
@@ -104,7 +99,7 @@ def test_write_typst_code_block(tmp_path: Path) -> None:
     text = output.read_text(encoding="utf-8")
     assert "#raw(" in text
     assert "block: true" in text
-    assert "lang: \"python\"" in text
+    assert 'lang: "python"' in text
 
 
 def test_write_typst_blockquote(tmp_path: Path) -> None:

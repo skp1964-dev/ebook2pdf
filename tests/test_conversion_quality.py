@@ -12,12 +12,9 @@ and non-PDF export formats produce valid files.
 from __future__ import annotations
 
 from pathlib import Path
-from zipfile import ZipFile
 
-import pytest
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from lxml import etree
 
 from ebook2pdf.config import Style
 from ebook2pdf.exporters.docx import write_docx
@@ -205,7 +202,7 @@ class TestMathMLEquations:
         assert equation_style is not None, "Equation style missing from styles.xml"
         props = equation_style.find("style:paragraph-properties", namespaces)
         assert props is not None
-        assert props.get("{%s}text-align" % namespaces["fo"]) == "center"
+        assert props.get("{{{}}}text-align".format(namespaces["fo"])) == "center"
 
         text_content = " ".join(content.itertext())
         assert "E" in text_content
@@ -295,7 +292,7 @@ class TestHeadingTitleAlignment:
         assert default_style is not None
         props = default_style.find("style:paragraph-properties", namespaces)
         assert props is not None
-        assert props.get("{%s}text-align" % namespaces["fo"]) == "justify"
+        assert props.get("{{{}}}text-align".format(namespaces["fo"])) == "justify"
 
         # Content should contain the title text.
         content_text = " ".join(content.itertext())
@@ -408,7 +405,5 @@ class TestPdfDerivedEpubRepair:
         pdf = tmp_path / "bullets.pdf"
         result = convert(pdf_derived_epub, pdf, ConvertOptions(force=True))
         assert result.render is not None
-        # The book should contain list items from the ● bullets.
-        list_items = [c for c in result.book.chapters[0].html.split("<") if "li" in c.lower()]
         # At minimum the book was processed without error.
         assert result.book.chapters[0].html != ""

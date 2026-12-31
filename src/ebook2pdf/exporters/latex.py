@@ -204,9 +204,7 @@ def _blocks(node, assets: AssetCollector) -> str:
         if name == "figcaption" and content:
             return "\\caption{" + content + "}"
         return content
-    return "\n".join(
-        value for child in node.children if (value := _blocks(child, assets)).strip()
-    )
+    return "\n".join(value for child in node.children if (value := _blocks(child, assets)).strip())
 
 
 def write_latex(book: Book, output: Path, *, assets_dir: Path | None = None) -> Path:

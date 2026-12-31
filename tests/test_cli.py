@@ -625,7 +625,6 @@ def test_convert_llm_gracefully_skips_when_unreachable(monkeypatch, tmp_path: Pa
 def test_convert_agent_passes_llm_settings(monkeypatch, tmp_path: Path) -> None:
     """Agent pass receives settings built from CLI --llm-* options."""
     import ebook2pdf.agent as agent_mod
-    from ebook2pdf import pipeline
 
     seen: dict = {}
 

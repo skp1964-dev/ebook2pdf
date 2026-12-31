@@ -582,25 +582,35 @@ def test_toc_page_numbers_flush_right_and_real(tmp_path: Path) -> None:
 
     from ebook2pdf.config import Style
     from ebook2pdf.model import Book, Chapter
-    from ebook2pdf.render.html import render_book, RenderOptions
+    from ebook2pdf.render.html import RenderOptions, render_book
     from ebook2pdf.verify import verify_pdf
 
     titles = [
-        "Introduction", "Getting Started", "Core Concepts", "Syntax and Types",
-        "Ownership and Borrowing", "Lifetimes", "Structs and Enums", "Traits",
-        "Generics", "Collections", "Error Handling", "Testing",
-        "Concurrency", "Unsafe Rust", "Macros", "The Standard Library",
+        "Introduction",
+        "Getting Started",
+        "Core Concepts",
+        "Syntax and Types",
+        "Ownership and Borrowing",
+        "Lifetimes",
+        "Structs and Enums",
+        "Traits",
+        "Generics",
+        "Collections",
+        "Error Handling",
+        "Testing",
+        "Concurrency",
+        "Unsafe Rust",
+        "Macros",
+        "The Standard Library",
     ]
     chapters = []
-    for index, title in enumerate(titles, start=1):
+    for title in titles:
         body = (
-            f"<h2>Overview</h2>"
+            "<h2>Overview</h2>"
             "<p>Body paragraph one with prose to give the chapter height.</p>"
             "<p>Body paragraph two continues on its own page.</p>"
         )
-        chapters.append(
-            Chapter(title=title, label="", html=body, include_in_toc=True)
-        )
+        chapters.append(Chapter(title=title, label="", html=body, include_in_toc=True))
     book = Book(
         title="ToC Regression Book",
         author="QA",
@@ -608,9 +618,7 @@ def test_toc_page_numbers_flush_right_and_real(tmp_path: Path) -> None:
         workdir=tmp_path / "work",
     )
     pdf = tmp_path / "toc.pdf"
-    result = render_book(
-        book, pdf, RenderOptions(style=Style.MANNING, verify=False, no_cover=True)
-    )
+    result = render_book(book, pdf, RenderOptions(style=Style.MANNING, verify=False, no_cover=True))
     assert pdf.exists()
     assert result.toc_entries == 2 * len(chapters)
 
@@ -635,14 +643,12 @@ def test_toc_page_numbers_flush_right_and_real(tmp_path: Path) -> None:
             assert nums, f"no right-aligned page numbers on ToC page {pno}"
             found = True
             ys = [w[1] for w in nums]
-            for earlier, later in zip(ys, ys[1:]):
+            for earlier, later in zip(ys, ys[1:], strict=False):
                 assert later - earlier > 4, (
                     f"stacked ToC page numbers y {earlier:.1f} -> {later:.1f}"
                 )
             for w in nums:
-                assert w[2] > right_edge - 30, (
-                    f"ToC page number not flush right: x1={w[2]:.1f}"
-                )
+                assert w[2] > right_edge - 30, f"ToC page number not flush right: x1={w[2]:.1f}"
         assert found, "no Contents page rendered"
     finally:
         doc.close()

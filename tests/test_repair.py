@@ -4,10 +4,7 @@ from __future__ import annotations
 
 from bs4 import BeautifulSoup, Tag
 
-import pytest
-
 from ebook2pdf.ingest.repair import (
-    INDENT,
     Repairer,
     _indent_level,
     is_heading_p,
@@ -66,7 +63,9 @@ class TestLooksLikeCode:
         assert not looks_like_code("This is a normal sentence with more than eight words.")
         assert not looks_like_code("Another complete sentence that ends with a period.")
         assert not looks_like_code("This sentence has more than twelve words ending with a period.")
-        assert not looks_like_code("Yet another longer sentence that is definitely more than twelve words here.")
+        assert not looks_like_code(
+            "Yet another longer sentence that is definitely more than twelve words here."
+        )
 
     def test_code_punctuation_returns_true(self) -> None:
         assert looks_like_code("x = { y: 1 }")
@@ -76,7 +75,9 @@ class TestLooksLikeCode:
         assert not looks_like_code("just plain words here without punctuation")
 
     def test_code_punctuation_false(self) -> None:
-        assert not looks_like_code("hello world foo bar baz qux quux quuz corge grault garply waldo")
+        assert not looks_like_code(
+            "hello world foo bar baz qux quux quuz corge grault garply waldo"
+        )
 
 
 class TestStartsCodeBlock:
@@ -116,8 +117,8 @@ class TestIsHeadingP:
         assert not is_heading_p(self._p("<p></p>"))
 
     def test_bullet_starts_returns_false(self) -> None:
-        assert not is_heading_p(self._p('<p>● item</p>'))
-        assert not is_heading_p(self._p('<p>• item</p>'))
+        assert not is_heading_p(self._p("<p>● item</p>"))
+        assert not is_heading_p(self._p("<p>• item</p>"))
 
     def test_language_labels_return_false(self) -> None:
         for label in ("Python", "Bash", "JavaScript", "JSON", "HTML", "CSS", "SQL", "Tree"):
@@ -160,7 +161,6 @@ class TestIsHeadingP:
         assert not is_heading_p(self._p('<p class="class_s9X">' + "A" * 81 + "</p>"))
 
     def test_indent_level(self) -> None:
-        from ebook2pdf.ingest.repair import _indent_level
 
         assert _indent_level("class_s9U") == 0
         assert _indent_level("class_s4VC") == 2
@@ -209,11 +209,7 @@ class TestRepairer:
 
     def test_appendix_h2_with_h3(self) -> None:
         """h2 'Appendix A' followed by h3 becomes an appendix chapter."""
-        docs = [
-            _doc(
-                "<html><body><h2>Appendix B</h2><h3>More Details</h3></body></html>"
-            )
-        ]
+        docs = [_doc("<html><body><h2>Appendix B</h2><h3>More Details</h3></body></html>")]
         repairer = Repairer()
         chapters = repairer.parse(docs)
         assert len(chapters) == 1
@@ -263,11 +259,7 @@ class TestRepairer:
     def test_code_strong_class(self) -> None:
         """A paragraph in a strong-code class becomes a code block even without a label."""
         docs = [
-            _doc(
-                "<html><body><h1>Chapter 1</h1>"
-                '<p class="class_s9U">import os</p>'
-                "</body></html>"
-            )
+            _doc('<html><body><h1>Chapter 1</h1><p class="class_s9U">import os</p></body></html>')
         ]
         repairer = Repairer()
         chapters = repairer.parse(docs)
@@ -312,8 +304,8 @@ class TestRepairer:
         docs = [
             _doc(
                 "<html><body><h1>Chapter 1</h1>"
-                '<table><tr><th>A</th><th>B</th></tr>'
-                '<tr><td>1</td><td>2</td></tr></table>'
+                "<table><tr><th>A</th><th>B</th></tr>"
+                "<tr><td>1</td><td>2</td></tr></table>"
                 "</body></html>"
             )
         ]
@@ -325,7 +317,9 @@ class TestRepairer:
 
     def test_image_skipped(self) -> None:
         """img elements are skipped (they are in the skip list at the top of _parse_blocks)."""
-        docs = [_doc('<html><body><h1>Chapter 1</h1><img src="pic.png" alt="A picture"/></body></html>')]
+        docs = [
+            _doc('<html><body><h1>Chapter 1</h1><img src="pic.png" alt="A picture"/></body></html>')
+        ]
         repairer = Repairer()
         chapters = repairer.parse(docs)
         assert len(chapters) == 1
@@ -335,9 +329,7 @@ class TestRepairer:
         """Paragraphs in class_s56 or class_s6RX become lead paragraphs."""
         docs = [
             _doc(
-                '<html><body><h1>Chapter 1</h1>'
-                '<p class="class_s56">Lead-in text.</p>'
-                "</body></html>"
+                '<html><body><h1>Chapter 1</h1><p class="class_s56">Lead-in text.</p></body></html>'
             )
         ]
         repairer = Repairer()

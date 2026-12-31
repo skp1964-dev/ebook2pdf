@@ -12,7 +12,7 @@ _.python.venv = { path = ".venv", create = true }
 _.path = ["scripts", "bin"]
 
 [tasks]
-install = "uv sync"
+install = "uv sync --all-extras"
 run = "uv run ebook2pdf"
 test = "uv run pytest"
 test-cov = "uv run pytest --cov=ebook2pdf --cov-report=term-missing"
