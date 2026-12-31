@@ -88,7 +88,7 @@ def _add_inline(
             src = child.get("src")
             asset = find_asset(book, str(src), assets_dir) if src else None
             if asset is not None:
-                paragraph.add_run().add_picture(asset, width=Inches(5.5))
+                paragraph.add_run().add_picture(str(asset), width=Inches(5.5))
         elif name == "math":
             math_text = _math_text(child).strip()
             if math_text:

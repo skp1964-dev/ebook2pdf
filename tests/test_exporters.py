@@ -5,12 +5,22 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 import pytest
+from bs4 import BeautifulSoup
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from PIL import Image
 
 from ebook2pdf.config import Style
 from ebook2pdf.exporters import write_export
-from ebook2pdf.exporters.docx import write_docx
+from ebook2pdf.exporters.docx import (
+    _add_inline,
+    _add_math_paragraph,
+    _add_table,
+    _apply_page_margins,
+    _math_text,
+    _render_blocks,
+    write_docx,
+)
 from ebook2pdf.exporters.odt import MIMETYPE, write_odt
 from ebook2pdf.model import Book, Chapter
 
@@ -530,3 +540,113 @@ def test_write_export_passes_style_to_typst_and_latex(tmp_path: Path) -> None:
     latex_text = latex_out.read_text(encoding="utf-8")
     assert "\\usepackage[top=2.4cm,bottom=2.4cm,left=2.1cm,right=2.1cm]{geometry}" in latex_text
     assert "\\title{\\raggedright Dispatch Book}" in latex_text
+
+
+def test_docx_margins_none_for_unmapped_style(tmp_path: Path) -> None:
+    doc = Document()
+    _apply_page_margins(doc, "not-a-registered-style")
+
+
+def test_docx_inline_collapses_whitespace(tmp_path: Path) -> None:
+    doc = Document()
+    paragraph = doc.add_paragraph()
+    soup = BeautifulSoup("<p>a   b</p>", "lxml")
+    book = Book(title="t", workdir=tmp_path)
+    _add_inline(paragraph, soup.p, book, None)
+    assert paragraph.runs[0].text == "a b"
+
+
+def test_docx_inline_skips_empty_text(tmp_path: Path) -> None:
+    doc = Document()
+    paragraph = doc.add_paragraph()
+    soup = BeautifulSoup("<p>x</p>", "lxml")
+    soup.p.insert(0, "")
+    book = Book(title="t", workdir=tmp_path)
+    _add_inline(paragraph, soup.p, book, None)
+    assert [run.text for run in paragraph.runs] == ["x"]
+
+
+def test_docx_br_tag_adds_break_run(tmp_path: Path) -> None:
+    doc = Document()
+    paragraph = doc.add_paragraph()
+    soup = BeautifulSoup("<p>a<br/>b</p>", "lxml")
+    book = Book(title="t", workdir=tmp_path)
+    _add_inline(paragraph, soup.p, book, None)
+    assert len(paragraph.runs) == 3
+
+
+def test_docx_image_renders_when_asset_found(tmp_path: Path) -> None:
+    image = tmp_path / "img.png"
+    Image.new("RGB", (10, 10), (255, 0, 0)).save(image, format="PNG")
+    soup = BeautifulSoup('<p><img src="img.png"></p>', "lxml")
+    book = Book(title="t", workdir=tmp_path)
+    doc = Document()
+    paragraph = doc.add_paragraph()
+    _add_inline(paragraph, soup.p, book, tmp_path)
+    assert len(paragraph.runs) == 1
+    assert "drawing" in paragraph.runs[0]._r.xml
+
+
+def test_docx_table_renders(tmp_path: Path) -> None:
+    doc = Document()
+    soup = BeautifulSoup("<table><tr><th>A</th><td>B</td></tr></table>", "lxml")
+    book = Book(title="t", workdir=tmp_path)
+    _add_table(doc, soup.table, book, tmp_path)
+    assert len(doc.tables) == 1
+    assert doc.tables[0].cell(0, 0).text == "A"
+    assert doc.tables[0].cell(0, 1).text == "B"
+
+
+def test_docx_math_text_extracts_mi_text_and_unknown_tags(tmp_path: Path) -> None:
+    soup = BeautifulSoup("<math><mi>x</mi> z <unknown>y</unknown></math>", "lxml")
+    assert _math_text(soup.math) == "x z y"
+
+
+def test_docx_math_paragraph_falls_back_to_node_text(tmp_path: Path) -> None:
+    doc = Document()
+    soup = BeautifulSoup("<math><annotation>skip me</annotation></math>", "lxml")
+    book = Book(title="t", workdir=tmp_path)
+    _add_math_paragraph(doc, soup.math, book, None)
+    paragraph = doc.paragraphs[-1]
+    assert paragraph.alignment == WD_ALIGN_PARAGRAPH.CENTER
+
+
+def test_docx_heading_renders_when_it_differs_from_chapter_title(tmp_path: Path) -> None:
+    doc = Document()
+    soup = BeautifulSoup("<h1>Different Heading</h1>", "lxml")
+    book = Book(title="t", workdir=tmp_path)
+    _render_blocks(doc, soup.body, book, None, chapter_title="Chapter Title")
+    assert "Different Heading" in " ".join(p.text for p in doc.paragraphs)
+
+
+def test_docx_blockquote_is_italic(tmp_path: Path) -> None:
+    doc = Document()
+    soup = BeautifulSoup("<blockquote><p>quoted</p></blockquote>", "lxml")
+    book = Book(title="t", workdir=tmp_path)
+    _render_blocks(doc, soup.body, book, None)
+    indented = [p for p in doc.paragraphs if p.paragraph_format.left_indent is not None]
+    assert indented
+    assert indented[0].runs[0].italic
+
+
+def test_docx_without_title_skips_title_paragraph(tmp_path: Path) -> None:
+    book = Book(title="", author="A. Writer", chapters=[Chapter(title="C", html="<p>x</p>")])
+    output = write_docx(book, tmp_path / "notitle.docx")
+    doc = Document(output)
+    assert doc.paragraphs[0].text == "A. Writer"
+
+
+def test_docx_chapter_without_heading_skips_heading(tmp_path: Path) -> None:
+    book = Book(title="t", chapters=[Chapter(title="", label="", html="<p>x</p>")])
+    output = write_docx(book, tmp_path / "noheading.docx")
+    doc = Document(output)
+    assert "x" in doc.paragraphs[-1].text
+
+
+def test_docx_inline_math_without_text_adds_no_run(tmp_path: Path) -> None:
+    doc = Document()
+    paragraph = doc.add_paragraph()
+    soup = BeautifulSoup("<p>before <math></math> after</p>", "lxml")
+    book = Book(title="t", workdir=tmp_path)
+    _add_inline(paragraph, soup.p, book, None)
+    assert [run.text.strip() for run in paragraph.runs] == ["before", "after"]

@@ -9,8 +9,8 @@ Convert poorly formatted ebooks (EPUB, PDF-derived EPUB, HTML, Markdown, Calibre
 - **Branch:** `origin/master`, working tree clean
 - **Latest commit:** `db54be7 feat(exporters): project publisher style into typst and latex`
 - **Version:** 0.3.0
-- **Test count:** 325 passing (run all test files individually — `pytest tests/` directory collection is flaky; pass individual files)
-- **Coverage:** 79% overall; key modules: latex.py 94%, odt.py 84%, typst.py 80%, docx.py 74%, pipeline.py 79%, agent.py 79%, llm.py 90%
+- **Test count:** 368 passing (run all test files individually — `pytest tests/` directory collection is flaky; pass individual files)
+- **Coverage:** 81% overall; key modules: html.py 100%, epub.py 99%, common.py 97%, docx.py 93%, mcp_server.py 93%, latex.py 94%, odt.py 84%, typst.py 80%, pipeline.py 79%, agent.py 79%, llm.py 90%
 
 ## Completed Work
 
@@ -47,6 +47,10 @@ Convert poorly formatted ebooks (EPUB, PDF-derived EPUB, HTML, Markdown, Calibre
 - LaTeX: `\usepackage[top=…,bottom=…,left=…,right=…]{geometry}` in preamble; left-set styles use `\raggedright` title and `\parbox{\linewidth}{\raggedright …}` author (plain `\raggedright` in `\author` is swallowed by the book class's `tabular[c]`)
 - `write_export` passes `style=` through to both writers; style-less output is byte-identical to before
 - Verified end-to-end with the real toolchain: typst 0.15.1 and pdflatex compile all styles cleanly; rendered pages visually confirm margins and title alignment
+
+### Coverage Sprint (DONE)
+- Added targeted unit tests raising coverage: `exporters/common.py` 72%→97%, `exporters/docx.py` 74%→93%, `exporters/epub.py` 74%→99%, `exporters/html.py` 69%→100%, `mcp_server.py` 78%→93% (368 tests total).
+- Fixed a latent bug: `write_docx` image insertion passed a `Path` to `python-docx.add_picture`, which requires a string path — now `str(asset)`.
 
 ## Architecture Overview
 
@@ -147,17 +151,17 @@ Package path: `/home/sysadmin/Projects/00-local/ebook2pdf/../ebook2pdf_0.3.0_all
 ## Pending Work / Next Steps
 
 1. **CI** — green on push to master: the test job passes (python-docx declared, Qt GUI tests skip cleanly on headless runners lacking libEGL, COLUMNS forced wide for stable help assertions) and the deb job verifies system deps against debian/control Build-Depends
-2. **Coverage improvement** — remaining lowest modules: `qt_gui.py` (70% local; skipped on CI runners), `exporters/common.py` (72%), `ingest/epub.py` (73%), `exporters/docx.py` (74%), `gui.py` (75%), `ingest/html.py` (76%), `mcp_server.py` (78%)
+2. **Coverage improvement** — exporters now at 93-100% (common/docx/epub/html/mcp); remaining lowest: `qt_gui.py` (70% local; skipped on CI runners), `gui.py` (75%), plus various `ingest/` modules
 3. **GUI** — `qt_gui.py` (70%) and `gui.py` (75%) have partial coverage; optional PySide6 frontend
-4. **MCP server** — `mcp_server.py` (78%) has partial coverage via `test_mcp.py` (requires `mcp` extra)
+4. **MCP server** — `mcp_server.py` (93%) has substantial coverage via `test_mcp.py` (requires `mcp` extra)
 
 ## Coverage Summary (as of this commit)
 
-Total: 79% (up from ~67%)
+Total: 81% (up from ~67%)
 
 Key module improvements:
 - `ingest/repair.py`: 57% → 85% (`tests/test_repair.py`)
-- `mcp_server.py`: 0% → 77% (`tests/test_mcp.py`, requires `mcp` extra)
+- `mcp_server.py`: 0% → 93% (`tests/test_mcp.py`, requires `mcp` extra)
 - `gui.py`: 0% → 75% (`tests/test_gui_backend.py`, `tests/test_gui.py`)
 - `qt_gui.py`: 0% → 70% (`tests/test_qt_gui.py`)
 - `ingest/calibre.py`: 21% → 93% (`tests/test_calibre.py`)
@@ -165,7 +169,10 @@ Key module improvements:
 - `exporters/latex.py`: 70% → 94% (`tests/test_latex.py` + style-projection tests)
 - `exporters/typst.py`: 68% → 80% (`tests/test_typst.py` + style-projection tests)
 - `exporters/odt.py`: 78% → 84% (added tests in `tests/test_exporters.py`)
-- `exporters/common.py`: 72% (shared block walker + title rule)
+- `exporters/common.py`: 72% → 97% (`tests/test_exporters_common.py`)
+- `exporters/docx.py`: 74% → 93% (`tests/test_exporters.py`)
+- `exporters/epub.py`: 74% → 99% (`tests/test_exporters_epub_html.py`)
+- `exporters/html.py`: 69% → 100% (`tests/test_exporters_epub_html.py`)
 
 ## Important Context
 
