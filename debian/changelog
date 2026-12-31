@@ -5,6 +5,8 @@ ebookfmt (0.4.1) unstable; urgency=medium
     CLI is now ``ebookfmt-cli`` and the Qt GUI launcher is ``ebookfmt``.
     Python import package is ``ebookfmt``; TOML config is ``ebookfmt.toml``.
 
+ -- ebookfmt contributors <ebookfmt@example.invalid>  Fri, 01 Jan 2027 12:00:00 +0000
+
 ebookfmt (0.4.0) unstable; urgency=medium
 
   * Project publisher style into every output family: --style now sets page

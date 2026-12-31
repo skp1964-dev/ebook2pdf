@@ -43,6 +43,7 @@ debian/*.debhelper
 debian/*.debhelper.log
 debian/debhelper-build-stamp
 debian/ebook2pdf/
+debian/ebookfmt/
 ../*.deb
 ../*.buildinfo
 ../*.changes
