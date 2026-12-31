@@ -1,3 +1,16 @@
+ebook2pdf (0.4.0) unstable; urgency=medium
+
+  * Project publisher style into every output family: --style now sets page
+    margins and title alignment in ODT, DOCX, Typst and LaTeX exports
+    (previously PDF/ODT/DOCX only); shared block walker and title rule live
+    in exporters/common.py.
+  * Add targeted unit tests for common/docx/epub/html/mcp exporters;
+    coverage 79% -> 81% (368 tests).
+  * Fix latent bug: write_docx image insertion passed a Path to
+    python-docx.add_picture; now str(asset).
+
+ -- ebook2pdf contributors <ebook2pdf@example.invalid>  Fri, 01 Jan 2027 00:00:00 +0000
+
 ebook2pdf (0.3.0) unstable; urgency=medium
 
   * Add format-aware conversion outputs: EPUB, HTML, ODT, DOCX, Typst and

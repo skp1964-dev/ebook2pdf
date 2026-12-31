@@ -7,8 +7,8 @@ Convert poorly formatted ebooks (EPUB, PDF-derived EPUB, HTML, Markdown, Calibre
 ## Current State (as of latest commit)
 
 - **Branch:** `origin/master`, working tree clean
-- **Latest commit:** `db54be7 feat(exporters): project publisher style into typst and latex`
-- **Version:** 0.3.0
+- **Latest commit:** `0d480f4 test: raise coverage for common/docx/epub/html/mcp exporters`
+- **Version:** 0.4.0
 - **Test count:** 368 passing (run all test files individually — `pytest tests/` directory collection is flaky; pass individual files)
 - **Coverage:** 81% overall; key modules: html.py 100%, epub.py 99%, common.py 97%, docx.py 93%, mcp_server.py 93%, latex.py 94%, odt.py 84%, typst.py 80%, pipeline.py 79%, agent.py 79%, llm.py 90%
 
@@ -145,15 +145,14 @@ url = "http://127.0.0.1:8090/v1"
 ## Deb Packaging
 
 Build: `mise run deb` or `dpkg-buildpackage -us -uc -b`
-Install: `sudo dpkg -i ../ebook2pdf_0.3.0_all.deb`
-Package path: `/home/sysadmin/Projects/00-local/ebook2pdf/../ebook2pdf_0.3.0_all.deb`
+Install: `sudo dpkg -i ../ebook2pdf_0.4.0_all.deb`
+Package path: `/home/sysadmin/Projects/00-local/ebook2pdf/../ebook2pdf_0.4.0_all.deb`
 
 ## Pending Work / Next Steps
 
-1. **CI** — green on push to master: the test job passes (python-docx declared, Qt GUI tests skip cleanly on headless runners lacking libEGL, COLUMNS forced wide for stable help assertions) and the deb job verifies system deps against debian/control Build-Depends
+1. **CI** — green on push to master; action versions bumped to checkout@v7 / mise@v5 / codecov@v7 to clear Node 20 deprecation annotations
 2. **Coverage improvement** — exporters now at 93-100% (common/docx/epub/html/mcp); remaining lowest: `qt_gui.py` (70% local; skipped on CI runners), `gui.py` (75%), plus various `ingest/` modules
 3. **GUI** — `qt_gui.py` (70%) and `gui.py` (75%) have partial coverage; optional PySide6 frontend
-4. **MCP server** — `mcp_server.py` (93%) has substantial coverage via `test_mcp.py` (requires `mcp` extra)
 
 ## Coverage Summary (as of this commit)
 
