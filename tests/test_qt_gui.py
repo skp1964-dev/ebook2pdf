@@ -5,7 +5,9 @@ from pathlib import Path
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-pytest.importorskip("PySide6")
+# Guard the QtWidgets submodule, not just the top-level package: importing
+# it loads native Qt libraries (libEGL etc.) that headless CI runners lack.
+pytest.importorskip("PySide6.QtWidgets")
 
 from PySide6.QtWidgets import QApplication, QListWidgetItem  # noqa: E402
 
