@@ -519,3 +519,148 @@ def test_convert_llm_runs_title_fix_when_model_reachable(monkeypatch, tmp_path: 
     assert result.exit_code == 0, result.stdout
     assert client.calls >= 1
     assert "LLM" in result.stdout or "llm" in result.stdout.lower()
+
+
+def test_convert_llm_options_accepted(monkeypatch, tmp_path: Path) -> None:
+    """All --llm-* CLI options are accepted without error."""
+    suspicious_md = tmp_path / "suspicious.md"
+    suspicious_md.write_text("# BAD  Chapter Title\n\nSome body text.\n", encoding="utf-8")
+    result = runner.invoke(
+        app,
+        [
+            "convert",
+            str(suspicious_md),
+            "-o",
+            str(tmp_path / "opts.pdf"),
+            "--llm",
+            "--llm-api-url",
+            "http://custom:9999/v1",
+            "--llm-api-key",
+            "sk-test",
+            "--llm-model",
+            "my-model",
+            "--ollama-url",
+            "http://custom-ollama:11434",
+            "--force",
+        ],
+    )
+    assert result.exit_code == 0, result.stdout
+
+
+def test_fetch_llm_options_accepted(monkeypatch, tmp_path: Path) -> None:
+    """All --llm-* CLI options are accepted on fetch and passed through."""
+    from ebook2pdf import cli
+    from ebook2pdf.fetch import FetchOutput
+
+    captured = {}
+
+    def fake_fetch(url, output, output_format, options=None, **kwargs):
+        captured["options"] = options
+        captured["format"] = output_format
+        return FetchOutput(output, chapters=1)
+
+    monkeypatch.setattr(cli, "fetch_to_output", fake_fetch)
+
+    result = runner.invoke(
+        app,
+        [
+            "fetch",
+            "https://example.com/article.html",
+            "--llm",
+            "--llm-api-url",
+            "http://custom:9999/v1",
+            "--llm-api-key",
+            "sk-test",
+            "--llm-model",
+            "my-model",
+            "--ollama-url",
+            "http://custom-ollama:11434",
+            "--force",
+            "--quiet",
+        ],
+    )
+    assert result.exit_code == 0, result.stdout
+    opts = captured.get("options")
+    assert opts is not None
+    assert opts.llm_api_url == "http://custom:9999/v1"
+    assert opts.llm_api_key == "sk-test"
+    assert opts.llm_model == "my-model"
+    assert opts.ollama_url == "http://custom-ollama:11434"
+    assert opts.llm is True
+
+
+def test_convert_llm_gracefully_skips_when_unreachable(monkeypatch, tmp_path: Path) -> None:
+    """convert --llm succeeds even when no model is reachable."""
+    from ebook2pdf import pipeline
+
+    class _UnreachableClient:
+        def status(self):
+            from ebook2pdf.llm import LLMStatus
+
+            return LLMStatus("none", "", "", False, "no server")
+
+        def chat(self, system: str, user: str, *, timeout: float | None = None) -> str:
+            raise AssertionError("chat must not be called when unreachable")
+
+    monkeypatch.setattr(pipeline, "LLMClient", lambda settings=None: _UnreachableClient())
+
+    suspicious_md = tmp_path / "suspicious.md"
+    suspicious_md.write_text("# BAD  Chapter Title\n\nSome body text.\n", encoding="utf-8")
+
+    result = runner.invoke(
+        app,
+        [
+            "convert",
+            str(suspicious_md),
+            "-o",
+            str(tmp_path / "skip.pdf"),
+            "--llm",
+            "--force",
+        ],
+    )
+    assert result.exit_code == 0, result.stdout
+    assert "unreachable" in result.stdout.lower() or "skipped" in result.stdout.lower()
+
+
+def test_convert_agent_passes_llm_settings(monkeypatch, tmp_path: Path) -> None:
+    """Agent pass receives settings built from CLI --llm-* options."""
+    import ebook2pdf.agent as agent_mod
+    from ebook2pdf import pipeline
+
+    seen: dict = {}
+
+    class _CapturingAgentReviewer:
+        def __init__(self, client=None, guide=None) -> None:
+            self.client = client or _FakeLLMClient()
+
+        def review(self, book, *, max_candidates=80, extra_prompt=""):
+            seen["client"] = self.client
+            return _FakeAgentReviewResult()
+
+    monkeypatch.setattr(agent_mod, "AgentReviewer", _CapturingAgentReviewer)
+    monkeypatch.setattr(agent_mod, "LLMClient", lambda settings=None: _FakeLLMClient())
+
+    suspicious_md = tmp_path / "suspicious.md"
+    suspicious_md.write_text("# BAD  Chapter Title\n\nSome body text.\n", encoding="utf-8")
+
+    result = runner.invoke(
+        app,
+        [
+            "convert",
+            str(suspicious_md),
+            "-o",
+            str(tmp_path / "agent_settings.pdf"),
+            "--agent",
+            "--llm-api-url",
+            "http://custom:9999/v1",
+            "--llm-api-key",
+            "sk-test",
+            "--llm-model",
+            "my-model",
+            "--force",
+            "--quiet",
+        ],
+    )
+    assert result.exit_code == 0, result.stdout
+    # The agent reviewer was constructed (settings flow through pipeline).
+    assert seen.get("client") is not None

@@ -233,3 +233,105 @@ def test_title_text_is_truncated(monkeypatch) -> None:
     normalize_book_titles(book, LLMClient(settings))
     payload = json.loads(posts[0]["json"]["messages"][1]["content"])
     assert len(payload[0]["text"]) == llm_mod.MAX_TITLE_TEXT_LEN
+
+
+def test_malformed_json_returns_empty_and_book_untouched(monkeypatch) -> None:
+    """Model returns non-JSON; normalize_book_titles returns [] and leaves book unchanged."""
+    _, posts = install_fake_http(monkeypatch, {"9999": chat_response("not json at all")})
+    book = Book(title="T", chapters=[Chapter(title="BAD  title", html="<h2>BAD  heading</h2>")])
+    settings = LLMSettings(api_url="http://127.0.0.1:9999/v1", model="m")
+    changed = normalize_book_titles(book, LLMClient(settings))
+    assert changed == []
+    assert book.chapters[0].title == "BAD  title"  # untouched
+
+
+def test_malformed_json_with_brackets_returns_empty(monkeypatch) -> None:
+    """Model returns '[{' but invalid JSON; returns []."""
+    _, posts = install_fake_http(monkeypatch, {"9999": chat_response("[{invalid json here")})
+    book = Book(title="T", chapters=[Chapter(title="BAD  title", html="")])
+    settings = LLMSettings(api_url="http://127.0.0.1:9999/v1", model="m")
+    changed = normalize_book_titles(book, LLMClient(settings))
+    assert changed == []
+
+
+def test_empty_candidates_no_chat_call(monkeypatch) -> None:
+    """No suspicious titles means no model call is made."""
+    calls, _ = install_fake_http(monkeypatch, {})
+    book = Book(
+        title="T",
+        chapters=[Chapter(title="Fine title", html="<h2>Normal heading</h2>")],
+    )
+    settings = LLMSettings(api_url="http://127.0.0.1:9999/v1", model="m")
+    changed = normalize_book_titles(book, LLMClient(settings))
+    assert changed == []
+    assert calls == []  # no HTTP at all
+
+
+def test_corrections_out_of_range_skipped(monkeypatch) -> None:
+    """Model returns an id beyond the candidate list; it is skipped."""
+    _, posts = install_fake_http(
+        monkeypatch, {"9999": chat_response('[{"id": 99, "text": "Fixed"}]')}
+    )
+    book = Book(title="T", chapters=[Chapter(title="BAD  title", html="")])
+    settings = LLMSettings(api_url="http://127.0.0.1:9999/v1", model="m")
+    changed = normalize_book_titles(book, LLMClient(settings))
+    assert changed == []
+    assert book.chapters[0].title == "BAD  title"
+
+
+def test_corrections_empty_text_skipped(monkeypatch) -> None:
+    """Model returns empty corrected text; candidate is skipped."""
+    _, posts = install_fake_http(monkeypatch, {"9999": chat_response('[{"id": 0, "text": ""}]')})
+    book = Book(title="T", chapters=[Chapter(title="BAD  title", html="")])
+    settings = LLMSettings(api_url="http://127.0.0.1:9999/v1", model="m")
+    changed = normalize_book_titles(book, LLMClient(settings))
+    assert changed == []
+    assert book.chapters[0].title == "BAD  title"
+
+
+def test_corrections_same_text_skipped(monkeypatch) -> None:
+    """Model returns the same text; no change recorded."""
+    _, posts = install_fake_http(
+        monkeypatch, {"9999": chat_response('[{"id": 0, "text": "BAD  title"}]')}
+    )
+    book = Book(title="T", chapters=[Chapter(title="BAD  title", html="")])
+    settings = LLMSettings(api_url="http://127.0.0.1:9999/v1", model="m")
+    changed = normalize_book_titles(book, LLMClient(settings))
+    assert changed == []
+
+
+def test_unreachable_llm_status(monkeypatch) -> None:
+    """No server reachable -> status reports unreachable, chat raises."""
+    install_fake_http(monkeypatch, {})
+    client = LLMClient(LLMSettings())
+    status = client.status()
+    assert not status.reachable
+    assert status.provider == "none"
+    assert "probed" in status.detail
+    with pytest.raises(Ebook2PDFError, match="No reachable LLM server"):
+        client.chat("sys", "user")
+
+
+def test_prompt_trimming_stays_within_budget(monkeypatch) -> None:
+    """Oversized user prompt is trimmed to MAX_PROMPT_CHARS."""
+    _, posts = install_fake_http(monkeypatch, {"9999": chat_response("[]")})
+    settings = LLMSettings(api_url="http://127.0.0.1:9999/v1", model="m")
+    huge = "x" * (llm_mod.MAX_PROMPT_CHARS + 5000)
+    LLMClient(settings).chat("sys", huge)
+    user = posts[0]["json"]["messages"][1]["content"]
+    assert len(user) <= llm_mod.MAX_PROMPT_CHARS - len("sys")
+
+
+def test_suspicious_title_detection(monkeypatch) -> None:
+    """Double spaces, all-caps, and camelCase-ish headings are flagged."""
+    assert llm_mod._suspicious("BAD  title")  # double space
+    assert llm_mod._suspicious("ALL CAPS")  # all upper
+    assert llm_mod._suspicious("getAttribute")  # camelCase lower-upper-lower
+    assert llm_mod._suspicious("parseXml")  # lowercase then capitals then lowercase
+
+
+def test_normal_title_not_suspicious(monkeypatch) -> None:
+    """Ordinary prose headings are not flagged."""
+    assert not llm_mod._suspicious("Getting Started")
+    assert not llm_mod._suspicious("Installation")
+    assert not llm_mod._suspicious("Key Features")

@@ -171,7 +171,9 @@ class LLMSettings:
             api_key=os.environ.get("EBOOK2PDF_API_KEY", "").strip(),
             api_url=os.environ.get("EBOOK2PDF_API_URL", "").strip(),
             model=os.environ.get("EBOOK2PDF_API_MODEL", "").strip(),
-            ollama_url=os.environ.get("EBOOK2PDF_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/"),
+            ollama_url=os.environ.get("EBOOK2PDF_OLLAMA_URL", "http://127.0.0.1:11434")
+            .strip()
+            .rstrip("/"),
         )
 
     @classmethod
