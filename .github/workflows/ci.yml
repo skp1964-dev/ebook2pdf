@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up mise
+        uses: jdx/mise-action@v2
+        with:
+          install: true
+
+      - name: Install dependencies
+        run: mise run install
+
+      - name: Run tests with coverage
+        run: mise run test-cov
+
+      - name: Lint
+        run: mise run lint
+
+      - name: Format check
+        run: mise run fmt --check
+
+      - name: Type check
+        run: mise run typecheck
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          fail_ci_if_error: false
+
+  deb:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up mise
+        uses: jdx/mise-action@v2
+        with:
+          install: true
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential debhelper dh-python python3-all \
+            python3-setuptools python3-pytest weasyprint \
+            python3-pymupdf python3-bs4 python3-lxml python3-ebooklib \
+            python3-pillow python3-markdown python3-httpx \
+            python3-typer python3-rich dpkg-dev
+
+      - name: Build Debian package
+        run: mise run deb

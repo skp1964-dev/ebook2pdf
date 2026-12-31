@@ -391,3 +391,132 @@ def test_batch_convert_editor_format(markdown_book: Path, tmp_path: Path) -> Non
     assert result.exit_code == 0, result.stdout
     assert (output_dir / "notes.tex").is_file()
     assert (output_dir / "second.tex").is_file()
+
+
+class _FakeAgentReviewResult:
+    changes: list = []
+    skipped: int = 0
+    candidates: int = 0
+    skill_source: str = ""
+    skill_fallback: bool = False
+
+    class Status:
+        reachable = True
+        provider = "test"
+        detail = ""
+
+    status = Status()
+
+    def summary(self) -> str:
+        return "agent: 0 candidates, 0 applied, 0 skipped"
+
+
+class _FakeAgentReviewer:
+    def __init__(self, client=None, guide=None) -> None:
+        self.client = client
+
+    def review(self, book, *, max_candidates=80, extra_prompt=""):
+        return _FakeAgentReviewResult()
+
+
+class _FakeLLMClient:
+    """A stand-in LLM that returns safe, deterministic responses."""
+
+    def __init__(self, answer: str = "[]") -> None:
+        self.answer = answer
+        self.calls = 0
+
+    def status(self):
+        from ebook2pdf.llm import LLMStatus
+
+        return LLMStatus("test", "fake-model", "http://test", True, "fake")
+
+    def chat(self, system: str, user: str, *, timeout: float | None = None) -> str:
+        self.calls += 1
+        return self.answer
+
+
+def test_convert_agent_runs_when_model_reachable(
+    monkeypatch, markdown_book: Path, tmp_path: Path
+) -> None:
+    import ebook2pdf.agent as agent_mod
+
+    monkeypatch.setattr(agent_mod, "AgentReviewer", _FakeAgentReviewer)
+    monkeypatch.setattr(agent_mod, "LLMClient", lambda: _FakeLLMClient())
+
+    result = runner.invoke(
+        app,
+        [
+            "convert",
+            str(markdown_book),
+            "-o",
+            str(tmp_path / "agent.pdf"),
+            "--agent",
+            "--force",
+            "--quiet",
+        ],
+    )
+    assert result.exit_code == 0, result.stdout
+    assert "agent" in result.stdout.lower() or "agent fix" in result.stdout.lower()
+
+
+def test_convert_agent_gracefully_skips_when_unreachable(
+    monkeypatch, markdown_book: Path, tmp_path: Path
+) -> None:
+    from ebook2pdf import pipeline
+
+    class _UnreachableClient:
+        def status(self):
+            from ebook2pdf.llm import LLMStatus
+            return LLMStatus("none", "", "", False, "no server")
+
+        def chat(self, system: str, user: str, *, timeout: float | None = None) -> str:
+            raise AssertionError("chat must not be called when unreachable")
+
+    monkeypatch.setattr(pipeline, "LLMClient", lambda: _UnreachableClient())
+
+    result = runner.invoke(
+        app,
+        [
+            "convert",
+            str(markdown_book),
+            "-o",
+            str(tmp_path / "skip.pdf"),
+            "--agent",
+            "--force",
+            "--quiet",
+        ],
+    )
+    assert result.exit_code == 0, result.stdout
+    assert "skipped" in result.stdout.lower() or "unreachable" in result.stdout.lower()
+
+
+def test_convert_llm_runs_title_fix_when_model_reachable(
+    monkeypatch, tmp_path: Path
+) -> None:
+    from ebook2pdf import pipeline
+
+    client = _FakeLLMClient(answer='[]')
+    monkeypatch.setattr(pipeline, "LLMClient", lambda: client)
+
+    # Create a markdown file with suspicious headings to trigger the LLM pass.
+    suspicious_md = tmp_path / "suspicious.md"
+    suspicious_md.write_text(
+        "# BAD  Chapter Title\n\nSome body text.\n\n## BAD  Heading\n\nMore text.\n",
+        encoding="utf-8",
+    )
+
+    result = runner.invoke(
+        app,
+        [
+            "convert",
+            str(suspicious_md),
+            "-o",
+            str(tmp_path / "llm.pdf"),
+            "--llm",
+            "--force",
+        ],
+    )
+    assert result.exit_code == 0, result.stdout
+    assert client.calls >= 1
+    assert "LLM" in result.stdout or "llm" in result.stdout.lower()

@@ -102,6 +102,101 @@ def test_odt_blockquote_has_indented_italic_style(tmp_path: Path) -> None:
     assert text_properties.get("{%s}font-style" % namespaces["fo"]) == "italic"
 
 
+def test_docx_renders_block_math_as_centered_equation(tmp_path: Path) -> None:
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+
+    book = Book(
+        title="Math test",
+        chapters=[
+            Chapter(
+                title="Equations",
+                html=(
+                    "<math display='block'>"
+                    "<semantics><mi>x</mi><annotation encoding='application/x-tex'>x</annotation></semantics>"
+                    "</math>"
+                ),
+            )
+        ],
+    )
+    output = write_docx(book, tmp_path / "math.docx")
+    doc = Document(output)
+
+    math_paras = [
+        p for p in doc.paragraphs
+        if p.alignment == WD_ALIGN_PARAGRAPH.CENTER
+        and p.text.strip() != "Math test"
+    ]
+    assert len(math_paras) >= 1
+    assert "x" in math_paras[0].text
+    # LaTeX annotation duplicate must not appear
+    assert "\\" not in math_paras[0].text
+
+
+def test_docx_handles_inline_math_without_latex_duplicate(tmp_path: Path) -> None:
+    book = Book(
+        title="Inline math",
+        chapters=[
+            Chapter(
+                title="Inline",
+                html="<p>Value is <math><mi>a</mi></math> and <math><mi>b</mi></math>.</p>",
+            )
+        ],
+    )
+    output = write_docx(book, tmp_path / "inline_math.docx")
+    doc = Document(output)
+
+    text = " ".join(p.text for p in doc.paragraphs)
+    assert "a" in text
+    assert "b" in text
+    assert "\\" not in text  # no LaTeX annotation leaks
+
+
+def test_odt_renders_block_math_as_centered_equation(tmp_path: Path) -> None:
+    import zipfile
+    from xml.etree import ElementTree as ET
+
+    book = Book(
+        title="Math test",
+        chapters=[
+            Chapter(
+                title="Equations",
+                html=(
+                    "<math display='block'>"
+                    "<semantics><mi>E</mi><annotation encoding='application/x-tex'>E</annotation></semantics>"
+                    "</math>"
+                ),
+            )
+        ],
+    )
+    output = write_odt(book, tmp_path / "math.odt")
+
+    with zipfile.ZipFile(output) as archive:
+        content = ET.fromstring(archive.read("content.xml"))
+        styles = ET.fromstring(archive.read("styles.xml"))
+
+    namespaces = {
+        "office": "urn:oasis:names:tc:opendocument:xmlns:office:1.0",
+        "style": "urn:oasis:names:tc:opendocument:xmlns:style:1.0",
+        "text": "urn:oasis:names:tc:opendocument:xmlns:text:1.0",
+        "fo": "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0",
+    }
+
+    # Equation style exists and is centred
+    equation_style = styles.find(
+        ".//office:styles/style:style[@style:name='Equation']", namespaces
+    )
+    assert equation_style is not None
+    paragraph_properties = equation_style.find("style:paragraph-properties", namespaces)
+    assert paragraph_properties is not None
+    assert paragraph_properties.get("{%s}text-align" % namespaces["fo"]) == "center"
+
+    # Content contains the math text
+    text = " ".join(content.itertext())
+    assert "E" in text
+    # LaTeX annotation duplicate must not appear
+    assert "\\" not in text
+
+
 def test_odt_preserves_all_markers_in_multi_chapter_book(tmp_path: Path) -> None:
     paragraph = (
         "This deliberately long paragraph checks that ODT export and office "
