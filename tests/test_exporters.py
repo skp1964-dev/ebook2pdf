@@ -4,8 +4,12 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+import pytest
 from docx import Document
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 
+from ebook2pdf.config import Style
+from ebook2pdf.exporters import write_export
 from ebook2pdf.exporters.docx import write_docx
 from ebook2pdf.exporters.odt import MIMETYPE, write_odt
 from ebook2pdf.model import Book, Chapter
@@ -89,17 +93,15 @@ def test_odt_blockquote_has_indented_italic_style(tmp_path: Path) -> None:
 
     quote = content.find(".//text:p[@text:style-name='BlockQuote']", namespaces)
     assert quote is not None
-    style = styles.find(
-        ".//office:styles/style:style[@style:name='BlockQuote']", namespaces
-    )
+    style = styles.find(".//office:styles/style:style[@style:name='BlockQuote']", namespaces)
     assert style is not None
     paragraph_properties = style.find("style:paragraph-properties", namespaces)
     text_properties = style.find("style:text-properties", namespaces)
     assert paragraph_properties is not None
     assert text_properties is not None
-    assert paragraph_properties.get("{%s}margin-left" % namespaces["fo"]) == "0.3in"
-    assert paragraph_properties.get("{%s}margin-right" % namespaces["fo"]) == "0.2in"
-    assert text_properties.get("{%s}font-style" % namespaces["fo"]) == "italic"
+    assert paragraph_properties.get("{{{}}}margin-left".format(namespaces["fo"])) == "0.3in"
+    assert paragraph_properties.get("{{{}}}margin-right".format(namespaces["fo"])) == "0.2in"
+    assert text_properties.get("{{{}}}font-style".format(namespaces["fo"])) == "italic"
 
 
 def test_docx_renders_block_math_as_centered_equation(tmp_path: Path) -> None:
@@ -122,9 +124,9 @@ def test_docx_renders_block_math_as_centered_equation(tmp_path: Path) -> None:
     doc = Document(output)
 
     math_paras = [
-        p for p in doc.paragraphs
-        if p.alignment == WD_ALIGN_PARAGRAPH.CENTER
-        and p.text.strip() != "Math test"
+        p
+        for p in doc.paragraphs
+        if p.alignment == WD_ALIGN_PARAGRAPH.CENTER and p.text.strip() != "Math test"
     ]
     assert len(math_paras) >= 1
     assert "x" in math_paras[0].text
@@ -182,13 +184,11 @@ def test_odt_renders_block_math_as_centered_equation(tmp_path: Path) -> None:
     }
 
     # Equation style exists and is centred
-    equation_style = styles.find(
-        ".//office:styles/style:style[@style:name='Equation']", namespaces
-    )
+    equation_style = styles.find(".//office:styles/style:style[@style:name='Equation']", namespaces)
     assert equation_style is not None
     paragraph_properties = equation_style.find("style:paragraph-properties", namespaces)
     assert paragraph_properties is not None
-    assert paragraph_properties.get("{%s}text-align" % namespaces["fo"]) == "center"
+    assert paragraph_properties.get("{{{}}}text-align".format(namespaces["fo"])) == "center"
 
     # Content contains the math text
     text = " ".join(content.itertext())
@@ -203,9 +203,7 @@ def test_odt_preserves_all_markers_in_multi_chapter_book(tmp_path: Path) -> None
         "rendering preserve content across page boundaries. "
     ) * 8
     expected_markers = [
-        f"E2PDF-C{chapter:02}-P{page:02}"
-        for chapter in range(1, 9)
-        for page in range(1, 13)
+        f"E2PDF-C{chapter:02}-P{page:02}" for chapter in range(1, 9) for page in range(1, 13)
     ]
     book = Book(
         title="Multipage ODT test",
@@ -325,7 +323,7 @@ def test_odt_blockquotes_render(tmp_path: Path) -> None:
         chapters=[
             Chapter(
                 title="Quote Chapter",
-                html='<blockquote><p><strong>Note:</strong> Important text.</p></blockquote>',
+                html="<blockquote><p><strong>Note:</strong> Important text.</p></blockquote>",
             )
         ],
     )
@@ -359,16 +357,157 @@ def test_odt_headings_render_left_aligned(tmp_path: Path) -> None:
     }
 
     # Heading 1 style is left-aligned ("start" is ODT's default for left in LTR)
-    h1_style = styles.find(
-        ".//office:styles/style:style[@style:name='Heading 1']", namespaces
-    )
+    h1_style = styles.find(".//office:styles/style:style[@style:name='Heading 1']", namespaces)
     assert h1_style is not None
     props = h1_style.find("style:paragraph-properties", namespaces)
     assert props is not None
-    align = props.get("{%s}text-align" % namespaces["fo"])
+    align = props.get("{{{}}}text-align".format(namespaces["fo"]))
     assert align in ("left", "start"), f"Expected left or start, got {align!r}"
 
     # Content contains title and heading
     text = " ".join(content.itertext())
     assert "My Book Title" in text
     assert "Chapter One" in text
+
+
+ODT_NS = {
+    "office": "urn:oasis:names:tc:opendocument:xmlns:office:1.0",
+    "style": "urn:oasis:names:tc:opendocument:xmlns:style:1.0",
+    "fo": "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0",
+}
+
+
+def _odt_styles_root(output: Path) -> ET.Element:
+    with zipfile.ZipFile(output) as archive:
+        return ET.fromstring(archive.read("styles.xml"))
+
+
+def _odt_paragraph_align(styles: ET.Element, name: str) -> str | None:
+    style_el = styles.find(f".//office:styles/style:style[@style:name='{name}']", ODT_NS)
+    assert style_el is not None
+    props = style_el.find("style:paragraph-properties", ODT_NS)
+    if props is None:
+        return None
+    return props.get("{{{}}}text-align".format(ODT_NS["fo"]))
+
+
+@pytest.mark.parametrize(
+    ("style", "margins_cm", "title_align"),
+    [
+        (Style.OREILLY, (2.4, 2.4, 2.1, 2.1), WD_ALIGN_PARAGRAPH.LEFT),
+        (Style.RHEINWERK, (2.4, 2.4, 2.1, 2.1), WD_ALIGN_PARAGRAPH.LEFT),
+        (Style.BPB, (2.35, 2.35, 2.0, 2.0), WD_ALIGN_PARAGRAPH.CENTER),
+    ],
+)
+def test_docx_style_sets_margins_and_title_alignment(
+    tmp_path: Path, style: Style, margins_cm: tuple, title_align
+) -> None:
+    book = Book(
+        title="Styled Book",
+        author="A. Writer",
+        chapters=[Chapter(title="Chapter One", html="<p>Body prose.</p>")],
+    )
+    output = write_docx(book, tmp_path / "styled.docx", style=style)
+    doc = Document(output)
+    section = doc.sections[0]
+    top, bottom, left, right = margins_cm
+    assert section.top_margin.cm == pytest.approx(top, abs=0.01)
+    assert section.bottom_margin.cm == pytest.approx(bottom, abs=0.01)
+    assert section.left_margin.cm == pytest.approx(left, abs=0.01)
+    assert section.right_margin.cm == pytest.approx(right, abs=0.01)
+    title, author = doc.paragraphs[0], doc.paragraphs[1]
+    assert title.text == "Styled Book"
+    assert author.text == "A. Writer"
+    assert title.alignment == title_align
+    assert author.alignment == title_align
+
+
+def test_docx_without_style_keeps_default_margins_and_centered_title(tmp_path: Path) -> None:
+    book = Book(
+        title="Plain Book",
+        author="A. Writer",
+        chapters=[Chapter(title="Chapter One", html="<p>Body prose.</p>")],
+    )
+    output = write_docx(book, tmp_path / "plain.docx")
+    doc = Document(output)
+    section = doc.sections[0]
+    # python-docx default template: 1in top/bottom, 1.25in left/right
+    assert section.top_margin.cm == pytest.approx(2.54, abs=0.01)
+    assert section.bottom_margin.cm == pytest.approx(2.54, abs=0.01)
+    assert section.left_margin.cm == pytest.approx(3.175, abs=0.01)
+    assert section.right_margin.cm == pytest.approx(3.175, abs=0.01)
+    assert doc.paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.CENTER
+
+
+@pytest.mark.parametrize(
+    ("style", "margins", "title_align"),
+    [
+        (Style.OREILLY, ("2.4cm", "2.4cm", "2.1cm", "2.1cm"), "start"),
+        (Style.RHEINWERK, ("2.4cm", "2.4cm", "2.1cm", "2.1cm"), "start"),
+        (Style.BPB, ("2.35cm", "2.35cm", "2.0cm", "2.0cm"), "center"),
+    ],
+)
+def test_odt_style_sets_page_layout_and_title_alignment(
+    tmp_path: Path, style: Style, margins: tuple, title_align: str
+) -> None:
+    book = Book(
+        title="Styled Book",
+        author="A. Writer",
+        chapters=[Chapter(title="Chapter One", html="<p>Body prose.</p>")],
+    )
+    output = write_odt(book, tmp_path / "styled.odt", style=style)
+    styles = _odt_styles_root(output)
+
+    layout = styles.find(".//style:page-layout", ODT_NS)
+    assert layout is not None
+    assert layout.get("{{{}}}name".format(ODT_NS["style"])) == "pm1"
+    props = layout.find("style:page-layout-properties", ODT_NS)
+    assert props is not None
+    top, bottom, left, right = margins
+    assert props.get("{{{}}}margin-top".format(ODT_NS["fo"])) == top
+    assert props.get("{{{}}}margin-bottom".format(ODT_NS["fo"])) == bottom
+    assert props.get("{{{}}}margin-left".format(ODT_NS["fo"])) == left
+    assert props.get("{{{}}}margin-right".format(ODT_NS["fo"])) == right
+
+    master = styles.find(".//office:master-styles/style:master-page", ODT_NS)
+    assert master is not None
+    assert master.get("{{{}}}name".format(ODT_NS["style"])) == "Standard"
+    assert master.get("{{{}}}page-layout".format(ODT_NS["style"])) == "pm1"
+
+    assert _odt_paragraph_align(styles, "Title") == title_align
+    assert _odt_paragraph_align(styles, "Subtitle") == title_align
+
+
+def test_odt_without_style_keeps_centered_title_and_no_page_layout(tmp_path: Path) -> None:
+    book = Book(
+        title="Plain Book",
+        author="A. Writer",
+        chapters=[Chapter(title="Chapter One", html="<p>Body prose.</p>")],
+    )
+    output = write_odt(book, tmp_path / "plain.odt")
+    styles = _odt_styles_root(output)
+    assert styles.find(".//style:page-layout", ODT_NS) is None
+    master_styles = styles.find(".//office:master-styles", ODT_NS)
+    assert master_styles is not None
+    assert len(master_styles) == 0
+    assert _odt_paragraph_align(styles, "Title") == "center"
+
+
+def test_write_export_passes_style_to_odt_and_docx(tmp_path: Path) -> None:
+    book = Book(
+        title="Dispatch Book",
+        author="A. Writer",
+        chapters=[Chapter(title="Chapter One", html="<p>Body prose.</p>")],
+    )
+    odt_out = write_export(book, tmp_path / "dispatch.odt", "odt", style=Style.OREILLY)
+    odt_styles = _odt_styles_root(odt_out)
+    layout = odt_styles.find(".//style:page-layout", ODT_NS)
+    assert layout is not None
+    props = layout.find("style:page-layout-properties", ODT_NS)
+    assert props is not None
+    assert props.get("{{{}}}margin-left".format(ODT_NS["fo"])) == "2.1cm"
+
+    docx_out = write_export(book, tmp_path / "dispatch.docx", "docx", style=Style.BPB)
+    doc = Document(docx_out)
+    assert doc.sections[0].left_margin.cm == pytest.approx(2.0, abs=0.01)
+    assert doc.paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.CENTER

@@ -348,7 +348,7 @@ def convert(
         else:
             emit(progress, STAGE_EXPORT, detail=f"writing {output_format.value}", started=True)
             export_began = time.monotonic()
-            write_export(book, target, output_format, assets_dir=workdir)
+            write_export(book, target, output_format, assets_dir=workdir, style=resolved_style)
             emit(
                 progress,
                 STAGE_EXPORT,

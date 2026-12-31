@@ -8,11 +8,11 @@ from pathlib import Path
 from bs4 import BeautifulSoup, NavigableString, Tag
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.shared import Inches, Pt
+from docx.shared import Cm, Inches, Pt
 
+from ..config import STYLE_MARGINS_CM, Style
 from ..model import Book
 from .common import chapter_heading, find_asset, html_body
-
 
 BODY_FONT = "Liberation Serif"
 CODE_FONT = "Liberation Mono"
@@ -25,6 +25,28 @@ def _set_font(style, *, name: str, size: int, bold: bool | None = None) -> None:
     style.font.size = Pt(size)
     if bold is not None:
         style.font.bold = bold
+
+
+def _apply_page_margins(doc, style: Style | None) -> None:
+    """Set the publisher-style page margins on every section of the document."""
+    if style is None:
+        return
+    margins = STYLE_MARGINS_CM.get(style)
+    if margins is None:
+        return
+    top, bottom, left, right = margins
+    for section in doc.sections:
+        section.top_margin = Cm(top)
+        section.bottom_margin = Cm(bottom)
+        section.left_margin = Cm(left)
+        section.right_margin = Cm(right)
+
+
+def _title_alignment(style: Style | None) -> WD_ALIGN_PARAGRAPH:
+    """Title-page alignment: O'Reilly and Rheinwerk set theirs left, all else centered."""
+    if style in (Style.OREILLY, Style.RHEINWERK):
+        return WD_ALIGN_PARAGRAPH.LEFT
+    return WD_ALIGN_PARAGRAPH.CENTER
 
 
 def _add_inline(
@@ -152,9 +174,7 @@ def _math_text(node: Tag) -> str:
     return " ".join(parts)
 
 
-def _add_math_paragraph(
-    doc, node: Tag, book: Book, assets_dir: Path | None
-) -> None:
+def _add_math_paragraph(doc, node: Tag, book: Book, assets_dir: Path | None) -> None:
     """Render a MathML <math> block as a centered equation paragraph."""
     text = _math_text(node).strip()
     if not text:
@@ -217,10 +237,17 @@ def _render_blocks(
             _render_blocks(doc, child, book, assets_dir, chapter_title=chapter_title)
 
 
-def write_docx(book: Book, output: Path, *, assets_dir: Path | None = None) -> Path:
+def write_docx(
+    book: Book,
+    output: Path,
+    *,
+    assets_dir: Path | None = None,
+    style: Style | None = None,
+) -> Path:
     """Write a styled, editable DOCX document from a book model."""
     output.parent.mkdir(parents=True, exist_ok=True)
     doc = Document()
+    _apply_page_margins(doc, style)
 
     normal = doc.styles["Normal"]
     _set_font(normal, name=BODY_FONT, size=BODY_SIZE)
@@ -229,24 +256,25 @@ def write_docx(book: Book, output: Path, *, assets_dir: Path | None = None) -> P
     normal.paragraph_format.line_spacing = 1.15
 
     for level in range(1, 10):
-        style = doc.styles[f"Heading {level}"]
-        _set_font(style, name=BODY_FONT, size=HEADING_SIZE, bold=True)
-        style.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        style.paragraph_format.keep_with_next = True
-        style.paragraph_format.space_before = Pt(12 if level == 1 else 8)
-        style.paragraph_format.space_after = Pt(5)
+        heading_style = doc.styles[f"Heading {level}"]
+        _set_font(heading_style, name=BODY_FONT, size=HEADING_SIZE, bold=True)
+        heading_style.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        heading_style.paragraph_format.keep_with_next = True
+        heading_style.paragraph_format.space_before = Pt(12 if level == 1 else 8)
+        heading_style.paragraph_format.space_after = Pt(5)
 
+    title_align = _title_alignment(style)
     title_style = doc.styles["Title"]
     _set_font(title_style, name=BODY_FONT, size=20, bold=True)
-    title_style.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    title_style.paragraph_format.alignment = title_align
     title_style.paragraph_format.keep_with_next = True
 
     if book.title:
         paragraph = doc.add_paragraph(book.title, style="Title")
-        paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        paragraph.alignment = title_align
     if book.author:
         author = doc.add_paragraph(book.author, style="Subtitle")
-        author.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        author.alignment = title_align
         for run in author.runs:
             run.font.name = BODY_FONT
             run.font.size = Pt(BODY_SIZE)

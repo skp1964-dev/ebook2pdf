@@ -6,12 +6,13 @@ from collections.abc import Callable
 from enum import StrEnum
 from pathlib import Path
 
+from ..config import Style
 from ..errors import ConversionError, UnsupportedFormatError
 from ..model import Book
+from .docx import write_docx
 from .epub import write_epub
 from .html import write_single_html
 from .latex import write_latex
-from .docx import write_docx
 from .odt import write_odt
 from .typst import write_typst
 
@@ -36,7 +37,7 @@ class OutputFormat(StrEnum):
             OutputFormat.TYPST: ".typ",
             OutputFormat.LATEX: ".tex",
             OutputFormat.ODT: ".odt",
-    OutputFormat.DOCX: ".docx",
+            OutputFormat.DOCX: ".docx",
         }[self]
 
 
@@ -94,6 +95,7 @@ def write_export(
     output_format: OutputFormat | str,
     *,
     assets_dir: Path | None = None,
+    style: Style | None = None,
 ) -> Path:
     """Write a non-PDF output through its format-specific adapter."""
     fmt = parse_output_format(output_format)
@@ -103,11 +105,13 @@ def write_export(
         return write_epub(book, assets_dir or book.workdir or output.parent, output)
     if fmt is OutputFormat.HTML:
         return write_single_html(book, assets_dir or book.workdir or output.parent, output)
+    if fmt is OutputFormat.ODT:
+        return write_odt(book, output, assets_dir=assets_dir, style=style)
+    if fmt is OutputFormat.DOCX:
+        return write_docx(book, output, assets_dir=assets_dir, style=style)
     writers: dict[OutputFormat, Callable[..., Path]] = {
         OutputFormat.TYPST: write_typst,
         OutputFormat.LATEX: write_latex,
-        OutputFormat.ODT: write_odt,
-        OutputFormat.DOCX: write_docx,
     }
     return writers[fmt](book, output, assets_dir=assets_dir)
 
@@ -120,7 +124,8 @@ __all__ = [
     "write_epub",
     "write_export",
     "write_latex",
-    "write_docx, write_odt",
+    "write_docx",
+    "write_odt",
     "write_single_html",
     "write_typst",
 ]

@@ -47,6 +47,7 @@ from .llm import LLMClient
 from .model import Book
 from .net import DEFAULT_DELAY_SECONDS, SKIP_SCHEMES, PoliteClient
 from .progress import STAGE_FETCH, ProgressCallback, emit
+from .style_detect import detect_style
 
 if TYPE_CHECKING:
     from .pipeline import ConvertOptions
@@ -568,7 +569,8 @@ def fetch_to_output(
         on_progress=on_progress,
     )
     try:
-        write_export(book, output, resolved, assets_dir=assets)
+        style = (options.style if options is not None else None) or detect_style(book)
+        write_export(book, output, resolved, assets_dir=assets, style=style)
     finally:
         shutil.rmtree(assets, ignore_errors=True)
     return FetchOutput(output, len(book.chapters))

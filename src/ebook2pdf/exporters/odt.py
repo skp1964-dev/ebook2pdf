@@ -10,9 +10,9 @@ from xml.etree import ElementTree as ET
 
 from bs4 import NavigableString, Tag
 
+from ..config import STYLE_MARGINS_CM, Style
 from ..model import Book
 from .common import AssetCollector, chapter_heading, direct_tags, html_body
-
 
 MIMETYPE = "application/vnd.oasis.opendocument.text"
 NS = {
@@ -217,7 +217,9 @@ def _render_list(
                 _append_text(paragraph, str(child))
 
 
-def _render_table(parent: ET.Element, node: Tag, assets: AssetCollector, image_number: list[int]) -> None:
+def _render_table(
+    parent: ET.Element, node: Tag, assets: AssetCollector, image_number: list[int]
+) -> None:
     rows = node.find_all("tr")
     if not rows:
         return
@@ -401,7 +403,7 @@ def _write_content_xml(book: Book, assets: AssetCollector) -> str:
     return _xml(root)
 
 
-def _write_styles_xml() -> str:
+def _write_styles_xml(style: Style | None = None) -> str:
     root = ET.Element(
         _qname("office", "document-styles"),
         {_qname("office", "version"): "1.2"},
@@ -447,6 +449,26 @@ def _write_styles_xml() -> str:
         },
     )
 
+    if style is not None:
+        margins = STYLE_MARGINS_CM.get(style)
+        if margins is not None:
+            top, bottom, left, right = margins
+            page_layout = ET.SubElement(
+                styles,
+                _qname("style", "page-layout"),
+                {_qname("style", "name"): "pm1"},
+            )
+            ET.SubElement(
+                page_layout,
+                _qname("style", "page-layout-properties"),
+                {
+                    _qname("fo", "margin-top"): f"{top}cm",
+                    _qname("fo", "margin-bottom"): f"{bottom}cm",
+                    _qname("fo", "margin-left"): f"{left}cm",
+                    _qname("fo", "margin-right"): f"{right}cm",
+                },
+            )
+
     def paragraph_style(
         name: str,
         *,
@@ -488,9 +510,10 @@ def _write_styles_xml() -> str:
             props[_qname("fo", "font-style")] = "italic"
         ET.SubElement(style, _qname("style", "text-properties"), props)
 
+    title_align = "start" if style in (Style.OREILLY, Style.RHEINWERK) else "center"
     paragraph_style("Standard", align="justify")
-    paragraph_style("Title", size=20, bold=True, align="center")
-    paragraph_style("Subtitle", size=12, align="center")
+    paragraph_style("Title", size=20, bold=True, align=title_align)
+    paragraph_style("Subtitle", size=12, align=title_align)
     for level in range(1, 7):
         paragraph_style(f"Heading {level}", size=14, bold=True, align="start")
     paragraph_style("Table Heading", size=12, bold=True)
@@ -529,7 +552,7 @@ def _write_styles_xml() -> str:
             },
         ),
     ):
-        style = ET.SubElement(
+        text_style = ET.SubElement(
             styles,
             _qname("style", "style"),
             {
@@ -537,7 +560,7 @@ def _write_styles_xml() -> str:
                 _qname("style", "family"): "text",
             },
         )
-        ET.SubElement(style, _qname("style", "text-properties"), props)
+        ET.SubElement(text_style, _qname("style", "text-properties"), props)
 
     for name, bullet in (("BulletList", "•"), ("NumberList", "1.")):
         list_style = ET.SubElement(
@@ -552,7 +575,16 @@ def _write_styles_xml() -> str:
         ET.SubElement(list_style, _qname("text", tag), attrs)
 
     ET.SubElement(root, _qname("office", "automatic-styles"))
-    ET.SubElement(root, _qname("office", "master-styles"))
+    master_styles = ET.SubElement(root, _qname("office", "master-styles"))
+    if style is not None and STYLE_MARGINS_CM.get(style) is not None:
+        ET.SubElement(
+            master_styles,
+            _qname("style", "master-page"),
+            {
+                _qname("style", "name"): "Standard",
+                _qname("style", "page-layout"): "pm1",
+            },
+        )
     return _xml(root)
 
 
@@ -596,7 +628,9 @@ def _write_manifest_xml(asset_paths: list[str]) -> str:
     return _xml(root)
 
 
-def write_odt(book: Book, output: Path, *, assets_dir: Path | None = None) -> Path:
+def write_odt(
+    book: Book, output: Path, *, assets_dir: Path | None = None, style: Style | None = None
+) -> Path:
     """Write a valid ODT package with styles, metadata and referenced images."""
     output.parent.mkdir(parents=True, exist_ok=True)
     assets = AssetCollector(book, output, assets_dir)
@@ -607,7 +641,7 @@ def write_odt(book: Book, output: Path, *, assets_dir: Path | None = None) -> Pa
         # ODF requires this first entry to be stored, not compressed.
         archive.writestr("mimetype", MIMETYPE, compress_type=zipfile.ZIP_STORED)
         archive.writestr("content.xml", content_xml, compress_type=zipfile.ZIP_DEFLATED)
-        archive.writestr("styles.xml", _write_styles_xml(), compress_type=zipfile.ZIP_DEFLATED)
+        archive.writestr("styles.xml", _write_styles_xml(style), compress_type=zipfile.ZIP_DEFLATED)
         archive.writestr("meta.xml", _write_meta_xml(book), compress_type=zipfile.ZIP_DEFLATED)
         archive.writestr(
             "META-INF/manifest.xml",
@@ -615,7 +649,9 @@ def write_odt(book: Book, output: Path, *, assets_dir: Path | None = None) -> Pa
             compress_type=zipfile.ZIP_DEFLATED,
         )
         for asset_path in asset_paths:
-            archive.write(output.parent / asset_path, asset_path, compress_type=zipfile.ZIP_DEFLATED)
+            archive.write(
+                output.parent / asset_path, asset_path, compress_type=zipfile.ZIP_DEFLATED
+            )
 
     return output
 
