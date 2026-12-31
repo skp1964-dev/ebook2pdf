@@ -7,11 +7,19 @@ from pathlib import Path
 
 import pytest
 
-# Rich renders CLI help panels and journal tables at the terminal width.
-# CI runners report narrow widths that wrap option names ("--agent-prompt"
-# split across lines) and table cells, breaking substring assertions.
-# Force a deterministic wide width; override any pre-set COLUMNS.
+# Deterministic CLI rendering for tests: plain, wide, and independent
+# of the CI environment.
+# GitHub Actions exports GITHUB_ACTIONS, so typer forces rich's terminal
+# mode; the option highlighter then splits "--agent-prompt" across
+# hyphen-delimited ANSI runs and substring assertions on help output
+# fail. Consoles outside typer pick color up from FORCE_COLOR instead.
+# _TYPER_FORCE_DISABLE_TERMINAL (read when typer imports, so it must be
+# set before the CLI import) disables typer's forced terminal;
+# TTY_COMPATIBLE=0 makes every rich console report a non-terminal even
+# when FORCE_COLOR is set; wide COLUMNS stops tokens wrapping in panels.
 os.environ["COLUMNS"] = "200"
+os.environ["_TYPER_FORCE_DISABLE_TERMINAL"] = "1"
+os.environ["TTY_COMPATIBLE"] = "0"
 from ebooklib import epub
 from PIL import Image
 
