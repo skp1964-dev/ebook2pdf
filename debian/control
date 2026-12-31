@@ -40,7 +40,7 @@ Suggests: python3-tk, python3-pyside6.qtwidgets
 Description: convert poorly formatted ebooks into clean, margin-safe PDFs
  ebook2pdf reads EPUB, PDF-derived EPUB, HTML, Markdown and other
  Calibre-supported ebook formats and rebuilds them as paginated PDFs or
- exports EPUB, single-file HTML, RTF, Typst and LaTeX.
+ exports EPUB, single-file HTML, ODT, DOCX, Typst and LaTeX.
  .
  It reconstructs code blocks, bullet lists, tables and headings, offers
  Manning "in Action" and O'Reilly Programming inspired layouts (without
