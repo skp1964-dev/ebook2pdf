@@ -132,9 +132,13 @@ class LLMServer:
 
 
 DEFAULT_SERVERS: list[LLMServer] = [
+    # Exception: this host's basalt setup is probed first with qwen4-stp-2.
     LLMServer("basalt", "http://127.0.0.1:18080/v1", "qwen4-stp-2"),
-    LLMServer("strata", "http://127.0.0.1:8090/v1"),
+    # Default basalt port as second priority.
+    LLMServer("basalt", "http://127.0.0.1:8080/v1"),
+    # Default ports for the remaining servers.
     LLMServer("ollama", "http://127.0.0.1:11434/v1"),
+    LLMServer("strata", "http://127.0.0.1:8090/v1"),
 ]
 
 
@@ -143,12 +147,15 @@ class LLMSettings:
     """Optional LLM overrides; empty fields mean auto-detect.
 
     Without an ``api_url`` override, ebook2pdf probes local
-    OpenAI/Anthropic-compatible servers — Basalt (:18080) first, then
-    Strata (:8090), then Ollama at ``ollama_url`` — and uses the model
-    they serve.
+    OpenAI/Anthropic-compatible servers in this order:
 
-    On this host the basalt server at 127.0.0.1:18080 is probed first
-    and defaults to model ``qwen4-stp-2`` unless overridden.
+    1. Basalt at 127.0.0.1:18080 (this host's setup, model ``qwen4-stp-2``)
+    2. Basalt at the default port 127.0.0.1:8080 (auto-detect model)
+    3. Ollama at 127.0.0.1:11434 (auto-detect model)
+    4. Strata at 127.0.0.1:8090 (auto-detect model)
+
+    The first reachable server wins.  A custom ``ollama_url`` replaces the
+    default ollama entry.  Set ``api_url`` to skip probing entirely.
     """
 
     api_key: str = ""

@@ -82,6 +82,26 @@ def test_probe_order_basalt_first(monkeypatch) -> None:
     assert calls[0][1].startswith("http://127.0.0.1:18080/v1")
 
 
+def test_probe_basalt_8080_when_18080_down(monkeypatch) -> None:
+    """Basalt at default port 8080 is probed second when 18080 is unreachable."""
+    calls, _ = install_fake_http(
+        monkeypatch,
+        {
+            "127.0.0.1:18080": None,  # connection refused
+            "127.0.0.1:8080": models_response("qwen4-stp-2"),
+        },
+    )
+    status = LLMClient(LLMSettings()).status()
+    assert status.reachable
+    assert status.provider == "basalt"
+    assert status.model == "qwen4-stp-2"
+    # 18080 attempted first, then 8080
+    assert any("18080" in url for _, url in calls)
+    assert any("8080" in url for _, url in calls)
+    assert calls[0][1].startswith("http://127.0.0.1:18080/v1")
+    assert calls[1][1].startswith("http://127.0.0.1:8080/v1")
+
+
 def test_falls_back_to_ollama_and_filters_embeddings(monkeypatch) -> None:
     install_fake_http(
         monkeypatch,
