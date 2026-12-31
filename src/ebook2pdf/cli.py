@@ -323,7 +323,7 @@ def convert_command(
         "--format",
         "--output-format",
         help=(
-            "Final output: pdf (default), epub, html, odt, typst or latex. "
+            "Final output: pdf (default), epub, html, odt, typst, latex or docx. "
             "Also inferred from -o suffix."
         ),
     ),
@@ -431,7 +431,7 @@ def fetch_command(
         "pdf",
         "--format",
         "-f",
-        help="Output format: pdf (default), epub, html, odt, typst or latex, docx.",
+        help="Output format: pdf (default), epub, html, odt, typst, latex or docx.",
     ),
     max_pages: int = typer.Option(
         80, "--max-pages", min=1, help="Cap on pages walked from a docs site."
@@ -466,7 +466,7 @@ def fetch_command(
     A single URL becomes a one-chapter book.  A docs site is walked
     breadth-first (respecting robots.txt and the site's crawl-delay), using
     the framework's declared reading order when it declares one. PDF, EPUB,
-    HTML, ODT, Typst and LaTeX use the same final-output writers as convert.
+    HTML, ODT, Typst, LaTeX and DOCX use the same final-output writers as convert.
     ``--aggressive`` opts into broader discovery and LLM link ranking; it is
     still same-site, capped, normally paced and always honors robots.txt.
 
@@ -479,7 +479,7 @@ def fetch_command(
     """
     output_format = parse_output_format(fmt)
     if output_format is None:
-        raise typer.BadParameter("format must be one of: pdf, epub, html, odt, typst, latex")
+        raise typer.BadParameter("format must be pdf, epub, html, odt, typst, latex or docx")
     if aggressive and ignore_robots:
         raise typer.BadParameter("--aggressive always honors robots.txt; remove --ignore-robots")
     target = output or _fetch_default_target(url, output_format.value)
@@ -790,7 +790,7 @@ def agent_command(
         None,
         "--format",
         "--output-format",
-        help="Final output: pdf (default), epub, html, odt, typst or latex.",
+        help="Final output: pdf (default), epub, html, odt, typst, latex or docx.",
     ),
     title: str = typer.Option("", "--title"),
     author: str = typer.Option("", "--author"),

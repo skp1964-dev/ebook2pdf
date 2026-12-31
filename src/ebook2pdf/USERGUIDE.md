@@ -1,7 +1,7 @@
 # ebook2pdf — complete user guide
 
 ebook2pdf converts ebooks and book-like HTML into clean, paginated,
-margin-safe PDFs by default. It can also export EPUB, HTML, RTF, Typst and
+margin-safe PDFs by default. It can also export EPUB, HTML, ODT, DOCX, Typst and
 LaTeX. The PDF pipeline is designed for programming and technical books that
 were produced by a PDF extractor or a lossy ebook converter: code split into
 one paragraph per visual line, bullets represented by `●`, headings demoted
@@ -69,7 +69,7 @@ ebook2pdf convert ./handbook --title "Internal Handbook"
 ebook2pdf convert notes.md --attachments
 
 # Editable/source formats
-ebook2pdf convert book.epub --format rtf -o book.rtf
+ebook2pdf convert book.epub --format odt -o book.odt
 ebook2pdf convert book.epub -o book.typ
 ebook2pdf convert book.epub --format latex -o book.tex
 
@@ -120,7 +120,7 @@ Options:
 | `-O, --output-dir PATH` | Directory for batch outputs (or one input's named output). |
 | `--fail-fast` | Stop a batch at the first failure. |
 | `-q, --quiet` | Suppress per-stage progress lines; results still print. |
-| `--format, --output-format FORMAT` | `pdf` (default), `epub`, `html`, `rtf`, `typst` or `latex`. Also accepts `typ`/`tex`; a recognized `-o` suffix can select the format. |
+| `--format, --output-format FORMAT` | `pdf` (default), `epub`, `html`, `odt`, `docx`, `typst` or `latex`. Also accepts `typ`/`tex`; a recognized `-o` suffix can select the format. |
 | `-s, --style auto|manning|oreilly|packt|bpb|rheinwerk|wiley|crc|iop|leanpub|zavora` | Page layout. Default: `auto`. |
 | `--page-size A4|Letter|Legal` | Paper size. Default: `A4`. |
 | `--toc-depth 1..3` | Contents depth. Default: `2`. |
@@ -164,7 +164,8 @@ and LaTeX respectively.
 | PDF | Paginated output with the selected template, optional code attachments and margin verification. |
 | EPUB | EPUB package containing referenced images. |
 | HTML | One HTML document with referenced images embedded as data URLs. |
-| RTF | Standalone editable RTF with images embedded. |
+| ODT | Standalone editable ODT document with images embedded. |
+| DOCX | Standalone editable DOCX (Word) document with images embedded. |
 | Typst | Editable `.typ` source; referenced images and code listings are copied into a sibling `<name>.assets/` directory. |
 | LaTeX | Editable `.tex` source; referenced images and code listings are copied into a sibling `<name>.assets/` directory. |
 
@@ -249,14 +250,14 @@ ebook2pdf fetch URL [OPTIONS]
 ```
 
 Fetches one web page or crawls a bounded documentation site and writes PDF by
-default. `--format`/`-f` selects `pdf`, `epub`, `html`, `rtf`, `typst` or
+default. `--format`/`-f` selects `pdf`, `epub`, `html`, `odt`, `docx`, `typst` or
 `latex`; `-o` selects the destination file. Unlike `convert`, `fetch` uses the
 explicit format option (PDF by default) rather than inferring the format from
 the output suffix.
 
 ```bash
 ebook2pdf fetch https://docs.example.com/guide/ --format epub
-ebook2pdf fetch https://example.com/article.html -f rtf -o article.rtf
+ebook2pdf fetch https://example.com/article.html -f odt -o article.odt
 ebook2pdf fetch https://docs.example.com/ --format typst --max-pages 40 --depth 2
 ebook2pdf fetch https://docs.example.com/guide/ --aggressive --max-pages 120
 ```

@@ -27,12 +27,12 @@ deb = "dpkg-buildpackage -us -uc -b"
 doctor = "uv run ebook2pdf doctor"
 roundtrip = "uv run ebook2pdf roundtrip"
 gui = "uv run ebook2pdf gui"
-clean = "rm -rf build build-dir .flatpak-builder dist src/*.egg-info .pytest_cache .ruff_cache .mypy_cache htmlcov .coverage ../*.deb ../*.changes ../*.buildinfo debian/.debhelper debian/files debian/*.substvars"
+clean = "rm -rf build build-dir .flatpak-builder dist src/*.egg-info .pytest_cache .ruff_cache .mypy_cache htmlcov .coverage ../*.deb ../*.changes ../*.buildinfo debian/.debhelper debian/files debian*.substvars"
 add = "uv add"
 add-dev = "uv add --dev"
 
-[tasks.rungui]
-run = "uv run ebook2pdf gui"
+git-init = { run = "git init", description = "Initialize a new git repository" }
+github-release = { run = "gh release create $VERSION --notes \"Release $VERSION\"", description = "Create a GitHub release" }
 
 [_.pscaf]
 stack = "uv"
@@ -41,3 +41,11 @@ created = "2026-12-29"
 
 [_.pscaf.options]
 python = "3.12"
+
+[tasks.version]
+run = "bash scripts/sync-version"
+description = "Sync VERSION into project manifests"
+
+[tasks.release-check]
+run = "bash scripts/release-check"
+description = "Check that the tree is ready for a release"

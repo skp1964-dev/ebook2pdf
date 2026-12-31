@@ -16,8 +16,8 @@ WeasyPrint.
   and Zavora inspired. All are unbranded.
 - **Output:** PDF by default, with A4/Letter/Legal page layouts, a cover,
   linked contents, running footers, code panels, tables and notes. You can
-  also export EPUB, single-file HTML, RTF, editable Typst (`.typ`) or editable
-  LaTeX (`.tex`). PDF-only layout verification and attachments are not applied
+  also export EPUB, single-file HTML, ODT, DOCX, editable Typst (`.typ`) or
+  editable LaTeX (`.tex`). PDF-only layout verification and attachments are not applied
   to source/document exports.
 - **Figures:** publisher figures and images are capped to the text width,
   keep their aspect ratio and are centred; oversized media is reported by page.
@@ -87,7 +87,7 @@ ebook2pdf convert ./handbook --title "Internal Handbook" --toc-depth 3
 ebook2pdf convert notes.md --attachments
 
 # Editable/source outputs (also inferred from a recognized -o suffix)
-ebook2pdf convert book.epub --format rtf -o book.rtf
+ebook2pdf convert book.epub --format odt -o book.odt
 ebook2pdf convert book.epub -o book.typ
 ebook2pdf convert book.epub --format latex -o book.tex
 
@@ -157,7 +157,7 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `-O, --output-dir` | Directory for batch outputs, or one input's named output. |
 | `--fail-fast` | Stop a batch at the first failure. |
 | `-s, --style` | `auto` (default) or any template: `manning`, `oreilly`, `packt`, `bpb`, `rheinwerk`, `wiley`, `crc`, `iop`, `leanpub`, `zavora`. |
-| `--format, --output-format` | `pdf` (default), `epub`, `html`, `rtf`, `typst`, or `latex`; can be inferred from `-o`. |
+| `--format, --output-format` | `pdf` (default), `epub`, `html`, `odt`, `docx`, `typst`, or `latex`; can be inferred from `-o`. |
 | `--page-size` | `A4` (default), `Letter`, `Legal`. |
 | `--toc-depth` | 1–3; level 2 is the default. |
 | `--attachments` | Embed each code panel as a file plus `code_examples.zip`. |
@@ -211,7 +211,8 @@ accepted aliases for `typst` and `latex`.
 | PDF | Paginated output with the selected layout, optional attachments and margin verification. |
 | EPUB | EPUB package with its referenced images. |
 | HTML | One HTML file with images embedded as data URLs. |
-| RTF | Standalone editable RTF with images embedded. |
+| ODT | Standalone editable ODT document with images embedded. |
+| DOCX | Standalone editable DOCX (Word) document with images embedded. |
 | Typst | Editable `.typ` source; referenced images and code listings go in a sibling `<name>.assets/` directory. |
 | LaTeX | Editable `.tex` source; referenced images and code listings go in a sibling `<name>.assets/` directory. |
 
@@ -228,7 +229,7 @@ crawl delay.
 
 ```bash
 ebook2pdf fetch https://docs.example.com/guide/ --format epub
-ebook2pdf fetch https://example.com/article.html --format rtf -o article.rtf
+ebook2pdf fetch https://example.com/article.html --format odt -o article.odt
 ebook2pdf fetch https://docs.example.com/ --format typst --max-pages 40
 ```
 

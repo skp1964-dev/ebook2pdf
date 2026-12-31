@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Sync VERSION into the project manifests.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version="$(cat VERSION)"
+
+if [ -f pyproject.toml ]; then
+    sed -i -E "s/^version = \".*\"/version = \"$version\"/" pyproject.toml
+fi
+if [ -f pixi.toml ]; then
+    sed -i -E "s/^version = \".*\"/version = \"$version\"/" pixi.toml
+fi
+if [ -f package.json ]; then
+    sed -i -E "s/\"version\": \"[^\"]*\"/\"version\": \"$version\"/" package.json
+fi
+if [ -f Cargo.toml ]; then
+    sed -i -E "s/^version = \".*\"/version = \"$version\"/" Cargo.toml
+fi
+if [ -f CMakeLists.txt ]; then
+    sed -i -E "s/set\(CPACK_PACKAGE_VERSION \".*\"\)/set(CPACK_PACKAGE_VERSION \"$version\")/" CMakeLists.txt
+fi
+
+echo "version $version synced"

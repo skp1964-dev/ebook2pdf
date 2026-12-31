@@ -96,6 +96,8 @@ warn_unused_ignores = true
 module = ["ebook2pdf.ingest.*", "ebook2pdf.render.*", "ebook2pdf.agent"]
 ignore_errors = true
 
+[tool.uv]
+
 [tool.coverage.run]
 source = ["ebook2pdf"]
 branch = true

@@ -402,7 +402,16 @@ def _write_styles_xml() -> str:
         },
     )
 
-    def paragraph_style(name: str, *, size: int = 12, bold: bool = False, align: str | None = None) -> None:
+    def paragraph_style(
+        name: str,
+        *,
+        size: int = 12,
+        bold: bool = False,
+        italic: bool = False,
+        align: str | None = None,
+        margin_left: str | None = None,
+        margin_right: str | None = None,
+    ) -> None:
         style = ET.SubElement(
             styles,
             _qname("style", "style"),
@@ -411,11 +420,18 @@ def _write_styles_xml() -> str:
                 _qname("style", "family"): "paragraph",
             },
         )
+        paragraph_props = {}
         if align:
+            paragraph_props[_qname("fo", "text-align")] = align
+        if margin_left:
+            paragraph_props[_qname("fo", "margin-left")] = margin_left
+        if margin_right:
+            paragraph_props[_qname("fo", "margin-right")] = margin_right
+        if paragraph_props:
             ET.SubElement(
                 style,
                 _qname("style", "paragraph-properties"),
-                {_qname("fo", "text-align"): align},
+                paragraph_props,
             )
         props = {
             _qname("style", "font-name"): "Liberation Serif",
@@ -423,6 +439,8 @@ def _write_styles_xml() -> str:
         }
         if bold:
             props[_qname("fo", "font-weight")] = "bold"
+        if italic:
+            props[_qname("fo", "font-style")] = "italic"
         ET.SubElement(style, _qname("style", "text-properties"), props)
 
     paragraph_style("Standard", align="justify")
@@ -431,7 +449,13 @@ def _write_styles_xml() -> str:
     for level in range(1, 7):
         paragraph_style(f"Heading {level}", size=14, bold=True, align="start")
     paragraph_style("Table Heading", size=12, bold=True)
-    paragraph_style("BlockQuote", size=12)
+    paragraph_style(
+        "BlockQuote",
+        size=12,
+        italic=True,
+        margin_left="0.3in",
+        margin_right="0.2in",
+    )
     code_style = ET.SubElement(
         styles,
         _qname("style", "style"),

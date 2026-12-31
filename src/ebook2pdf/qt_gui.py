@@ -55,7 +55,7 @@ from .pipeline import BatchItem, BatchResult, ConvertOptions, convert_many
 
 OPEN_FILTER = (
     "Books (*.epub *.mobi *.azw *.azw3 *.fb2 *.lit *.pdb *.pdf "
-    "*.docx *.odt *.rtf *.txt);;"
+    "*.docx *.odt *.txt);;"
     "HTML (*.html *.htm *.xhtml);;Markdown (*.md *.markdown);;"
     "All files (*)"
 )
@@ -403,7 +403,7 @@ class Ebook2PDFWindow(QMainWindow):
         self.fetch_format.setToolTip("Final file format")
         self.fetch_format.addItems([fmt.value for fmt in OutputFormat])
         form.addRow(
-            self._label("Format", "PDF, EPUB, HTML, RTF, Typst or LaTeX"), self.fetch_format
+            self._label("Format", "PDF, EPUB, HTML, ODT, Typst, LaTeX or DOCX"), self.fetch_format
         )
 
         self.fetch_output = QLineEdit(fetch_box)
@@ -715,7 +715,8 @@ class Ebook2PDFWindow(QMainWindow):
             OutputFormat.PDF: "PDF (*.pdf)",
             OutputFormat.EPUB: "EPUB (*.epub)",
             OutputFormat.HTML: "HTML (*.html)",
-            OutputFormat.RTF: "RTF (*.rtf)",
+            OutputFormat.ODT: "ODT (*.odt)",
+            OutputFormat.DOCX: "DOCX (*.docx)",
             OutputFormat.TYPST: "Typst (*.typ)",
             OutputFormat.LATEX: "LaTeX (*.tex)",
         }

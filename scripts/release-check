@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Check that the tree is ready for a release.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version="$(cat VERSION)"
+
+if command -v git > /dev/null && git rev-parse --git-dir > /dev/null 2>&1; then
+    if ! git diff --quiet || ! git diff --cached --quiet; then
+        echo "release-check: working tree is dirty" >&2
+        exit 1
+    fi
+    if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+        echo "release-check: tag v$version already exists" >&2
+        exit 1
+    fi
+fi
+
+echo "release $version looks ready"
