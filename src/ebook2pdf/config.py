@@ -11,7 +11,7 @@ from pathlib import Path
 try:
     import tomllib
 except ModuleNotFoundError:  # pragma: no cover - Python < 3.11 fallback
-    import tomli as tomllib  # type: ignore[no-redef,import-not-found]
+    import tomli as tomllib  # type: ignore[no-redef]
 
 
 class Style(StrEnum):

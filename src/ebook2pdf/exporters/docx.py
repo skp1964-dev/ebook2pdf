@@ -287,7 +287,7 @@ def write_docx(
         body = html_body(chapter.html)
         _render_blocks(doc, body, book, assets_dir, chapter_title=heading)
 
-    doc.save(output)
+    doc.save(str(output))
     return output
 
 

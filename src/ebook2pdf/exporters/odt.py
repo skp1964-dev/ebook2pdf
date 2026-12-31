@@ -167,7 +167,7 @@ def _append_inline(
         else:
             _append_inline(parent, child, assets, image_number)
         if child.tail:
-            _append_text(parent, child.tail)
+            _append_text(parent, str(child.tail))
 
 
 def _paragraph(
@@ -212,7 +212,7 @@ def _render_list(
             elif isinstance(child, Tag):
                 _append_inline(paragraph, child, assets, image_number)
                 if child.tail:
-                    _append_text(paragraph, child.tail)
+                    _append_text(paragraph, str(child.tail))
             elif isinstance(child, NavigableString):
                 _append_text(paragraph, str(child))
 
