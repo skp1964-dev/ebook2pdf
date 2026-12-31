@@ -1,10 +1,17 @@
 from __future__ import annotations
 
 import http.server
+import os
 import threading
 from pathlib import Path
 
 import pytest
+
+# Rich renders CLI help panels and journal tables at the terminal width.
+# CI runners report narrow widths that wrap option names ("--agent-prompt"
+# split across lines) and table cells, breaking substring assertions.
+# Force a deterministic wide width; override any pre-set COLUMNS.
+os.environ["COLUMNS"] = "200"
 from ebooklib import epub
 from PIL import Image
 
