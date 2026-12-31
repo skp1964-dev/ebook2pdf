@@ -7,6 +7,7 @@ from pathlib import Path
 
 from bs4 import NavigableString, Tag
 
+from ..config import STYLE_MARGINS_CM, Style
 from ..model import Book
 from .common import (
     AssetCollector,
@@ -14,6 +15,7 @@ from .common import (
     chapter_heading,
     html_body,
     tag_classes,
+    title_is_left,
     walk_blocks,
 )
 
@@ -240,7 +242,13 @@ def _block_handlers(assets: AssetCollector) -> dict[str, BlockHandler]:
     }
 
 
-def write_latex(book: Book, output: Path, *, assets_dir: Path | None = None) -> Path:
+def write_latex(
+    book: Book,
+    output: Path,
+    *,
+    assets_dir: Path | None = None,
+    style: Style | None = None,
+) -> Path:
     """Write editable LaTeX source and copy referenced media/listings beside it."""
     output.parent.mkdir(parents=True, exist_ok=True)
     assets = AssetCollector(book, output, assets_dir)
@@ -250,19 +258,31 @@ def write_latex(book: Book, output: Path, *, assets_dir: Path | None = None) -> 
         r"\documentclass[11pt,oneside]{book}",
         r"\usepackage[utf8]{inputenc}",
         r"\usepackage[T1]{fontenc}",
-        r"\usepackage{graphicx}",
-        r"\usepackage{hyperref}",
-        r"\usepackage{tabularx}",
-        r"\usepackage{listings}",
-        r"\lstset{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible}",
-        r"\setcounter{secnumdepth}{3}",
-        r"\setcounter{tocdepth}{3}",
-        "\\title{" + title + "}",
-        "\\author{" + author + "}",
-        r"\begin{document}",
-        r"\maketitle",
-        r"\tableofcontents",
     ]
+    margins = STYLE_MARGINS_CM.get(style) if style is not None else None
+    if margins is not None:
+        top, bottom, left, right = margins
+        parts.append(
+            f"\\usepackage[top={top}cm,bottom={bottom}cm,left={left}cm,right={right}cm]{{geometry}}"
+        )
+    parts.extend(
+        [
+            r"\usepackage{graphicx}",
+            r"\usepackage{hyperref}",
+            r"\usepackage{tabularx}",
+            r"\usepackage{listings}",
+            r"\lstset{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible}",
+            r"\setcounter{secnumdepth}{3}",
+            r"\setcounter{tocdepth}{3}",
+        ]
+    )
+    if style is not None and title_is_left(style):
+        parts.append("\\title{\\raggedright " + title + "}")
+        parts.append("\\author{\\parbox{\\linewidth}{\\raggedright " + author + "}}")
+    else:
+        parts.append("\\title{" + title + "}")
+        parts.append("\\author{" + author + "}")
+    parts.extend([r"\begin{document}", r"\maketitle", r"\tableofcontents"])
     cover = assets.cover()
     if cover:
         parts.extend(

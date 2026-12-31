@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ebook2pdf.config import Style
 from ebook2pdf.exporters.latex import write_latex
 from ebook2pdf.model import Book, Chapter
 
@@ -262,3 +263,31 @@ def test_write_latex_cover_image(tmp_path: Path) -> None:
     text = output.read_text(encoding="utf-8")
     assert "\\begin{figure}[p]" in text
     assert "\\includegraphics" in text
+
+
+def test_write_latex_style_projects_geometry_and_centered_title(tmp_path: Path) -> None:
+    """A selected style projects page margins; the book class centers titles."""
+    book = _make_book("<p>Hello world.</p>")
+    output = write_latex(book, tmp_path / "styled.tex", style=Style.PACKT)
+    text = output.read_text(encoding="utf-8")
+    assert "\\usepackage[top=2.35cm,bottom=2.35cm,left=2.0cm,right=2.0cm]{geometry}" in text
+    assert "\\title{Test Book}" in text
+    assert "\\author{Test Author}" in text
+
+
+def test_write_latex_left_title_styles_raggedset_title_block(tmp_path: Path) -> None:
+    """O'Reilly and Rheinwerk left-set the title and author block."""
+    book = _make_book("<p>Hello world.</p>")
+    output = write_latex(book, tmp_path / "rheinwerk.tex", style=Style.RHEINWERK)
+    text = output.read_text(encoding="utf-8")
+    assert "\\usepackage[top=2.4cm,bottom=2.4cm,left=2.1cm,right=2.1cm]{geometry}" in text
+    assert "\\title{\\raggedright Test Book}" in text
+    assert "\\author{\\parbox{\\linewidth}{\\raggedright Test Author}}" in text
+
+
+def test_write_latex_without_style_has_no_geometry_package(tmp_path: Path) -> None:
+    """Without a style the preamble keeps its historical package list."""
+    book = _make_book("<p>Hello world.</p>")
+    output = write_latex(book, tmp_path / "plain.tex")
+    text = output.read_text(encoding="utf-8")
+    assert "geometry" not in text

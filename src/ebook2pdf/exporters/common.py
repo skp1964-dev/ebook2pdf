@@ -10,13 +10,22 @@ from urllib.parse import unquote, urlparse
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 
-from ..config import DEFAULT_BODY_ALIGNMENT
+from ..config import DEFAULT_BODY_ALIGNMENT, Style
 from ..model import Book, Chapter
 
 BlockHandler = Callable[[Tag], "str | None"]
 
 BODY_ALIGNMENT_CSS = f"""body {{ text-align: {DEFAULT_BODY_ALIGNMENT}; }}
 h1, h2, h3, h4, h5, h6, figcaption, pre, code {{ text-align: left; }}"""
+
+# Title-page alignment rule shared by the exporters: O'Reilly and Rheinwerk
+# set their title pages left; every other style centers.
+LEFT_TITLE_STYLES = frozenset({Style.OREILLY, Style.RHEINWERK})
+
+
+def title_is_left(style: Style | None) -> bool:
+    """True when the selected style left-aligns the title page."""
+    return style in LEFT_TITLE_STYLES
 
 
 def chapter_heading(chapter: Chapter) -> str:
@@ -206,5 +215,6 @@ __all__ = [
     "inline_text",
     "safe_stem",
     "tag_classes",
+    "title_is_left",
     "walk_blocks",
 ]

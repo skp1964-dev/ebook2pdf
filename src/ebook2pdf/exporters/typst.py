@@ -7,7 +7,7 @@ from pathlib import Path
 
 from bs4 import NavigableString, Tag
 
-from ..config import DEFAULT_BODY_ALIGNMENT
+from ..config import DEFAULT_BODY_ALIGNMENT, STYLE_MARGINS_CM, Style
 from ..model import Book
 from .common import (
     AssetCollector,
@@ -15,6 +15,7 @@ from .common import (
     chapter_heading,
     html_body,
     tag_classes,
+    title_is_left,
     walk_blocks,
 )
 
@@ -196,19 +197,35 @@ def _block_handlers(assets: AssetCollector) -> dict[str, BlockHandler]:
     }
 
 
-def write_typst(book: Book, output: Path, *, assets_dir: Path | None = None) -> Path:
+def write_typst(
+    book: Book,
+    output: Path,
+    *,
+    assets_dir: Path | None = None,
+    style: Style | None = None,
+) -> Path:
     """Write editable Typst markup, copying referenced media to a sidecar directory."""
     output.parent.mkdir(parents=True, exist_ok=True)
     assets = AssetCollector(book, output, assets_dir)
     justified = str(DEFAULT_BODY_ALIGNMENT == "justify").lower()
     parts: list[str] = [f"#set par(justify: {justified})"]
+    margins = STYLE_MARGINS_CM.get(style) if style is not None else None
+    if margins is not None:
+        top, bottom, left, right = margins
+        parts.append(
+            f"#set page(margin: (top: {top}cm, bottom: {bottom}cm,"
+            f" left: {left}cm, right: {right}cm))"
+        )
     cover = assets.cover()
     if cover:
         parts.append(f"#image({_string_literal(cover)})")
+    centered = style is not None and not title_is_left(style)
     if book.title:
-        parts.append("= " + _markup_escape(book.title))
+        title_line = "= " + _markup_escape(book.title)
+        parts.append(f"#align(center)[{title_line}]" if centered else title_line)
     if book.author:
-        parts.append("_" + _markup_escape(book.author) + "_")
+        author_line = "_" + _markup_escape(book.author) + "_"
+        parts.append(f"#align(center)[{author_line}]" if centered else author_line)
     for chapter in book.chapters:
         heading = chapter_heading(chapter)
         if heading:

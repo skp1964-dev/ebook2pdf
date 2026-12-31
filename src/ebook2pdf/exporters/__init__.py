@@ -123,7 +123,7 @@ def write_export(
         OutputFormat.TYPST: write_typst,
         OutputFormat.LATEX: write_latex,
     }
-    return writers[fmt](book, output, assets_dir=assets_dir)
+    return writers[fmt](book, output, assets_dir=assets_dir, style=style)
 
 
 __all__ = [

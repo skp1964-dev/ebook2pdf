@@ -511,3 +511,22 @@ def test_write_export_passes_style_to_odt_and_docx(tmp_path: Path) -> None:
     doc = Document(docx_out)
     assert doc.sections[0].left_margin.cm == pytest.approx(2.0, abs=0.01)
     assert doc.paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.CENTER
+
+
+def test_write_export_passes_style_to_typst_and_latex(tmp_path: Path) -> None:
+    book = Book(
+        title="Dispatch Book",
+        author="A. Writer",
+        chapters=[Chapter(title="Chapter One", html="<p>Body prose.</p>")],
+    )
+    typst_out = write_export(book, tmp_path / "dispatch.typ", "typst", style=Style.MANNING)
+    typst_text = typst_out.read_text(encoding="utf-8")
+    assert (
+        "#set page(margin: (top: 2.35cm, bottom: 2.35cm, left: 2.0cm, right: 2.0cm))" in typst_text
+    )
+    assert "#align(center)[= Dispatch Book]" in typst_text
+
+    latex_out = write_export(book, tmp_path / "dispatch.tex", "latex", style=Style.OREILLY)
+    latex_text = latex_out.read_text(encoding="utf-8")
+    assert "\\usepackage[top=2.4cm,bottom=2.4cm,left=2.1cm,right=2.1cm]{geometry}" in latex_text
+    assert "\\title{\\raggedright Dispatch Book}" in latex_text

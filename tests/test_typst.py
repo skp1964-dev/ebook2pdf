@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ebook2pdf.config import Style
 from ebook2pdf.exporters.typst import write_typst
 from ebook2pdf.model import Book, Chapter
 
@@ -132,3 +133,32 @@ def test_write_typst_multiple_chapters(tmp_path: Path) -> None:
     text = output.read_text(encoding="utf-8")
     assert "= Chapter One" in text
     assert "= Chapter Two" in text
+
+
+def test_write_typst_style_projects_margins_and_centered_title(tmp_path: Path) -> None:
+    """A selected style projects page margins and centers the title page."""
+    book = _make_book("<p>Hello world.</p>")
+    output = write_typst(book, tmp_path / "styled.typ", style=Style.MANNING)
+    text = output.read_text(encoding="utf-8")
+    assert "#set page(margin: (top: 2.35cm, bottom: 2.35cm, left: 2.0cm, right: 2.0cm))" in text
+    assert "#align(center)[= Test Book]" in text
+    assert "#align(center)[_Test Author_]" in text
+
+
+def test_write_typst_left_title_styles_keep_default_alignment(tmp_path: Path) -> None:
+    """O'Reilly projects wider margins but leaves the title page left-set."""
+    book = _make_book("<p>Hello world.</p>")
+    output = write_typst(book, tmp_path / "oreilly.typ", style=Style.OREILLY)
+    text = output.read_text(encoding="utf-8")
+    assert "#set page(margin: (top: 2.4cm, bottom: 2.4cm, left: 2.1cm, right: 2.1cm))" in text
+    assert "#align(center)" not in text
+    assert "= Test Book" in text
+
+
+def test_write_typst_without_style_has_no_page_layout(tmp_path: Path) -> None:
+    """Without a style the exporter keeps its historical plain output."""
+    book = _make_book("<p>Hello world.</p>")
+    output = write_typst(book, tmp_path / "plain.typ")
+    text = output.read_text(encoding="utf-8")
+    assert "#set page" not in text
+    assert "#align" not in text
