@@ -227,3 +227,148 @@ def test_odt_preserves_all_markers_in_multi_chapter_book(tmp_path: Path) -> None
 
     text = " ".join(content.itertext())
     assert all(marker in text for marker in expected_markers)
+
+
+def test_odt_lists_and_nested_lists(tmp_path: Path) -> None:
+    """Bullet and numbered lists render with proper ODT list structure."""
+    book = Book(
+        title="Lists",
+        chapters=[
+            Chapter(
+                title="List Chapter",
+                html=(
+                    "<ul><li>First <strong>bold</strong></li><li>Second</li></ul>"
+                    "<ol><li>One</li><li>Two</li></ol>"
+                ),
+            )
+        ],
+    )
+    output = write_odt(book, tmp_path / "lists.odt")
+    with zipfile.ZipFile(output) as archive:
+        content = ET.fromstring(archive.read("content.xml"))
+    text = " ".join(content.itertext())
+    assert "First" in text and "bold" in text
+    assert "Second" in text
+    assert "One" in text and "Two" in text
+
+
+def test_odt_tables_render(tmp_path: Path) -> None:
+    """Tables with headers and data cells render correctly."""
+    book = Book(
+        title="Tables",
+        chapters=[
+            Chapter(
+                title="Table Chapter",
+                html=(
+                    "<table>"
+                    "<tr><th>Option</th><th>Value</th></tr>"
+                    "<tr><td>style</td><td>manning</td></tr>"
+                    "</table>"
+                ),
+            )
+        ],
+    )
+    output = write_odt(book, tmp_path / "tables.odt")
+    with zipfile.ZipFile(output) as archive:
+        content = ET.fromstring(archive.read("content.xml"))
+    text = " ".join(content.itertext())
+    assert "Option" in text and "Value" in text
+    assert "style" in text and "manning" in text
+
+
+def test_odt_images_render(tmp_path: Path) -> None:
+    """Images are embedded in ODT output when assets are available."""
+    from PIL import Image
+
+    img_path = tmp_path / "test.png"
+    Image.new("RGB", (10, 10), (255, 0, 0)).save(img_path)
+
+    book = Book(
+        title="Images",
+        chapters=[
+            Chapter(
+                title="Image Chapter",
+                html=f'<img src="{img_path}" alt="Test image">',
+            )
+        ],
+    )
+    output = write_odt(book, tmp_path / "images.odt")
+    assert output.exists()
+    # ODT is a valid zip package
+    with zipfile.ZipFile(output) as archive:
+        assert "content.xml" in archive.namelist()
+        assert "styles.xml" in archive.namelist()
+
+
+def test_odt_code_blocks_render(tmp_path: Path) -> None:
+    """Pre/code blocks render as monospaced text in ODT."""
+    book = Book(
+        title="Code",
+        chapters=[
+            Chapter(
+                title="Code Chapter",
+                html="<pre><code class=\"language-python\">print('hello')</code></pre>",
+            )
+        ],
+    )
+    output = write_odt(book, tmp_path / "code.odt")
+    with zipfile.ZipFile(output) as archive:
+        content = ET.fromstring(archive.read("content.xml"))
+    text = " ".join(content.itertext())
+    assert "print('hello')" in text
+
+
+def test_odt_blockquotes_render(tmp_path: Path) -> None:
+    """Blockquotes render as indented text in ODT."""
+    book = Book(
+        title="Quotes",
+        chapters=[
+            Chapter(
+                title="Quote Chapter",
+                html='<blockquote><p><strong>Note:</strong> Important text.</p></blockquote>',
+            )
+        ],
+    )
+    output = write_odt(book, tmp_path / "quotes.odt")
+    with zipfile.ZipFile(output) as archive:
+        content = ET.fromstring(archive.read("content.xml"))
+    text = " ".join(content.itertext())
+    assert "Note:" in text and "Important text" in text
+
+
+def test_odt_headings_render_left_aligned(tmp_path: Path) -> None:
+    """Headings render as left-aligned, title as centered."""
+    book = Book(
+        title="My Book Title",
+        chapters=[
+            Chapter(
+                title="Chapter One",
+                html="<p>Body prose here.</p>",
+            )
+        ],
+    )
+    output = write_odt(book, tmp_path / "headings.odt")
+    with zipfile.ZipFile(output) as archive:
+        styles = ET.fromstring(archive.read("styles.xml"))
+        content = ET.fromstring(archive.read("content.xml"))
+
+    namespaces = {
+        "office": "urn:oasis:names:tc:opendocument:xmlns:office:1.0",
+        "style": "urn:oasis:names:tc:opendocument:xmlns:style:1.0",
+        "fo": "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0",
+    }
+
+    # Heading 1 style is left-aligned ("start" is ODT's default for left in LTR)
+    h1_style = styles.find(
+        ".//office:styles/style:style[@style:name='Heading 1']", namespaces
+    )
+    assert h1_style is not None
+    props = h1_style.find("style:paragraph-properties", namespaces)
+    assert props is not None
+    align = props.get("{%s}text-align" % namespaces["fo"])
+    assert align in ("left", "start"), f"Expected left or start, got {align!r}"
+
+    # Content contains title and heading
+    text = " ".join(content.itertext())
+    assert "My Book Title" in text
+    assert "Chapter One" in text

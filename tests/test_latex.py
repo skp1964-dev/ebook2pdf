@@ -1,0 +1,160 @@
+"""Tests for the LaTeX source exporter (exporters/latex.py)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from bs4 import BeautifulSoup
+
+from ebook2pdf.exporters.latex import write_latex
+from ebook2pdf.model import Book, Chapter
+
+
+def _make_book(html: str, title: str = "Test Book", author: str = "Test Author") -> Book:
+    return Book(
+        title=title,
+        author=author,
+        chapters=[Chapter(title="Chapter 1", html=html)],
+    )
+
+
+def test_write_latex_basic_structure(tmp_path: Path) -> None:
+    """LaTeX output has document class, title, author, and document environment."""
+    book = _make_book("<p>Hello world.</p>")
+    output = write_latex(book, tmp_path / "out.tex")
+    text = output.read_text(encoding="utf-8")
+    assert "\\documentclass[11pt,oneside]{book}" in text
+    assert "\\title{Test Book}" in text
+    assert "\\author{Test Author}" in text
+    assert "\\begin{document}" in text
+    assert "\\end{document}" in text
+    assert "Hello world." in text
+
+
+def test_write_latex_escapes_special_characters(tmp_path: Path) -> None:
+    """LaTeX special characters are escaped."""
+    book = _make_book("<p>Price: $10 & 50% off {braces}.</p>")
+    output = write_latex(book, tmp_path / "out.tex")
+    text = output.read_text(encoding="utf-8")
+    assert "\\$" in text
+    assert "\\&" in text
+    assert "\\%" in text
+    assert "\\{" in text
+    assert "\\}" in text
+
+
+def test_write_latex_bold_italic_code(tmp_path: Path) -> None:
+    """Inline formatting maps to LaTeX commands."""
+    book = _make_book(
+        "<p><b>bold</b> <i>italic</i> <code>code()</code></p>",
+    )
+    output = write_latex(book, tmp_path / "out.tex")
+    text = output.read_text(encoding="utf-8")
+    assert "\\textbf{bold}" in text
+    assert "\\emph{italic}" in text
+    assert "\\texttt{code()}" in text
+
+
+def test_write_latex_links(tmp_path: Path) -> None:
+    """Hyperlinks become \\href commands."""
+    book = _make_book(
+        '<p>See <a href="https://example.com">Example</a>.</p>',
+    )
+    output = write_latex(book, tmp_path / "out.tex")
+    text = output.read_text(encoding="utf-8")
+    assert "\\href{https://example.com}{Example}" in text
+
+
+def test_write_latex_headings(tmp_path: Path) -> None:
+    """Heading tags map to section/subsection/etc."""
+    book = _make_book(
+        "<h1>Top Level</h1>"
+        "<h2>Second Level</h2>"
+        "<h3>Third Level</h3>"
+        "<h4>Fourth Level</h4>"
+    )
+    output = write_latex(book, tmp_path / "out.tex")
+    text = output.read_text(encoding="utf-8")
+    assert "\\section{Top Level}" in text
+    assert "\\subsection{Second Level}" in text
+    assert "\\subsubsection{Third Level}" in text
+    assert "\\paragraph{Fourth Level}" in text
+
+
+def test_write_latex_lists(tmp_path: Path) -> None:
+    """Bullet and numbered lists become itemize/enumerate."""
+    book = _make_book(
+        "<ul><li>First</li><li>Second</li></ul>"
+        "<ol><li>One</li><li>Two</li></ol>",
+    )
+    output = write_latex(book, tmp_path / "out.tex")
+    text = output.read_text(encoding="utf-8")
+    assert "\\begin{itemize}" in text
+    assert "\\end{itemize}" in text
+    assert "\\begin{enumerate}" in text
+    assert "\\end{enumerate}" in text
+
+
+def test_write_latex_table(tmp_path: Path) -> None:
+    """Tables become tabularx environments."""
+    book = _make_book(
+        "<table><tr><th>A</th><th>B</th></tr>"
+        "<tr><td>1</td><td>2</td></tr></table>",
+    )
+    output = write_latex(book, tmp_path / "out.tex")
+    text = output.read_text(encoding="utf-8")
+    assert "\\begin{tabularx}" in text
+    assert "\\end{tabularx}" in text
+    assert "\\hline" in text
+
+
+def test_write_latex_code_block(tmp_path: Path) -> None:
+    """Pre/code blocks become lstinputlisting."""
+    book = _make_book(
+        "<pre><code class=\"language-python\">print('hello')</code></pre>",
+    )
+    output = write_latex(book, tmp_path / "out.tex")
+    text = output.read_text(encoding="utf-8")
+    assert "\\lstinputlisting" in text
+
+
+def test_write_latex_blockquote(tmp_path: Path) -> None:
+    """Blockquotes become quote environments."""
+    book = _make_book("<blockquote><p>Quoted text.</p></blockquote>")
+    output = write_latex(book, tmp_path / "out.tex")
+    text = output.read_text(encoding="utf-8")
+    assert "\\begin{quote}" in text
+    assert "\\end{quote}" in text
+
+
+def test_write_latex_horizontal_rule(tmp_path: Path) -> None:
+    """HR becomes a rule."""
+    book = _make_book("<hr/>")
+    output = write_latex(book, tmp_path / "out.tex")
+    text = output.read_text(encoding="utf-8")
+    assert "\\rule{\\linewidth}{0.4pt}" in text
+
+
+def test_write_latex_sup_sub(tmp_path: Path) -> None:
+    """Superscript and subscript map to LaTeX commands."""
+    book = _make_book("<p>x<sup>2</sup> and H<sub>2</sub>O</p>")
+    output = write_latex(book, tmp_path / "out.tex")
+    text = output.read_text(encoding="utf-8")
+    assert "\\textsuperscript{2}" in text
+    assert "\\textsubscript{2}" in text
+
+
+def test_write_latex_multiple_chapters(tmp_path: Path) -> None:
+    """Multiple chapters each get a chapter command."""
+    book = Book(
+        title="Multi",
+        chapters=[
+            Chapter(title="Chapter One", html="<p>First.</p>"),
+            Chapter(title="Chapter Two", html="<p>Second.</p>"),
+        ],
+    )
+    output = write_latex(book, tmp_path / "out.tex")
+    text = output.read_text(encoding="utf-8")
+    assert "\\chapter{Chapter One}" in text
+    assert "\\chapter{Chapter Two}" in text
+    assert text.count("\\chapter{") == 2
