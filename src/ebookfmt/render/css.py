@@ -9,7 +9,7 @@ from ..config import DEFAULT_BODY_ALIGNMENT, STYLE_FILES, PageSize, Style
 
 def load_css(style: Style, page_size: PageSize = PageSize.A4) -> str:
     name = STYLE_FILES[style]
-    source = files("ebook2pdf").joinpath(f"styles/{name}").read_text(encoding="utf-8")
+    source = files("ebookfmt").joinpath(f"styles/{name}").read_text(encoding="utf-8")
     source = source.replace(
         "text-align: justify;",
         f"text-align: {DEFAULT_BODY_ALIGNMENT};",

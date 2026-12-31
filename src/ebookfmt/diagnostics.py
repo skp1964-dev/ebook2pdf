@@ -1,4 +1,4 @@
-"""Environment and dependency diagnostics for ``ebook2pdf doctor``."""
+"""Environment and dependency diagnostics for ``ebookfmt doctor``."""
 
 from __future__ import annotations
 
@@ -128,6 +128,5 @@ def style_summary() -> dict[str, str]:
 
 def version_info() -> str:
     return (
-        f"ebook2pdf {_version('ebook2pdf')} "
-        f"(Python {platform.python_version()}, {platform.system()})"
+        f"ebookfmt {_version('ebookfmt')} (Python {platform.python_version()}, {platform.system()})"
     )

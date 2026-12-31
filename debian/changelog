@@ -1,4 +1,11 @@
-ebook2pdf (0.4.0) unstable; urgency=medium
+ebookfmt (0.4.1) unstable; urgency=medium
+
+  * Rename project from ebook2pdf to ebookfmt to reflect expanded output
+    families (EPUB, HTML, ODT, DOCX, Typst and LaTeX) plus agentic mode.
+    CLI is now ``ebookfmt-cli`` and the Qt GUI launcher is ``ebookfmt``.
+    Python import package is ``ebookfmt``; TOML config is ``ebookfmt.toml``.
+
+ebookfmt (0.4.0) unstable; urgency=medium
 
   * Project publisher style into every output family: --style now sets page
     margins and title alignment in ODT, DOCX, Typst and LaTeX exports
@@ -9,9 +16,9 @@ ebook2pdf (0.4.0) unstable; urgency=medium
   * Fix latent bug: write_docx image insertion passed a Path to
     python-docx.add_picture; now str(asset).
 
- -- ebook2pdf contributors <ebook2pdf@example.invalid>  Fri, 01 Jan 2027 00:00:00 +0000
+ -- ebookfmt contributors <ebookfmt@example.invalid>  Fri, 01 Jan 2027 00:00:00 +0000
 
-ebook2pdf (0.3.0) unstable; urgency=medium
+ebookfmt (0.3.0) unstable; urgency=medium
 
   * Add format-aware conversion outputs: EPUB, HTML, ODT, DOCX, Typst and
     LaTeX, retaining PDF as the default; replace the RTF exporter with ODT
@@ -22,16 +29,16 @@ ebook2pdf (0.3.0) unstable; urgency=medium
     standalone ODT and DOCX output with embedded images.
   * Expand output-format CLI coverage, documentation and export validation.
 
- -- ebook2pdf contributors <ebook2pdf@example.invalid>  Tue, 29 Dec 2026 11:00:00 +0000
+ -- ebookfmt contributors <ebookfmt@example.invalid>  Tue, 29 Dec 2026 11:00:00 +0000
 
-ebook2pdf (0.2.1) unstable; urgency=medium
+ebookfmt (0.2.1) unstable; urgency=medium
 
   * Add -v/--version to the top-level CLI.
   * Derive __version__ from package metadata instead of a hardcoded copy.
 
- -- ebook2pdf contributors <ebook2pdf@example.invalid>  Tue, 29 Dec 2026 10:40:00 +0000
+ -- ebookfmt contributors <ebookfmt@example.invalid>  Tue, 29 Dec 2026 10:40:00 +0000
 
-ebook2pdf (0.2.0) unstable; urgency=medium
+ebookfmt (0.2.0) unstable; urgency=medium
 
   * Report per-stage conversion progress with a --quiet option.
   * Probe local OpenAI/Anthropic-compatible servers by default (Basalt
@@ -43,12 +50,12 @@ ebook2pdf (0.2.0) unstable; urgency=medium
     never overwhelmed.
   * Preserve Manning chapter numbers and titles.
 
- -- ebook2pdf contributors <ebook2pdf@example.invalid>  Tue, 29 Dec 2026 10:30:20 +0000
+ -- ebookfmt contributors <ebookfmt@example.invalid>  Tue, 29 Dec 2026 10:30:20 +0000
 
-ebook2pdf (0.1.0) unstable; urgency=medium
+ebookfmt (0.1.0) unstable; urgency=medium
 
   * Initial release: deterministic ebook-to-PDF pipeline, Manning and
     O'Reilly layouts, margin verification, optional code attachments,
     optional OpenAI-compatible/Ollama heading repair, CLI and Tk GUI.
 
- -- ebook2pdf contributors <ebook2pdf@example.invalid>  Mon, 07 Dec 2026 00:00:00 +0000
+ -- ebookfmt contributors <ebookfmt@example.invalid>  Mon, 07 Dec 2026 00:00:00 +0000

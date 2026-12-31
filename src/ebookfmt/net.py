@@ -18,7 +18,7 @@ import httpx
 from . import __version__
 from .errors import FetchError, RobotsDisallowedError
 
-DEFAULT_USER_AGENT = f"ebook2pdf/{__version__} (+https://github.com/skp1964-dev/ebook2pdf)"
+DEFAULT_USER_AGENT = f"ebookfmt/{__version__} (+https://github.com/skp1964-dev/ebookfmt)"
 DEFAULT_DELAY_SECONDS = 0.5
 BACKOFF_REASONS = frozenset({429, 403, 503})
 BACKOFF_SCHEDULE = (1.0, 4.0, 12.0)

@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from ebook2pdf.cli import app
+from ebookfmt.cli import app
 
 runner = CliRunner()
 
@@ -22,7 +22,7 @@ def test_version_flag() -> None:
     for argv in (["--version"], ["-v"]):
         result = runner.invoke(app, argv)
         assert result.exit_code == 0
-        assert "ebook2pdf" in result.stdout
+        assert "ebookfmt" in result.stdout
         assert any(ch.isdigit() for ch in result.stdout)
 
 
@@ -139,11 +139,11 @@ def test_formats_and_styles() -> None:
 def test_version() -> None:
     result = runner.invoke(app, ["version"])
     assert result.exit_code == 0
-    assert "ebook2pdf" in result.stdout
+    assert "ebookfmt" in result.stdout
 
 
 def test_gui_shortcut_forwards_to_gui(monkeypatch) -> None:
-    from ebook2pdf import cli
+    from ebookfmt import cli
 
     seen: dict[str, object] = {}
 
@@ -151,7 +151,7 @@ def test_gui_shortcut_forwards_to_gui(monkeypatch) -> None:
         seen["args"] = kwargs.get("args")
 
     monkeypatch.setattr(cli, "app", fake_app)
-    monkeypatch.setattr(cli.sys, "argv", ["qEbook2pdf"])
+    monkeypatch.setattr(cli.sys, "argv", ["ebookfmt"])
     cli.gui_shortcut()
     assert seen["args"] == ["gui"]
 
@@ -161,7 +161,7 @@ def test_gui_shortcut_entry_point_declared() -> None:
 
     project = Path(__file__).resolve().parents[1]
     data = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
-    assert data["project"]["scripts"]["qEbook2pdf"] == "ebook2pdf.cli:gui_shortcut"
+    assert data["project"]["scripts"]["ebookfmt"] == "ebookfmt.cli:gui_shortcut"
 
 
 def test_journal_commands_add_list_export(monkeypatch, tmp_path: Path) -> None:
@@ -211,8 +211,8 @@ def test_aggressive_fetch_rejects_ignore_robots(tmp_path: Path) -> None:
 
 
 def test_aggressive_fetch_is_separate_from_pdf_title_llm(monkeypatch, tmp_path: Path) -> None:
-    from ebook2pdf import cli
-    from ebook2pdf.fetch import FetchOutput
+    from ebookfmt import cli
+    from ebookfmt.fetch import FetchOutput
 
     captured = {}
 
@@ -434,7 +434,7 @@ class _FakeLLMClient:
         self.calls = 0
 
     def status(self):
-        from ebook2pdf.llm import LLMStatus
+        from ebookfmt.llm import LLMStatus
 
         return LLMStatus("test", "fake-model", "http://test", True, "fake")
 
@@ -446,7 +446,7 @@ class _FakeLLMClient:
 def test_convert_agent_runs_when_model_reachable(
     monkeypatch, markdown_book: Path, tmp_path: Path
 ) -> None:
-    import ebook2pdf.agent as agent_mod
+    import ebookfmt.agent as agent_mod
 
     monkeypatch.setattr(agent_mod, "AgentReviewer", _FakeAgentReviewer)
     monkeypatch.setattr(agent_mod, "LLMClient", lambda: _FakeLLMClient())
@@ -470,11 +470,11 @@ def test_convert_agent_runs_when_model_reachable(
 def test_convert_agent_gracefully_skips_when_unreachable(
     monkeypatch, markdown_book: Path, tmp_path: Path
 ) -> None:
-    from ebook2pdf import pipeline
+    from ebookfmt import pipeline
 
     class _UnreachableClient:
         def status(self):
-            from ebook2pdf.llm import LLMStatus
+            from ebookfmt.llm import LLMStatus
 
             return LLMStatus("none", "", "", False, "no server")
 
@@ -500,7 +500,7 @@ def test_convert_agent_gracefully_skips_when_unreachable(
 
 
 def test_convert_llm_runs_title_fix_when_model_reachable(monkeypatch, tmp_path: Path) -> None:
-    from ebook2pdf import pipeline
+    from ebookfmt import pipeline
 
     client = _FakeLLMClient(answer="[]")
     monkeypatch.setattr(pipeline, "LLMClient", lambda settings=None: client)
@@ -556,8 +556,8 @@ def test_convert_llm_options_accepted(monkeypatch, tmp_path: Path) -> None:
 
 def test_fetch_llm_options_accepted(monkeypatch, tmp_path: Path) -> None:
     """All --llm-* CLI options are accepted on fetch and passed through."""
-    from ebook2pdf import cli
-    from ebook2pdf.fetch import FetchOutput
+    from ebookfmt import cli
+    from ebookfmt.fetch import FetchOutput
 
     captured = {}
 
@@ -598,11 +598,11 @@ def test_fetch_llm_options_accepted(monkeypatch, tmp_path: Path) -> None:
 
 def test_convert_llm_gracefully_skips_when_unreachable(monkeypatch, tmp_path: Path) -> None:
     """convert --llm succeeds even when no model is reachable."""
-    from ebook2pdf import pipeline
+    from ebookfmt import pipeline
 
     class _UnreachableClient:
         def status(self):
-            from ebook2pdf.llm import LLMStatus
+            from ebookfmt.llm import LLMStatus
 
             return LLMStatus("none", "", "", False, "no server")
 
@@ -631,7 +631,7 @@ def test_convert_llm_gracefully_skips_when_unreachable(monkeypatch, tmp_path: Pa
 
 def test_convert_agent_passes_llm_settings(monkeypatch, tmp_path: Path) -> None:
     """Agent pass receives settings built from CLI --llm-* options."""
-    import ebook2pdf.agent as agent_mod
+    import ebookfmt.agent as agent_mod
 
     seen: dict = {}
 

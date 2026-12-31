@@ -610,7 +610,7 @@ def _write_meta_xml(book: Book) -> str:
         ET.SubElement(meta, _qname("dc", "title")).text = book.title
     if book.author:
         ET.SubElement(meta, _qname("dc", "creator")).text = book.author
-    ET.SubElement(meta, _qname("meta", "generator")).text = "ebook2pdf"
+    ET.SubElement(meta, _qname("meta", "generator")).text = "ebookfmt"
     return _xml(root)
 
 

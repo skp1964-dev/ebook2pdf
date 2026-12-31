@@ -6,7 +6,7 @@ pytest.importorskip("mcp")
 
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 
-from ebook2pdf import mcp_server  # noqa: E402
+from ebookfmt import mcp_server  # noqa: E402
 
 
 def test_mcp_tools(markdown_book: Path, tmp_path: Path) -> None:
@@ -20,7 +20,7 @@ def test_mcp_tools(markdown_book: Path, tmp_path: Path) -> None:
     assert inspected["title"] == "notes"
     chapter = mcp_server.read_chapter(str(markdown_book), 1, 2000)
     assert chapter["title"] == "Getting Started"
-    assert "ebook2pdf" in chapter["text"]
+    assert "ebookfmt" in chapter["text"]
     output = tmp_path / "mcp.pdf"
     result = mcp_server.convert_book(str(markdown_book), output=str(output), force=True)
     assert result["ok"] is True

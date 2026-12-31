@@ -1,40 +1,34 @@
-# Session Handoff Summary — ebook2pdf
+# Session Handoff — ebookfmt
 
 ## 1. State of Play (one line)
-Adding test coverage for low-coverage modules, hardening CI deb build, and rebuilding/reinstalling the deb package for ebook2pdf v0.3.0.
+All exporter work (shared block walker `b88ee98` + style projection `db54be7`) is committed, pushed, and CI-green; README style docs were just corrected and committed as `adcd05b`. Coverage sprint / release / CI hygiene / GUI-MCP polish still pending.
 
 ## 2. Decisions Made
-- Installed the `mcp` optional extra so `mcp_server.py` (0%→77%) can be tested via existing `tests/test_mcp.py`.
-- Rebuilt and reinstalled deb: `mise run deb && sudo dpkg -i ../ebook2pdf_0.3.0_all.deb`.
-- Committed and pushed all changes to `origin/master` (commits `f8f38e7`, `3b585a1`).
-- Updated `AGENTS.md` with coverage summary and remaining pending work.
+- `--style` now projects page margins + title alignment into ODT/DOCX/Typst/LaTeX (not PDF-only); verifiable in README format table + AGENTS.md.
+- Remaining lowest-coverage modules: `common.py` 72%, `epub.py` 73%, `docx.py` 74%, `gui.py` 75%, `html.py` 76%, `mcp_server.py` 78%.
+- CI Codecov upload fails non-blocking (`fail_ci_if_error: false`); Node-20 deprecation annotations from `actions/checkout@v4`, `jdx/mise-action@v2`, `codecov/codecov-action@v4` — bump to checkout v7 / mise v5 / codecov v7.
+- Version still `0.3.0` in `pyproject.toml` and `debian/changelog`; release `0.4.0` pending once coverage/CI hygiene done.
 
 ## 3. Files Changed
-- `tests/test_calibre.py` (new) — Calibre fallback converter tests (21%→93%).
-- `tests/test_gui.py` (new) — Qt GUI launcher tests (0%→75%).
-- `tests/test_ingest_init.py` (new) — ingest entry-point tests (52%→92%).
-- `tests/test_latex.py` (modified) — added br, images, relative links, strike, nested lists, empty columns, language aliases, h5/h6, figure/figcaption, cover image tests (70%→81%).
-- `tests/test_repair.py` (new) — PDF-derived EPUB repair tests (57%→85%).
-- `tests/test_typst.py` (new) — Typst exporter tests (68%→79%).
-- `tests/test_exporters.py` (modified) — added ODT lists/tables/code/blockquotes/headings tests (78%→82%).
-- `AGENTS.md` (modified) — coverage summary and pending-work update.
+- `README.md` — style-projection wording (format table rows, PDF-rendering paragraph, Styles section note); committed `adcd05b`, pushed, CI run `53013132715` green.
 
 ## 4. Commands Run
-- `uv run coverage run --source=ebook2pdf -m pytest tests/test_*.py` — all tests pass (~199 total).
-- `mise run deb` — deb built successfully (`ebook2pdf_0.3.0_all.deb`).
-- `sudo dpkg -i ../ebook2pdf_0.3.0_all.deb` — installed.
-- `git add ... && git commit -m "..." && git push origin master` — pushed.
+- `uv run pytest $(ls tests/test_*.py | tr '\n' ' ') -q` → all green (325 tests).
+- `uv run ruff check/format`, `uv run mypy src` → clean.
+- `git add AGENTS.md README.md tests src/...; git commit; git push origin master` → pushed `1fd168a`, `adcd05b`.
 
 ## 5. Open Questions / Blockers
-- **CI hardening** — deb job needs system dependencies verified on the GitHub Actions runner (.github/workflows/ci.yml installs them via apt-get).
+- None.
 
 ## 6. Next Steps (numbered)
-1. Add tests for remaining uncovered lines in `qt_gui.py` (70%), `exporters/latex.py` (81%), `exporters/typst.py` (79%), `exporters/odt.py` (82%), `ingest/repair.py` (85%).
-2. Harden CI deb job — verify system deps on runner.
-3. Run `mise run deb && sudo dpkg -i ../ebook2pdf_0.3.0_all.deb` after any source change.
+1. Coverage sprint: write tests for `common.py`, `docx.py`, `epub.py`, `html.py`, `mcp_server.py` (see AGENTS.md figures).
+2. Release 0.4.0: bump version in `pyproject.toml` + `debian/changelog`, record walker+projection work, rebuild deb.
+3. CI hygiene: bump action versions to checkout v7 / mise v5 / codecov v7 in `.github/workflows/ci.yml`.
+4. GUI/MCP polish: `qt_gui.py` 70%, `gui.py` 75%, `mcp_server.py` 78%.
+5. Then commit+push each step; AGENTS.md stays the source of truth for test commands (`uv run pytest $(ls tests/test_*.py | tr '\n' ' ') -q`).
 
 ## 7. Context Window Status
-High — many turns used; recommend starting a new session now.
+- High (long session, multiple work phases interleaved) — recommend starting a new session now via `opencode session create`, pasting section 8 as the first message.
 
 ## 8. Handoff Message (copy-ready)
-Resuming work on ebook2pdf (v0.3.0, branch master). Tests were added for low-coverage modules bringing total coverage from ~67% to 78%; deb was rebuilt, reinstalled, and pushed to origin/master. Next: add tests for remaining uncovered lines in qt_gui.py (70%), latex.py (81%), typst.py (79%), odt.py (82%), repair.py (85%), then harden the CI deb job. AGENTS.md has the full coverage summary.
+Resuming work on ebookfmt at /home/sysadmin/Projects/00-local/ebookfmt. The exporter refactor + style projection is done and pushed (db54be7/adcd05b, CI green). Remaining: coverage sprint for common.py/docx.py/epub.py/html.py/mcp_server.py, then release 0.4.0, CI hygiene (bump checkout/mise/codecov action versions), and GUI/MCP polish. AGENTS.md holds current coverage figures and test commands.

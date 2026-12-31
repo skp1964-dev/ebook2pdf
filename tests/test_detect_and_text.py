@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from ebook2pdf.errors import UnsupportedFormatError
-from ebook2pdf.ingest.detect import detect_source
-from ebook2pdf.ingest.text import (
+from ebookfmt.errors import UnsupportedFormatError
+from ebookfmt.ingest.detect import detect_source
+from ebookfmt.ingest.text import (
     canonical_lang,
     clean_heading,
     clean_prose,

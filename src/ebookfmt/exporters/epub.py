@@ -23,15 +23,15 @@ def write_epub(book: Book, assets: Path, out_path: Path) -> Path:
 
     volume = epub.EpubBook()
     digest = hashlib.sha256(book.title.encode("utf-8")).hexdigest()[:16]
-    volume.set_identifier(f"ebook2pdf-{digest}")
+    volume.set_identifier(f"ebookfmt-{digest}")
     volume.set_title(book.title)
     volume.set_language(book.language or "en")
     if book.author:
         volume.add_author(book.author)
 
     alignment_stylesheet = epub.EpubItem(
-        uid="ebook2pdf_body_alignment",
-        file_name="styles/ebook2pdf.css",
+        uid="ebookfmt_body_alignment",
+        file_name="styles/ebookfmt.css",
         media_type="text/css",
         content=BODY_ALIGNMENT_CSS,
     )
@@ -67,8 +67,8 @@ def write_epub(book: Book, assets: Path, out_path: Path) -> Path:
         )
         chapter_label = html_lib.escape(chapter.label, quote=True)
         body = (
-            '<section class="ebook2pdf-chapter" data-ebook2pdf-chapter="true" '
-            f'data-ebook2pdf-label="{chapter_label}">{chapter_heading}{body}</section>'
+            '<section class="ebookfmt-chapter" data-ebookfmt-chapter="true" '
+            f'data-ebookfmt-label="{chapter_label}">{chapter_heading}{body}</section>'
         )
         item = epub.EpubHtml(title=chapter.title, file_name=f"text/chapter-{index:04d}.xhtml")
         item.content = f"<html><body>{body}</body></html>".encode()

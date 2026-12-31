@@ -1,11 +1,11 @@
 [project]
-name = "ebook2pdf"
-version = "0.4.0"
+name = "ebookfmt"
+version = "0.4.1"
 description = "Convert poorly formatted ebooks into clean, margin-safe PDFs"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
-authors = [{ name = "ebook2pdf contributors" }]
+authors = [{ name = "ebookfmt contributors" }]
 keywords = ["ebook", "epub", "pdf", "calibre", "weasyprint", "technical-books"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -33,8 +33,8 @@ dependencies = [
 ]
 
 [project.scripts]
-ebook2pdf = "ebook2pdf.cli:main"
-qEbook2pdf = "ebook2pdf.cli:gui_shortcut"
+ebookfmt-cli = "ebookfmt.cli:main"
+ebookfmt = "ebookfmt.cli:gui_shortcut"
 
 [project.optional-dependencies]
 gui = ["pyside6>=6.7"]
@@ -58,7 +58,7 @@ dev = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-ebook2pdf = ["styles/*.css", "USERGUIDE.md", "AGENT_GUIDE.md"]
+ebookfmt = ["styles/*.css", "USERGUIDE.md", "AGENT_GUIDE.md"]
 
 [tool.ruff]
 target-version = "py312"
@@ -69,12 +69,12 @@ select = ["E", "F", "I", "UP", "B", "C4", "W", "T20"]
 ignore = []
 
 [tool.ruff.lint.per-file-ignores]
-"src/ebook2pdf/cli.py" = ["B008"]
-"src/ebook2pdf/gui.py" = ["B008"]
+"src/ebookfmt/cli.py" = ["B008"]
+"src/ebookfmt/gui.py" = ["B008"]
 "tests/*" = ["E501"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["ebook2pdf"]
+known-first-party = ["ebookfmt"]
 
 [tool.pytest.ini_options]
 addopts = "-q"
@@ -94,13 +94,13 @@ warn_redundant_casts = true
 warn_unused_ignores = true
 
 [[tool.mypy.overrides]]
-module = ["ebook2pdf.ingest.*", "ebook2pdf.render.*", "ebook2pdf.agent"]
+module = ["ebookfmt.ingest.*", "ebookfmt.render.*", "ebookfmt.agent"]
 ignore_errors = true
 
 [tool.uv]
 
 [tool.coverage.run]
-source = ["ebook2pdf"]
+source = ["ebookfmt"]
 branch = true
 
 [tool.coverage.report]

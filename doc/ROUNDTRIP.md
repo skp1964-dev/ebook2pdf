@@ -18,7 +18,7 @@ and hyphenates.
    40 characters against the compacted PDF text.
 6. Reports missing tokens and missing listing filenames.
 
-Default thresholds: 95% text coverage, 90% code coverage. `ebook2pdf roundtrip`
+Default thresholds: 95% text coverage, 90% code coverage. `ebookfmt roundtrip`
 exits non-zero below the configured thresholds.
 
 ## Test suite

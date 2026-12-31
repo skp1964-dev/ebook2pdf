@@ -5,11 +5,11 @@ from zipfile import ZipFile
 
 from bs4 import BeautifulSoup
 
-from ebook2pdf.config import Style
-from ebook2pdf.exporters.epub import write_epub
-from ebook2pdf.exporters.html import write_single_html
-from ebook2pdf.model import Book, Chapter
-from ebook2pdf.render.css import load_css
+from ebookfmt.config import Style
+from ebookfmt.exporters.epub import write_epub
+from ebookfmt.exporters.html import write_single_html
+from ebookfmt.model import Book, Chapter
+from ebookfmt.render.css import load_css
 
 
 def _sample_book() -> Book:
@@ -46,7 +46,7 @@ def test_html_and_epub_exports_set_body_alignment(tmp_path: Path) -> None:
     epub_path = write_epub(book, tmp_path, tmp_path / "sample.epub")
     with ZipFile(epub_path) as archive:
         chapter = archive.read("EPUB/text/chapter-0001.xhtml").decode("utf-8")
-        css = archive.read("EPUB/styles/ebook2pdf.css").decode("utf-8")
+        css = archive.read("EPUB/styles/ebookfmt.css").decode("utf-8")
     epub_soup = BeautifulSoup(chapter, "html.parser")
     assert epub_soup.find("link", rel="stylesheet")
     assert "body { text-align: justify; }" in css

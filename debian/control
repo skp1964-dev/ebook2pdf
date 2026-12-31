@@ -1,7 +1,7 @@
-Source: ebook2pdf
+Source: ebookfmt
 Section: text
 Priority: optional
-Maintainer: ebook2pdf contributors <ebook2pdf@example.invalid>
+Maintainer: ebookfmt contributors <ebookfmt@example.invalid>
 Build-Depends: debhelper-compat (= 13),
                dh-python,
                pybuild-plugin-pyproject,
@@ -21,7 +21,7 @@ Build-Depends: debhelper-compat (= 13),
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
 
-Package: ebook2pdf
+Package: ebookfmt
 Architecture: all
 Depends: ${python3:Depends}, python3-docx,
          ${misc:Depends},
@@ -38,7 +38,7 @@ Depends: ${python3:Depends}, python3-docx,
 Recommends: calibre, pandoc
 Suggests: python3-tk, python3-pyside6.qtwidgets
 Description: convert poorly formatted ebooks into clean, margin-safe PDFs
- ebook2pdf reads EPUB, PDF-derived EPUB, HTML, Markdown and other
+ ebookfmt reads EPUB, PDF-derived EPUB, HTML, Markdown and other
  Calibre-supported ebook formats and rebuilds them as paginated PDFs or
  exports EPUB, single-file HTML, ODT, DOCX, Typst and LaTeX.
  .
@@ -48,6 +48,6 @@ Description: convert poorly formatted ebooks into clean, margin-safe PDFs
  margins, and can embed every code block as a saveable attachment.
  .
  The deterministic pipeline needs no network.  With --llm or --agent,
- ebook2pdf probes local OpenAI/Anthropic-compatible servers (Basalt,
+ ebookfmt probes local OpenAI/Anthropic-compatible servers (Basalt,
  Strata, Ollama) by default and uses the model they serve; the
  EBOOK2PDF_API_* environment variables are optional overrides.

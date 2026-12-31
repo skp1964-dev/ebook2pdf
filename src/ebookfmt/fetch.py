@@ -301,7 +301,7 @@ def fetch_book(
         emit(on_progress, STAGE_FETCH, detail="LLM unavailable; using bounded polite link order")
         ranker = None
 
-    assets = Path(tempfile.mkdtemp(prefix="ebook2pdf-fetch-"))
+    assets = Path(tempfile.mkdtemp(prefix="ebookfmt-fetch-"))
     client = PoliteClient(user_agent=user_agent, delay=delay, follow_robots=follow_robots)
     try:
         return _fetch_with_client(
@@ -507,7 +507,7 @@ def fetch_to_pdf(
         on_progress=on_progress,
     )
     try:
-        with tempfile.TemporaryDirectory(prefix="ebook2pdf-fetch-pdf-") as temp:
+        with tempfile.TemporaryDirectory(prefix="ebookfmt-fetch-pdf-") as temp:
             epub_path = write_epub(book, assets, Path(temp) / "web-source.epub")
             emit(on_progress, STAGE_FETCH, detail="rendering PDF")
             return convert(epub_path, output, options, progress=on_progress)

@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from ebook2pdf.agent import AgentReviewer
-from ebook2pdf.llm import LLMStatus
-from ebook2pdf.model import Book, Chapter
-from ebook2pdf.skill import SkillGuide, load_skill_guide
+from ebookfmt.agent import AgentReviewer
+from ebookfmt.llm import LLMStatus
+from ebookfmt.model import Book, Chapter
+from ebookfmt.skill import SkillGuide, load_skill_guide
 
 
 class FakeClient:
@@ -20,7 +20,7 @@ class FakeClient:
         return LLMStatus("test", "fake", "http://test", True)
 
     def chat(self, system: str, user: str, *, timeout: float | None = None) -> str:
-        assert "ebook2pdf" in system
+        assert "ebookfmt" in system
         assert "Ambiguous items" in user
         self.last_user = user
         return self.answer
@@ -81,7 +81,7 @@ class FakeLayoutClient:
 
 
 def test_agent_layout_review_uses_media_overflow() -> None:
-    from ebook2pdf.verify import Margins, VerifyResult
+    from ebookfmt.verify import Margins, VerifyResult
 
     verification = VerifyResult(
         pdf=Path("book.pdf"),
@@ -105,7 +105,7 @@ def test_agent_layout_review_uses_media_overflow() -> None:
 
 
 def test_agent_layout_review_rejects_unsafe_actions() -> None:
-    from ebook2pdf.verify import Margins, VerifyResult
+    from ebookfmt.verify import Margins, VerifyResult
 
     verification = VerifyResult(
         pdf=Path("book.pdf"),
@@ -124,7 +124,7 @@ def test_agent_layout_review_rejects_unsafe_actions() -> None:
 
 
 def test_agent_layout_review_skips_clean_verification() -> None:
-    from ebook2pdf.verify import Margins, VerifyResult
+    from ebookfmt.verify import Margins, VerifyResult
 
     verification = VerifyResult(pdf=Path("book.pdf"), pages=20, margins=Margins())
     client = FakeLayoutClient()
@@ -138,7 +138,7 @@ def test_agent_layout_review_skips_clean_verification() -> None:
 
 
 def test_agent_layout_review_handles_equation_issues() -> None:
-    from ebook2pdf.verify import Margins, VerifyResult
+    from ebookfmt.verify import Margins, VerifyResult
 
     verification = VerifyResult(
         pdf=Path("book.pdf"),

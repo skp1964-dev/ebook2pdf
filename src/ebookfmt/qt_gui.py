@@ -250,8 +250,8 @@ class Ebook2PDFWindow(QMainWindow):
             _apply_dark_theme(application)
         super().__init__()
         self.show_dialogs = show_dialogs
-        self.setWindowTitle("ebook2pdf")
-        self.setToolTip("ebook2pdf single-document desktop application")
+        self.setWindowTitle("ebookfmt")
+        self.setToolTip("ebookfmt single-document desktop application")
         self.resize(1120, 780)
         self.worker: BatchWorker | None = None
         self.fetch_worker: FetchWorker | None = None
@@ -529,7 +529,7 @@ class Ebook2PDFWindow(QMainWindow):
         self.export_journal_action = self._action(
             "Export Verified Lessons…", self.export_journal, "Export lessons for a future iteration"
         )
-        self.exit_action = self._action("Exit", self.close, "Close ebook2pdf")
+        self.exit_action = self._action("Exit", self.close, "Close ebookfmt")
         self.exit_action.setShortcut(QKeySequence.StandardKey.Quit)
 
     def _create_menus(self) -> None:
@@ -552,7 +552,7 @@ class Ebook2PDFWindow(QMainWindow):
         view_menu.addAction(self.activity_dock.toggleViewAction())
 
         help_menu = self.menuBar().addMenu("&Help")
-        about_action = self._action("About ebook2pdf", self.show_about, "About this application")
+        about_action = self._action("About ebookfmt", self.show_about, "About this application")
         help_menu.addAction(about_action)
 
     def _create_toolbar(self) -> None:
@@ -690,13 +690,13 @@ class Ebook2PDFWindow(QMainWindow):
         if batch.failures and self.show_dialogs:
             QMessageBox.warning(
                 self,
-                "ebook2pdf",
+                "ebookfmt",
                 f"{len(batch.failures)} of {len(batch.items)} conversions failed. "
                 "See Activity for details.",
             )
         elif not batch.failures and self.show_dialogs:
             QMessageBox.information(
-                self, "ebook2pdf", f"All {len(batch.items)} conversions completed."
+                self, "ebookfmt", f"All {len(batch.items)} conversions completed."
             )
 
     def show_fetch_tab(self) -> None:
@@ -864,7 +864,7 @@ class Ebook2PDFWindow(QMainWindow):
         name, _ = QFileDialog.getSaveFileName(
             self,
             "Export verified lessons",
-            str(Path.cwd() / "ebook2pdf-lessons.md"),
+            str(Path.cwd() / "ebookfmt-lessons.md"),
             "Markdown (*.md)",
         )
         if not name:
@@ -891,15 +891,15 @@ class Ebook2PDFWindow(QMainWindow):
     def show_about(self) -> None:
         QMessageBox.about(
             self,
-            "About ebook2pdf",
-            "ebook2pdf converts technical books into clean, readable PDFs and other formats.\n\n"
+            "About ebookfmt",
+            "ebookfmt converts technical books into clean, readable PDFs and other formats.\n\n"
             "Qt desktop interface; web fetching is polite and bounded by default.",
         )
 
     def _report_error(self, message: str) -> None:
         self.append(f"ERROR: {message}")
         if self.show_dialogs:
-            QMessageBox.warning(self, "ebook2pdf", message)
+            QMessageBox.warning(self, "ebookfmt", message)
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
         for worker in (self.worker, self.fetch_worker):

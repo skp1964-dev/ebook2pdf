@@ -3,7 +3,7 @@
 The deterministic pipeline never needs a model.  ``--llm`` (and ``--agent``)
 enable a conservative heading/title cleanup pass when a model is reachable.
 
-No configuration is required: ebook2pdf probes local OpenAI- or
+No configuration is required: ebookfmt probes local OpenAI- or
 Anthropic-compatible servers on their default ports — Basalt (:18080,
 highest priority), Strata (:8090) and Ollama (:11434, movable with
 ``EBOOK2PDF_OLLAMA_URL``) — and uses the model they serve.  The

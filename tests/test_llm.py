@@ -6,11 +6,11 @@ import json
 
 import pytest
 
-from ebook2pdf import llm as llm_mod
-from ebook2pdf.config import LLMSettings
-from ebook2pdf.errors import Ebook2PDFError
-from ebook2pdf.llm import LLMClient, normalize_book_titles
-from ebook2pdf.model import Book, Chapter
+from ebookfmt import llm as llm_mod
+from ebookfmt.config import LLMSettings
+from ebookfmt.errors import Ebook2PDFError
+from ebookfmt.llm import LLMClient, normalize_book_titles
+from ebookfmt.model import Book, Chapter
 
 
 class FakeResponse:

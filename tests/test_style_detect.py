@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from ebook2pdf.config import Style
-from ebook2pdf.model import Book
-from ebook2pdf.style_detect import detect_style
+from ebookfmt.config import Style
+from ebookfmt.model import Book
+from ebookfmt.style_detect import detect_style
 
 
 @pytest.mark.parametrize(

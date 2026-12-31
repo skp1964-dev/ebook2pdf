@@ -2,10 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from ebook2pdf.config import Style
-from ebook2pdf.ingest import ingest_book
-from ebook2pdf.pipeline import ConvertOptions, convert
-from ebook2pdf.roundtrip import check_roundtrip
+from ebookfmt.config import Style
+from ebookfmt.ingest import ingest_book
+from ebookfmt.pipeline import ConvertOptions, convert
+from ebookfmt.roundtrip import check_roundtrip
 
 
 def test_pdf_derived_repair(pdf_derived_epub: Path, tmp_path: Path) -> None:
@@ -36,7 +36,7 @@ def test_markdown_render_and_roundtrip(markdown_book: Path, tmp_path: Path) -> N
     assert result.render.verification is not None
     assert result.render.verification.ok
     assert "Getting Started" in result.book.chapters[0].title
-    assert "pip install ebook2pdf" in result.book.chapters[0].html
+    assert "pip install ebookfmt" in result.book.chapters[0].html
     report = check_roundtrip(result.book, pdf)
     assert report.text_coverage >= 0.95
     assert report.code_coverage >= 0.90
@@ -98,10 +98,10 @@ def test_large_figure_scales_and_centres(tmp_path: Path) -> None:
 def test_agent_layout_retry_uses_media_guard(
     monkeypatch, markdown_book: Path, tmp_path: Path
 ) -> None:
-    from ebook2pdf import pipeline
-    from ebook2pdf.agent import AgentReviewResult, LayoutReviewResult
-    from ebook2pdf.render import RenderResult
-    from ebook2pdf.verify import Margins, VerifyResult
+    from ebookfmt import pipeline
+    from ebookfmt.agent import AgentReviewResult, LayoutReviewResult
+    from ebookfmt.render import RenderResult
+    from ebookfmt.verify import Margins, VerifyResult
 
     calls = []
 
@@ -124,11 +124,11 @@ def test_agent_layout_retry_uses_media_guard(
 
     monkeypatch.setattr(pipeline, "render_book", fake_render)
     monkeypatch.setattr(
-        "ebook2pdf.agent.AgentReviewer.review",
+        "ebookfmt.agent.AgentReviewer.review",
         lambda self, book, **kwargs: AgentReviewResult(),
     )
     monkeypatch.setattr(
-        "ebook2pdf.agent.AgentReviewer.review_layout",
+        "ebookfmt.agent.AgentReviewer.review_layout",
         lambda self, verification, **kwargs: LayoutReviewResult(actions=["fit_media"]),
     )
 
@@ -220,10 +220,10 @@ def test_equations_center_and_numbers_right(tmp_path: Path) -> None:
 def test_agent_equation_retry_uses_math_guard(
     monkeypatch, markdown_book: Path, tmp_path: Path
 ) -> None:
-    from ebook2pdf import pipeline
-    from ebook2pdf.agent import AgentReviewResult, LayoutReviewResult
-    from ebook2pdf.render import RenderResult
-    from ebook2pdf.verify import Margins, VerifyResult
+    from ebookfmt import pipeline
+    from ebookfmt.agent import AgentReviewResult, LayoutReviewResult
+    from ebookfmt.render import RenderResult
+    from ebookfmt.verify import Margins, VerifyResult
 
     calls = []
 
@@ -246,11 +246,11 @@ def test_agent_equation_retry_uses_math_guard(
 
     monkeypatch.setattr(pipeline, "render_book", fake_render)
     monkeypatch.setattr(
-        "ebook2pdf.agent.AgentReviewer.review",
+        "ebookfmt.agent.AgentReviewer.review",
         lambda self, book, **kwargs: AgentReviewResult(),
     )
     monkeypatch.setattr(
-        "ebook2pdf.agent.AgentReviewer.review_layout",
+        "ebookfmt.agent.AgentReviewer.review_layout",
         lambda self, verification, **kwargs: LayoutReviewResult(actions=["align_equations"]),
     )
 
@@ -413,9 +413,9 @@ def test_pipeline_auto_detects_style(normal_epub: Path, tmp_path: Path) -> None:
 def test_nested_epub_heading_and_toc_roles() -> None:
     from bs4 import BeautifulSoup
 
-    from ebook2pdf.ingest.html import chapters_from_soup, document_role
-    from ebook2pdf.model import Book, Chapter
-    from ebook2pdf.render.html import _toc
+    from ebookfmt.ingest.html import chapters_from_soup, document_role
+    from ebookfmt.model import Book, Chapter
+    from ebookfmt.render.html import _toc
 
     chapter_html = """<html><body>
     <section epub:type="chapter"><header>
@@ -484,7 +484,7 @@ def test_nested_epub_heading_and_toc_roles() -> None:
 def test_empty_heading_recovers_title_from_blocks() -> None:
     from bs4 import BeautifulSoup
 
-    from ebook2pdf.ingest.html import chapters_from_soup
+    from ebookfmt.ingest.html import chapters_from_soup
 
     soup = BeautifulSoup(
         """<html><body><div>
@@ -511,7 +511,7 @@ def test_empty_heading_recovers_title_from_blocks() -> None:
 def test_source_contents_document_is_skipped() -> None:
     from bs4 import BeautifulSoup
 
-    from ebook2pdf.ingest.html import chapters_from_soup
+    from ebookfmt.ingest.html import chapters_from_soup
 
     soup = BeautifulSoup(
         "<html><body><section><h1>Table of Contents</h1>"
@@ -533,7 +533,7 @@ def test_source_contents_document_is_skipped() -> None:
 def test_manning_chapter_number_and_title_classes() -> None:
     from bs4 import BeautifulSoup
 
-    from ebook2pdf.ingest.html import chapters_from_soup
+    from ebookfmt.ingest.html import chapters_from_soup
 
     soup = BeautifulSoup(
         """<html><body>
@@ -554,7 +554,7 @@ def test_manning_chapter_number_and_title_classes() -> None:
 def test_manning_appendix_merged_title_keeps_heading_text() -> None:
     from bs4 import BeautifulSoup
 
-    from ebook2pdf.ingest.html import chapters_from_soup
+    from ebookfmt.ingest.html import chapters_from_soup
 
     soup = BeautifulSoup(
         """<html><body><h1 class="readable-text-h1">
@@ -580,10 +580,10 @@ def test_toc_page_numbers_flush_right_and_real(tmp_path: Path) -> None:
     """
     import pymupdf
 
-    from ebook2pdf.config import Style
-    from ebook2pdf.model import Book, Chapter
-    from ebook2pdf.render.html import RenderOptions, render_book
-    from ebook2pdf.verify import verify_pdf
+    from ebookfmt.config import Style
+    from ebookfmt.model import Book, Chapter
+    from ebookfmt.render.html import RenderOptions, render_book
+    from ebookfmt.verify import verify_pdf
 
     titles = [
         "Introduction",

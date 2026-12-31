@@ -17,7 +17,7 @@ except ImportError as exc:
 
 
 def test_qt_batch_conversion(markdown_book: Path, tmp_path: Path) -> None:
-    from ebook2pdf.qt_gui import Ebook2PDFWindow
+    from ebookfmt.qt_gui import Ebook2PDFWindow
 
     app = QApplication.instance() or QApplication([])
     window = Ebook2PDFWindow(show_dialogs=False)
@@ -41,9 +41,9 @@ def test_qt_batch_conversion(markdown_book: Path, tmp_path: Path) -> None:
 
 
 def test_qt_agent_prompt_enables_agent(monkeypatch, tmp_path: Path) -> None:
-    from ebook2pdf import qt_gui
-    from ebook2pdf.pipeline import BatchResult
-    from ebook2pdf.qt_gui import Ebook2PDFWindow
+    from ebookfmt import qt_gui
+    from ebookfmt.pipeline import BatchResult
+    from ebookfmt.qt_gui import Ebook2PDFWindow
 
     captured = {}
 
@@ -71,10 +71,10 @@ def test_qt_agent_prompt_enables_agent(monkeypatch, tmp_path: Path) -> None:
 
 
 def test_qt_style_auto_default_and_explicit(monkeypatch, tmp_path: Path) -> None:
-    from ebook2pdf import qt_gui
-    from ebook2pdf.config import Style
-    from ebook2pdf.pipeline import BatchResult
-    from ebook2pdf.qt_gui import Ebook2PDFWindow
+    from ebookfmt import qt_gui
+    from ebookfmt.config import Style
+    from ebookfmt.pipeline import BatchResult
+    from ebookfmt.qt_gui import Ebook2PDFWindow
 
     captured = {}
 
@@ -114,7 +114,7 @@ def test_qt_style_auto_default_and_explicit(monkeypatch, tmp_path: Path) -> None
 def test_qt_widgets_have_tooltips() -> None:
     from PySide6.QtWidgets import QGroupBox, QLabel, QPushButton
 
-    from ebook2pdf.qt_gui import Ebook2PDFWindow
+    from ebookfmt.qt_gui import Ebook2PDFWindow
 
     app = QApplication.instance() or QApplication([])
     window = Ebook2PDFWindow(show_dialogs=False)
@@ -145,7 +145,7 @@ def test_qt_widgets_have_tooltips() -> None:
 def test_qt_window_has_sdi_menus_tabs_and_activity_dock() -> None:
     from PySide6.QtWidgets import QMainWindow, QTabWidget
 
-    from ebook2pdf.qt_gui import Ebook2PDFWindow
+    from ebookfmt.qt_gui import Ebook2PDFWindow
 
     app = QApplication.instance() or QApplication([])
     window = Ebook2PDFWindow(show_dialogs=False)
@@ -172,7 +172,7 @@ def test_qt_window_has_sdi_menus_tabs_and_activity_dock() -> None:
 def test_qt_dark_theme_is_default() -> None:
     from PySide6.QtGui import QPalette
 
-    from ebook2pdf.qt_gui import Ebook2PDFWindow
+    from ebookfmt.qt_gui import Ebook2PDFWindow
 
     app = QApplication.instance() or QApplication([])
     window = Ebook2PDFWindow(show_dialogs=False)
@@ -184,9 +184,9 @@ def test_qt_dark_theme_is_default() -> None:
 
 
 def test_qt_fetch_worker_uses_polite_non_aggressive_mode(monkeypatch, tmp_path: Path) -> None:
-    from ebook2pdf import qt_gui
-    from ebook2pdf.fetch import FetchOutput
-    from ebook2pdf.qt_gui import Ebook2PDFWindow
+    from ebookfmt import qt_gui
+    from ebookfmt.fetch import FetchOutput
+    from ebookfmt.qt_gui import Ebook2PDFWindow
 
     captured = {}
 

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from ebook2pdf.config import (
+from ebookfmt.config import (
     DEFAULT_SERVERS,
     LLMSettings,
     find_toml_config,
@@ -108,7 +108,7 @@ class TestFromToml:
     """LLMSettings.from_toml parses TOML config files correctly."""
 
     def _write_toml(self, tmp_path: Path, content: str) -> Path:
-        p = tmp_path / "ebook2pdf.toml"
+        p = tmp_path / "ebookfmt.toml"
         p.write_text(content)
         return p
 
@@ -196,9 +196,9 @@ class TestFindTomlConfig:
         assert find_toml_config() is None
 
     def test_prefers_cwd_config(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        cwd_cfg = tmp_path / "ebook2pdf.toml"
+        cwd_cfg = tmp_path / "ebookfmt.toml"
         cwd_cfg.write_text('[llm]\nmodel = "cwd-model"\n')
-        home_cfg = Path.home() / ".ebook2pdf.toml"
+        home_cfg = Path.home() / ".ebookfmt.toml"
         if home_cfg.exists():
             home_cfg.unlink()
         monkeypatch.chdir(tmp_path)
@@ -208,7 +208,7 @@ class TestFindTomlConfig:
     def test_falls_back_to_home_config(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        home_cfg = Path.home() / ".ebook2pdf.toml"
+        home_cfg = Path.home() / ".ebookfmt.toml"
         created = False
         if not home_cfg.exists():
             home_cfg.write_text('[llm]\nmodel = "home-model"\n')
@@ -243,7 +243,7 @@ class TestLoadLlmSettings:
 
     def test_env_overrides_toml(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         # TOML says model A, env says model B -> env wins
-        path = tmp_path / "ebook2pdf.toml"
+        path = tmp_path / "ebookfmt.toml"
         path.write_text('[llm]\nmodel = "toml-model"\n')
         monkeypatch.chdir(tmp_path)
         monkeypatch.setenv("EBOOK2PDF_API_MODEL", "env-model")
@@ -253,7 +253,7 @@ class TestLoadLlmSettings:
     def test_env_api_url_overrides_toml(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        path = tmp_path / "ebook2pdf.toml"
+        path = tmp_path / "ebookfmt.toml"
         path.write_text('[llm]\napi_url = "http://toml-url/v1"\n')
         monkeypatch.chdir(tmp_path)
         monkeypatch.setenv("EBOOK2PDF_API_URL", "http://env-url/v1")
@@ -263,7 +263,7 @@ class TestLoadLlmSettings:
     def test_env_ollama_url_overrides_toml(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        path = tmp_path / "ebook2pdf.toml"
+        path = tmp_path / "ebookfmt.toml"
         path.write_text('[llm]\nollama_url = "http://toml-ollama:11434"\n')
         monkeypatch.chdir(tmp_path)
         monkeypatch.setenv("EBOOK2PDF_OLLAMA_URL", "http://env-ollama:11434")
@@ -273,7 +273,7 @@ class TestLoadLlmSettings:
     def test_env_api_key_overrides_toml(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        path = tmp_path / "ebook2pdf.toml"
+        path = tmp_path / "ebookfmt.toml"
         path.write_text('[llm]\napi_key = "toml-key"\n')
         monkeypatch.chdir(tmp_path)
         monkeypatch.setenv("EBOOK2PDF_API_KEY", "env-key")
@@ -283,7 +283,7 @@ class TestLoadLlmSettings:
     def test_env_timeout_not_overridden_from_toml(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        path = tmp_path / "ebook2pdf.toml"
+        path = tmp_path / "ebookfmt.toml"
         path.write_text("[llm]\ntimeout = 42.0\n")
         monkeypatch.chdir(tmp_path)
         for var in (
@@ -299,7 +299,7 @@ class TestLoadLlmSettings:
     def test_toml_servers_replace_defaults(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        path = tmp_path / "ebook2pdf.toml"
+        path = tmp_path / "ebookfmt.toml"
         path.write_text(
             '[[llm.servers]]\nname = "only-server"\nurl = "http://only:9999/v1"\nmodel = "only-model"\n'
         )

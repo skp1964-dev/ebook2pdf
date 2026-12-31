@@ -27,7 +27,7 @@ def _zip_bytes(blocks: list[CodeBlock], anchors: dict) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         index = [
-            "ebook2pdf — code examples",
+            "ebookfmt — code examples",
             f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}",
             "",
             "Each listing-NNN file corresponds to a code panel in the PDF.",

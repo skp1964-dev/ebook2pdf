@@ -16,14 +16,14 @@ from pathlib import Path
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
-from ebook2pdf.config import Style
-from ebook2pdf.exporters.docx import write_docx
-from ebook2pdf.exporters.odt import write_odt
-from ebook2pdf.exporters.typst import write_typst
-from ebook2pdf.model import Book, Chapter
-from ebook2pdf.pipeline import ConvertOptions, convert
-from ebook2pdf.roundtrip import check_roundtrip
-from ebook2pdf.style_detect import detect_style
+from ebookfmt.config import Style
+from ebookfmt.exporters.docx import write_docx
+from ebookfmt.exporters.odt import write_odt
+from ebookfmt.exporters.typst import write_typst
+from ebookfmt.model import Book, Chapter
+from ebookfmt.pipeline import ConvertOptions, convert
+from ebookfmt.roundtrip import check_roundtrip
+from ebookfmt.style_detect import detect_style
 
 
 def _epub_with_style_publisher(tmp_path: Path, publisher: str) -> Path:
@@ -70,7 +70,7 @@ class TestRoundTripQuality:
     def test_roundtrip_markdown_code_blocks(self, tmp_path: Path) -> None:
         md = tmp_path / "notes.md"
         md.write_text(
-            "# Chapter 1: Getting Started\n\nThis is a short technical book.\n\n## Installation\n\n```bash\npip install ebook2pdf\n```\n",
+            "# Chapter 1: Getting Started\n\nThis is a short technical book.\n\n## Installation\n\n```bash\npip install ebookfmt\n```\n",
             encoding="utf-8",
         )
         pdf = tmp_path / "roundtrip.md.pdf"
@@ -354,8 +354,8 @@ class TestMultipageHtmlFetch:
     """Multi-page HTML sites with .html index pages are walked beyond page 1."""
 
     def test_fetch_walks_multipage_html_site(self, monkeypatch, tmp_path: Path) -> None:
-        from ebook2pdf import cli
-        from ebook2pdf.fetch import FetchOutput
+        from ebookfmt import cli
+        from ebookfmt.fetch import FetchOutput
 
         captured = {}
 
@@ -369,7 +369,7 @@ class TestMultipageHtmlFetch:
         from typer.testing import CliRunner
 
         runner = CliRunner()
-        from ebook2pdf.cli import app
+        from ebookfmt.cli import app
 
         result = runner.invoke(
             app,

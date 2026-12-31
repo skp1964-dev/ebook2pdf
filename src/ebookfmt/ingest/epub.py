@@ -383,7 +383,7 @@ def read_epub(
             title_tag = soup.find("title")
             if title_tag and title_tag.get_text(strip=True):
                 fallback = title_tag.get_text(" ", strip=True)
-            generated_chapter = soup.find(attrs={"data-ebook2pdf-chapter": "true"})
+            generated_chapter = soup.find(attrs={"data-ebookfmt-chapter": "true"})
             if generated_chapter is not None:
                 heading = generated_chapter.find("h1", recursive=False)
                 chapter_title = (
@@ -397,7 +397,7 @@ def read_epub(
                         Chapter(
                             title=chapter_title,
                             label=norm_space(
-                                str(generated_chapter.get("data-ebook2pdf-label") or "")
+                                str(generated_chapter.get("data-ebookfmt-label") or "")
                             ),
                             html=chapter_html,
                             source=name,

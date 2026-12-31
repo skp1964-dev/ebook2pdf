@@ -6,13 +6,13 @@ import sys
 
 import pytest
 
-from ebook2pdf.gui import launch_gui
+from ebookfmt.gui import launch_gui
 
 
 def test_launch_gui_raises_when_pyside_missing(monkeypatch: pytest.MonkeyPatch) -> None:
-    """launch_gui raises RuntimeError when ebook2pdf.qt_gui cannot be imported."""
-    monkeypatch.delitem(sys.modules, "ebook2pdf.qt_gui", raising=False)
-    monkeypatch.setitem(sys.modules, "ebook2pdf.qt_gui", None)
+    """launch_gui raises RuntimeError when ebookfmt.qt_gui cannot be imported."""
+    monkeypatch.delitem(sys.modules, "ebookfmt.qt_gui", raising=False)
+    monkeypatch.setitem(sys.modules, "ebookfmt.qt_gui", None)
 
     with pytest.raises(RuntimeError, match="PySide6 is not installed"):
         launch_gui()
@@ -20,8 +20,8 @@ def test_launch_gui_raises_when_pyside_missing(monkeypatch: pytest.MonkeyPatch) 
 
 def test_launch_gui_error_message(monkeypatch: pytest.MonkeyPatch) -> None:
     """Error message mentions the GUI extra installation path."""
-    monkeypatch.delitem(sys.modules, "ebook2pdf.qt_gui", raising=False)
-    monkeypatch.setitem(sys.modules, "ebook2pdf.qt_gui", None)
+    monkeypatch.delitem(sys.modules, "ebookfmt.qt_gui", raising=False)
+    monkeypatch.setitem(sys.modules, "ebookfmt.qt_gui", None)
 
     try:
         launch_gui()

@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from ebook2pdf.errors import ConversionError
-from ebook2pdf.ingest import ingest_book
+from ebookfmt.errors import ConversionError
+from ebookfmt.ingest import ingest_book
 
 
 def test_ingest_book_markdown(markdown_book: Path, tmp_path: Path) -> None:
@@ -39,7 +39,7 @@ def test_ingest_book_with_title_author(markdown_book: Path, tmp_path: Path) -> N
 
 def test_ingest_book_unknown_type_raises(tmp_path: Path) -> None:
     """An unsupported file type raises an error."""
-    from ebook2pdf.errors import UnsupportedFormatError
+    from ebookfmt.errors import UnsupportedFormatError
 
     unknown = tmp_path / "unknown.xyz"
     unknown.write_text("not a real format")
@@ -55,7 +55,7 @@ def test_ingest_book_nonexistent_raises(tmp_path: Path) -> None:
 
 def test_ingest_book_calibre_path(monkeypatch, tmp_path: Path) -> None:
     """Calibre-supported format routes through convert_to_epub and read_epub."""
-    import ebook2pdf.ingest as ingest_mod
+    import ebookfmt.ingest as ingest_mod
 
     fake_book = type(
         "FakeBook",
@@ -94,7 +94,7 @@ def test_ingest_book_calibre_path(monkeypatch, tmp_path: Path) -> None:
 
 def test_ingest_book_zip_with_epub(monkeypatch, tmp_path: Path) -> None:
     """A zip containing an EPUB routes to read_epub."""
-    import ebook2pdf.ingest as ingest_mod
+    import ebookfmt.ingest as ingest_mod
 
     fake_book = type(
         "FakeBook",
@@ -132,7 +132,7 @@ def test_ingest_book_zip_with_epub(monkeypatch, tmp_path: Path) -> None:
 
 def test_ingest_book_zip_with_html(monkeypatch, tmp_path: Path) -> None:
     """A zip containing HTML (no EPUB) routes to read_html."""
-    import ebook2pdf.ingest as ingest_mod
+    import ebookfmt.ingest as ingest_mod
 
     fake_book = type(
         "FakeBook",

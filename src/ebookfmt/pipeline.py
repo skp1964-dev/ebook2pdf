@@ -129,10 +129,10 @@ def _make_workdir(source: Path | str, options: ConvertOptions, output: Path) -> 
         return workdir
     if options.keep_work:
         stem = Path(str(source)).stem or "book"
-        workdir = output.parent / f".{stem}.ebook2pdf-work"
+        workdir = output.parent / f".{stem}.ebookfmt-work"
         workdir.mkdir(parents=True, exist_ok=True)
         return workdir
-    return Path(tempfile.mkdtemp(prefix="ebook2pdf-", dir=str(output.parent)))
+    return Path(tempfile.mkdtemp(prefix="ebookfmt-", dir=str(output.parent)))
 
 
 def _source_stem(source: Path | str) -> str:
@@ -452,7 +452,7 @@ def inspect_source(
     source_path = source if isinstance(source, str) else Path(source)
     if not isinstance(source_path, str) and not source_path.exists():
         raise Ebook2PDFError(f"Input does not exist: {source_path}")
-    workdir = Path(tempfile.mkdtemp(prefix="ebook2pdf-inspect-"))
+    workdir = Path(tempfile.mkdtemp(prefix="ebookfmt-inspect-"))
     try:
         book = ingest_book(source_path, workdir, title=title, author=author)
     except Exception:

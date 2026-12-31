@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from bs4 import BeautifulSoup, Tag
 
-from ebook2pdf.ingest.repair import (
+from ebookfmt.ingest.repair import (
     Repairer,
     _indent_level,
     is_heading_p,

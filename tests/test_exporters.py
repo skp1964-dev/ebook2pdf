@@ -10,9 +10,9 @@ from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from PIL import Image
 
-from ebook2pdf.config import Style
-from ebook2pdf.exporters import write_export
-from ebook2pdf.exporters.docx import (
+from ebookfmt.config import Style
+from ebookfmt.exporters import write_export
+from ebookfmt.exporters.docx import (
     _add_inline,
     _add_math_paragraph,
     _add_table,
@@ -21,8 +21,8 @@ from ebook2pdf.exporters.docx import (
     _render_blocks,
     write_docx,
 )
-from ebook2pdf.exporters.odt import MIMETYPE, write_odt
-from ebook2pdf.model import Book, Chapter
+from ebookfmt.exporters.odt import MIMETYPE, write_odt
+from ebookfmt.model import Book, Chapter
 
 
 def test_docx_preserves_list_item_inline_content_and_nested_lists(tmp_path: Path) -> None:

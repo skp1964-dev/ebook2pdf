@@ -13,10 +13,10 @@ from zipfile import ZipFile
 import pytest
 from bs4 import BeautifulSoup
 
-from ebook2pdf.errors import FetchError, RobotsDisallowedError
-from ebook2pdf.exporters import OutputFormat
-from ebook2pdf.exporters.epub import write_epub
-from ebook2pdf.fetch import (
+from ebookfmt.errors import FetchError, RobotsDisallowedError
+from ebookfmt.exporters import OutputFormat
+from ebookfmt.exporters.epub import write_epub
+from ebookfmt.fetch import (
     _check_response_scope,
     _fetch_html,
     _LLMLinkRanker,
@@ -27,8 +27,8 @@ from ebook2pdf.fetch import (
     fetch_target_path,
     fetch_to_output,
 )
-from ebook2pdf.ingest.epub import read_epub
-from ebook2pdf.net import (
+from ebookfmt.ingest.epub import read_epub
+from ebookfmt.net import (
     BACKOFF_REASONS,
     BACKOFF_SCHEDULE,
     DEFAULT_DELAY_SECONDS,
@@ -134,7 +134,7 @@ def test_polite_client_retries_rate_limited_responses(monkeypatch: pytest.Monkey
     fake = FakeHttp()
     client._client = fake  # type: ignore[assignment]
     waits: list[float] = []
-    monkeypatch.setattr("ebook2pdf.net.time.sleep", waits.append)
+    monkeypatch.setattr("ebookfmt.net.time.sleep", waits.append)
     try:
         response = client._get_with_backoff("http://example.test/book")
         assert response.status_code == 200
@@ -159,7 +159,7 @@ def test_polite_client_stops_after_backoff_budget(monkeypatch: pytest.MonkeyPatc
     fake = FakeHttp()
     client._client = fake  # type: ignore[assignment]
     waits: list[float] = []
-    monkeypatch.setattr("ebook2pdf.net.time.sleep", waits.append)
+    monkeypatch.setattr("ebookfmt.net.time.sleep", waits.append)
     try:
         with pytest.raises(FetchError, match="HTTP 503"):
             client._get_with_backoff("http://example.test/book")
@@ -248,7 +248,7 @@ def test_llm_link_ranker_only_submits_safe_bounded_paths(monkeypatch: pytest.Mon
             return "[2, 0, 999, 2]"
 
     fake = FakeLLM()
-    monkeypatch.setattr("ebook2pdf.fetch.LLMClient", lambda: fake)
+    monkeypatch.setattr("ebookfmt.fetch.LLMClient", lambda: fake)
     ranker = _LLMLinkRanker()
     links = [
         "https://example.test/first",
@@ -394,9 +394,9 @@ def test_site_crawl_delay_is_applied(monkeypatch: pytest.MonkeyPatch) -> None:
     client = PoliteClient(delay=0.25, follow_robots=False)
     client.robots["http://example.test"] = rules
     client._last_request["example.test"] = 10.0
-    monkeypatch.setattr("ebook2pdf.net.time.monotonic", lambda: 11.0)
+    monkeypatch.setattr("ebookfmt.net.time.monotonic", lambda: 11.0)
     waits: list[float] = []
-    monkeypatch.setattr("ebook2pdf.net.time.sleep", waits.append)
+    monkeypatch.setattr("ebookfmt.net.time.sleep", waits.append)
     try:
         client._wait("http://example.test/book")
         assert waits == [1.0]

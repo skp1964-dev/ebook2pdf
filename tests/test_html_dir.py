@@ -2,7 +2,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from ebook2pdf.pipeline import ConvertOptions, convert
+from ebookfmt.pipeline import ConvertOptions, convert
 
 
 def test_html_directory_with_image(tmp_path: Path) -> None:

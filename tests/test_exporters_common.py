@@ -1,4 +1,4 @@
-"""Coverage for the shared helpers in ebook2pdf.exporters.common."""
+"""Coverage for the shared helpers in ebookfmt.exporters.common."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from types import SimpleNamespace
 
 from bs4 import BeautifulSoup
 
-from ebook2pdf.config import Style
-from ebook2pdf.exporters.common import (
+from ebookfmt.config import Style
+from ebookfmt.exporters.common import (
     AssetCollector,
     chapter_heading,
     direct_tags,
@@ -20,7 +20,7 @@ from ebook2pdf.exporters.common import (
     title_is_left,
     walk_blocks,
 )
-from ebook2pdf.model import Book, Chapter
+from ebookfmt.model import Book, Chapter
 
 
 def test_direct_tags_skips_text_nodes() -> None:

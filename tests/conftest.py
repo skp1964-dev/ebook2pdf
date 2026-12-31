@@ -33,7 +33,7 @@ def _cover_bytes(tmp_path: Path) -> bytes:
 
 def _write_epub(path: Path, chapters: list[tuple[str, str]], title: str) -> Path:
     book = epub.EpubBook()
-    book.set_identifier("ebook2pdf-test")
+    book.set_identifier("ebookfmt-test")
     book.set_title(title)
     book.set_language("en")
     book.add_author("Test Author")
@@ -58,8 +58,8 @@ def normal_epub(tmp_path: Path) -> Path:
     <h1>Chapter 1: Getting Started</h1>
     <h2>Installation</h2>
     <p>Install the package with pip and then run the command.</p>
-    <pre><code class="language-bash">pip install ebook2pdf
-ebook2pdf convert book.epub</code></pre>
+    <pre><code class="language-bash">pip install ebookfmt
+ebookfmt convert book.epub</code></pre>
     <h2>Configuration</h2>
     <p>The configuration file contains a title and an author.</p>
     <table><thead><tr><th>Option</th><th>Value</th></tr></thead>
@@ -111,12 +111,12 @@ def markdown_book(tmp_path: Path) -> Path:
     path.write_text(
         """# Chapter 1: Getting Started
 
-This is a short technical book used to test **ebook2pdf**.
+This is a short technical book used to test **ebookfmt**.
 
 ## Installation
 
 ```bash
-pip install ebook2pdf
+pip install ebookfmt
 ```
 
 | Feature | Value |

@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from ebook2pdf.errors import ConversionError, MissingToolError
-from ebook2pdf.ingest.calibre import convert_to_epub
+from ebookfmt.errors import ConversionError, MissingToolError
+from ebookfmt.ingest.calibre import convert_to_epub
 
 
 def test_convert_to_epub_missing_tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Missing ebook-convert binary raises MissingToolError."""
-    import ebook2pdf.ingest.calibre as calibre_mod
+    import ebookfmt.ingest.calibre as calibre_mod
 
     monkeypatch.setattr(calibre_mod, "executable", lambda name: None)
     with pytest.raises(MissingToolError, match="ebook-convert"):
@@ -21,7 +21,7 @@ def test_convert_to_epub_missing_tool(tmp_path: Path, monkeypatch: pytest.Monkey
 
 def test_convert_to_epub_timeout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Timeout during conversion raises ConversionError."""
-    import ebook2pdf.ingest.calibre as calibre_mod
+    import ebookfmt.ingest.calibre as calibre_mod
 
     class FakeCompleted:
         returncode = 1
@@ -41,7 +41,7 @@ def test_convert_to_epub_timeout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
 def test_convert_to_epub_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Non-zero exit code raises ConversionError with stderr."""
-    import ebook2pdf.ingest.calibre as calibre_mod
+    import ebookfmt.ingest.calibre as calibre_mod
 
     class FakeCompleted:
         returncode = 1
@@ -59,7 +59,7 @@ def test_convert_to_epub_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
 def test_convert_to_epub_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Successful conversion returns the EPUB path."""
-    import ebook2pdf.ingest.calibre as calibre_mod
+    import ebookfmt.ingest.calibre as calibre_mod
 
     class FakeCompleted:
         returncode = 0

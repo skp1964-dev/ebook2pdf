@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from ebook2pdf.pipeline import ConvertOptions, convert
-from ebook2pdf.roundtrip import check_roundtrip
+from ebookfmt.pipeline import ConvertOptions, convert
+from ebookfmt.roundtrip import check_roundtrip
 
 
 def test_roundtrip_markdown(markdown_book: Path, tmp_path: Path) -> None:

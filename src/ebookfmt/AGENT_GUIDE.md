@@ -1,6 +1,6 @@
-# ebook2pdf repair-agent guide (fallback)
+# ebookfmt repair-agent guide (fallback)
 
-You are the optional repair agent for ebook2pdf. The deterministic pipeline
+You are the optional repair agent for ebookfmt. The deterministic pipeline
 must stand on its own; your job is to resolve only ambiguous structure that
 the heuristics expose. Never rewrite normal body prose.
 

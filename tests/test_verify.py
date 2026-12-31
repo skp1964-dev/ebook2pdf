@@ -1,10 +1,10 @@
 from pathlib import Path
 
-from ebook2pdf.verify import Margins, verify_pdf
+from ebookfmt.verify import Margins, verify_pdf
 
 
 def test_verify_ok_and_bad_margins(markdown_book: Path, tmp_path: Path) -> None:
-    from ebook2pdf.pipeline import ConvertOptions, convert
+    from ebookfmt.pipeline import ConvertOptions, convert
 
     pdf = tmp_path / "verify.pdf"
     result = convert(markdown_book, pdf, ConvertOptions(force=True, verify=False))
@@ -45,7 +45,7 @@ def test_verify_detects_left_aligned_equation(tmp_path: Path) -> None:
 def test_pdf_derived_report_ignores_normal_code_book() -> None:
     from bs4 import BeautifulSoup
 
-    from ebook2pdf.ingest.epub import pdf_derived_report
+    from ebookfmt.ingest.epub import pdf_derived_report
 
     normal = BeautifulSoup(
         "<html><body><h1>Chapter</h1><h1>Section</h1><pre>code</pre></body></html>",
@@ -64,7 +64,7 @@ def test_pdf_derived_report_ignores_normal_code_book() -> None:
 def test_pdf_derived_report_bullet_and_heading_guards() -> None:
     from bs4 import BeautifulSoup
 
-    from ebook2pdf.ingest.epub import pdf_derived_report
+    from ebookfmt.ingest.epub import pdf_derived_report
 
     publisher_bullets = BeautifulSoup(
         "<html><body>" + "".join("<p>• item</p>" for _ in range(80)) + "<p>Text</p></body></html>",

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ebook2pdf.config import Style
-from ebook2pdf.exporters.latex import write_latex
-from ebook2pdf.model import Book, Chapter
+from ebookfmt.config import Style
+from ebookfmt.exporters.latex import write_latex
+from ebookfmt.model import Book, Chapter
 
 
 def _make_book(html: str, title: str = "Test Book", author: str = "Test Author") -> Book:

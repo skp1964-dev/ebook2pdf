@@ -1,4 +1,4 @@
-"""Locate and load the opencode ``ebook2pdf`` repair skill."""
+"""Locate and load the opencode ``ebookfmt`` repair skill."""
 
 from __future__ import annotations
 
@@ -27,8 +27,8 @@ def skill_candidates() -> list[Path]:
     env = os.environ.get("EBOOK2PDF_SKILL_PATH", "").strip()
     if env:
         candidates.append(_normalise(env))
-    candidates.append(Path.home() / ".config" / "opencode" / "skills" / "ebook2pdf" / "SKILL.md")
-    candidates.append(Path.home() / "dotfiles" / "skills" / "ebook2pdf" / "SKILL.md")
+    candidates.append(Path.home() / ".config" / "opencode" / "skills" / "ebookfmt" / "SKILL.md")
+    candidates.append(Path.home() / "dotfiles" / "skills" / "ebookfmt" / "SKILL.md")
     return candidates
 
 
@@ -48,10 +48,10 @@ def load_skill_guide() -> SkillGuide:
             fallback=False,
         )
     try:
-        text = files("ebook2pdf").joinpath("AGENT_GUIDE.md").read_text(encoding="utf-8")
+        text = files("ebookfmt").joinpath("AGENT_GUIDE.md").read_text(encoding="utf-8")
     except (FileNotFoundError, ModuleNotFoundError):
         text = (
-            "You are the optional ebook2pdf repair agent. Return only a JSON "
+            "You are the optional ebookfmt repair agent. Return only a JSON "
             "array of decisions. Never rewrite normal prose."
         )
     return SkillGuide(text=text, source=None, fallback=True)

@@ -1,8 +1,8 @@
-# ebook2pdf
+# ebookfmt
 
 Convert poorly formatted ebooks into clean, well-laid-out, margin-safe PDFs.
 
-`ebook2pdf` targets programming and technical books: the kind of EPUB/MOBI/DOCX
+`ebookfmt` targets programming and technical books: the kind of EPUB/MOBI/DOCX
 that a PDF extractor or Calibre has reduced to one paragraph per visual line,
 with code indentation hidden in CSS classes and bullets represented by `●`
 characters. It rebuilds the structure deterministically, then paginates with
@@ -51,7 +51,7 @@ WeasyPrint.
 ## Install and run
 
 ```bash
-cd /home/sysadmin/Projects/00-local/ebook2pdf
+cd /home/sysadmin/Projects/00-local/ebookfmt
 mise trust
 mise install
 uv sync
@@ -60,75 +60,75 @@ uv sync
 uv sync --extra gui
 
 # Run from the checkout
-uv run ebook2pdf --help
-uv run ebook2pdf convert book.epub
-uv run ebook2pdf gui
+uv run ebookfmt --help
+uv run ebookfmt convert book.epub
+uv run ebookfmt gui
 
 # The installed shortcut is equivalent to the last command
-qEbook2pdf
+ebookfmt-gui
 ```
 
-After a Debian package is built and installed, the `ebook2pdf` command is on
+After a Debian package is built and installed, the `ebookfmt` command is on
 `PATH`.
 
 ## Quick start
 
 ```bash
 # EPUB -> PDF in the same directory
-ebook2pdf convert book.epub
+ebookfmt convert book.epub
 
 # Explicit output and Packt layout
-ebook2pdf convert book.epub -o book.pdf --style packt
+ebookfmt convert book.epub -o book.pdf --style packt
 
 # A folder of HTML chapters, with a custom title
-ebook2pdf convert ./handbook --title "Internal Handbook" --toc-depth 3
+ebookfmt convert ./handbook --title "Internal Handbook" --toc-depth 3
 
 # Markdown with saveable code attachments
-ebook2pdf convert notes.md --attachments
+ebookfmt convert notes.md --attachments
 
 # Editable/source outputs (also inferred from a recognized -o suffix)
-ebook2pdf convert book.epub --format odt -o book.odt
-ebook2pdf convert book.epub -o book.typ
-ebook2pdf convert book.epub --format latex -o book.tex
+ebookfmt convert book.epub --format odt -o book.odt
+ebookfmt convert book.epub -o book.typ
+ebookfmt convert book.epub --format latex -o book.tex
 
 # Fetch a documentation site to EPUB
-ebook2pdf fetch https://docs.example.com/guide/ --format epub
+ebookfmt fetch https://docs.example.com/guide/ --format epub
 
 # Optional bounded, LLM-assisted link ranking (still respects robots.txt)
-ebook2pdf fetch https://docs.example.com/guide/ --aggressive --max-pages 120
+ebookfmt fetch https://docs.example.com/guide/ --aggressive --max-pages 120
 
 # Record and export a reviewed lesson for a future iteration
-ebook2pdf journal add --category fetch --symptom "A docs crawl missed chapters" \
+ebookfmt journal add --category fetch --symptom "A docs crawl missed chapters" \
   --resolution "Used the site's rendered table of contents" \
   --lesson "Prefer declared chapter order when it is available" --verified
-ebook2pdf journal list
-ebook2pdf journal export --output lessons.md
+ebookfmt journal list
+ebookfmt journal export --output lessons.md
 
 # Inspect without rendering
-ebook2pdf inspect book.mobi
+ebookfmt inspect book.mobi
 
-# Agentic repair (loads the ebook2pdf skill)
-ebook2pdf agent book.epub
+# Agentic repair (loads the ebookfmt skill)
+ebookfmt agent book.epub
 
 # Same, with feedback from a previous run
-ebook2pdf agent book.epub --agent-prompt "Treat short lowercase lines as code."
-ebook2pdf agent book.epub --agent-prompt-file feedback.txt
+ebookfmt agent book.epub --agent-prompt "Treat short lowercase lines as code."
+ebookfmt agent book.epub --agent-prompt-file feedback.txt
 
 # Help and the complete guide
-ebook2pdf -h
-ebook2pdf help convert
-ebook2pdf userguide
+ebookfmt -h
+ebookfmt help convert
+ebookfmt userguide
 
 # Convert and measure source -> PDF coverage
-ebook2pdf roundtrip book.epub --min-text 0.97 --min-code 0.95
+ebookfmt roundtrip book.epub --min-text 0.97 --min-code 0.95
 
 # Environment check
-ebook2pdf doctor
+ebookfmt doctor
 ```
 
 ## Commands
 
-Run `ebook2pdf <command> --help` for the full help text and examples.
+Run `ebookfmt <command> --help` for the full help text and examples.
 
 | Command | Purpose |
 |---------|---------|
@@ -139,14 +139,14 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `fetch` | Fetch a web page or documentation site to any supported output format. |
 | `formats` | List supported extensions and their handling path. |
 | `styles` | Describe every built-in layout. |
-| `agent` | Convert with the optional repair agent; loads the `ebook2pdf` skill from `~/.config/opencode/skills/ebook2pdf/`. |
+| `agent` | Convert with the optional repair agent; loads the `ebookfmt` skill from `~/.config/opencode/skills/ebookfmt/`. |
 | `mcp` | Serve the pipeline as MCP tools for OpenCode/Claude/etc. |
 | `doctor` | Check Python, libraries, Calibre, Pandoc, packaging tools and LLM/agent reachability. |
-| `help` | Show the main help or one command's help (`ebook2pdf help convert`). |
+| `help` | Show the main help or one command's help (`ebookfmt help convert`). |
 | `userguide` | Show the complete guide through `$PAGER` (`--no-pager` prints it). |
 | `gui` | Launch the optional PySide6 Qt desktop GUI. |
 | `journal` | Record, review and export sanitized local lessons. |
-| `qEbook2pdf` | Installed launcher for the Qt desktop GUI. |
+| `ebookfmt-gui` | Installed launcher for the Qt desktop GUI. |
 | `version` | Print version and platform details. |
 
 ### `convert` options
@@ -168,7 +168,7 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `-f, --force` | Overwrite an existing output file. |
 | `--title`, `--author`, `--cover` | Override metadata/cover (single input only). |
 | `--llm/--no-llm` | Enable optional model-assisted heading repair. |
-| `--agent/--no-agent` | Enable the repair agent; loads the `ebook2pdf` skill guide. |
+| `--agent/--no-agent` | Enable the repair agent; loads the `ebookfmt` skill guide. |
 | `--agent-prompt` | Extra guidance/feedback for the agent; implies `--agent`. |
 | `--agent-prompt-file` | Read agent guidance/feedback from a file; implies `--agent`. |
 | `--llm-api-url` | LLM API endpoint URL; replaces the probe list entirely (env: `EBOOK2PDF_API_URL`). |
@@ -188,7 +188,7 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `.zip` | Unpacks and looks for an EPUB or HTML entry point. |
 | Calibre formats | Normalised to EPUB with `ebook-convert`, then the EPUB reader. |
 
-A PDF input is **reflowed** through Calibre; this is lossy. `ebook2pdf` warns
+A PDF input is **reflowed** through Calibre; this is lossy. `ebookfmt` warns
 about it. It never pretends a PDF can be recovered perfectly.
 
 ## Batch mode
@@ -196,7 +196,7 @@ about it. It never pretends a PDF can be recovered perfectly.
 Pass more than one input and a destination directory:
 
 ```bash
-ebook2pdf convert first.epub second.mobi third.md -O converted/
+ebookfmt convert first.epub second.mobi third.md -O converted/
 ```
 
 Books are converted sequentially. A failure is recorded and the remaining
@@ -233,9 +233,9 @@ same output formats. It follows robots.txt by default and observes the site's
 crawl delay.
 
 ```bash
-ebook2pdf fetch https://docs.example.com/guide/ --format epub
-ebook2pdf fetch https://example.com/article.html --format odt -o article.odt
-ebook2pdf fetch https://docs.example.com/ --format typst --max-pages 40
+ebookfmt fetch https://docs.example.com/guide/ --format epub
+ebookfmt fetch https://example.com/article.html --format odt -o article.odt
+ebookfmt fetch https://docs.example.com/ --format typst --max-pages 40
 ```
 
 Use `--max-pages`, `--depth` and `--delay` to bound the crawl. `--ignore-robots`
@@ -250,7 +250,7 @@ The Qt GUI is a single-document window with **Convert**, **Fetch** and
 **Learning Journal** tabs, File/Run/Tools/View/Help menus, a toolbar and a
 dockable Activity panel. The GUI uses a dark theme by default. Fetch is always
 polite and bounded; the aggressive LLM crawl option is CLI-only. Journal
-entries are added intentionally, stored under `~/.local/var/ebook2pdf/`,
+entries are added intentionally, stored under `~/.local/var/ebookfmt/`,
 sanitized before saving and limited to the newest 100. Only lessons marked
 verified are included in Markdown exports. Install the GUI with
 `uv sync --extra gui`.
@@ -348,33 +348,33 @@ See `doc/DESIGN.md` for the full decision log.
 
 ## MCP / agent-shell integration (optional)
 
-`ebook2pdf mcp` exposes the pipeline as MCP tools over stdio, so OpenCode or
+`ebookfmt mcp` exposes the pipeline as MCP tools over stdio, so OpenCode or
 another MCP host can drive inspect → convert → verify → roundtrip in a normal
 agent shell. It is the recommended way to offload the whole flow to an LLM
 while keeping the deterministic pipeline as the execution layer.
 
 ```bash
 uv sync --extra mcp
-ebook2pdf mcp
+ebookfmt mcp
 ```
 
 Add it to OpenCode as a local MCP server:
 
 ```bash
-opencode mcp add ebook2pdf -- ebook2pdf mcp
+opencode mcp add ebookfmt -- ebookfmt mcp
 # or add it to opencode.json:
-# {"mcp":{"servers":{"ebook2pdf":{"type":"local","command":["ebook2pdf","mcp"]}}}}
+# {"mcp":{"servers":{"ebookfmt":{"type":"local","command":["ebookfmt","mcp"]}}}}
 ```
 
 Tools: `list_formats`, `doctor`, `skill_info`, `inspect_book`,
 `read_chapter`, `convert_book`, `convert_batch`, `verify_pdf`,
-`roundtrip_book`; resource `ebook2pdf://userguide`. See `doc/MCP.md` for the
+`roundtrip_book`; resource `ebookfmt://userguide`. See `doc/MCP.md` for the
 configuration reference and `doc/MCP-TUTORIAL.md` for a hands-on tutorial.
 
 ## Agentic repair (optional)
 
-`ebook2pdf agent` (or `convert --agent`) loads the `ebook2pdf` skill from
-`~/.config/opencode/skills/ebook2pdf/SKILL.md` and gives an available model a
+`ebookfmt agent` (or `convert --agent`) loads the `ebookfmt` skill from
+`~/.config/opencode/skills/ebookfmt/SKILL.md` and gives an available model a
 narrow job: classify ambiguous headings and unknown code labels and return
 JSON decisions. The deterministic pipeline still does all parsing and layout;
 the agent cannot rewrite body prose or change margins.
@@ -402,7 +402,7 @@ GUI has the same field under **Agent guidance / feedback**, with a
 ## LLM support (optional)
 
 The deterministic pipeline is the default and needs no network. With `--llm` or
-`--agent`, ebook2pdf probes local OpenAI/Anthropic-compatible servers in this
+`--agent`, ebookfmt probes local OpenAI/Anthropic-compatible servers in this
 order:
 
 1. Basalt `http://127.0.0.1:18080` (this host's setup; model `qwen4-stp-2`)
@@ -419,8 +419,8 @@ There are three sources, applied in order of precedence (**CLI > env > TOML > de
 
 #### 1. TOML config file
 
-ebook2pdf looks for `./ebook2pdf.toml`, then
-`~/.config/ebook2pdf/ebook2pdf.toml`, then `~/.ebook2pdf.toml`:
+ebookfmt looks for `./ebookfmt.toml`, then
+`~/.config/ebookfmt/ebookfmt.toml`, then `~/.ebookfmt.toml`:
 
 ```toml
 [llm]
@@ -463,9 +463,9 @@ export EBOOK2PDF_OLLAMA_URL=http://127.0.0.1:11434  # moves Ollama candidate
 #### 3. CLI options (on `convert` and `fetch`)
 
 ```bash
-ebook2pdf convert book.epub --llm --llm-api-url https://api.openai.com/v1 \
+ebookfmt convert book.epub --llm --llm-api-url https://api.openai.com/v1 \
     --llm-api-key sk-... --llm-model gpt-4.1-mini
-ebook2pdf fetch https://docs.example.com/ --llm --ollama-url http://localhost:11434
+ebookfmt fetch https://docs.example.com/ --llm --ollama-url http://localhost:11434
 ```
 
 Every prompt is capped (40 headings, 200 characters each, ~8K-token budget) so
@@ -473,7 +473,7 @@ models with small context windows are never overwhelmed. The model pass only
 repairs **suspicious chapter titles/headings** and returns a warning if it is
 unreachable or returns malformed JSON. It never rewrites body prose.
 
-`ebook2pdf doctor` shows which server, provider and model was found.
+`ebookfmt doctor` shows which server, provider and model was found.
 
 ## Code attachments
 
@@ -531,7 +531,7 @@ mise run deb
 # or: dpkg-buildpackage -us -uc -b
 ```
 
-The package installs the `ebook2pdf` console script, the package modules,
+The package installs the `ebookfmt` console script, the package modules,
 styles and a man page. Runtime dependencies are the Debian packages for
 WeasyPrint, PyMuPDF, BeautifulSoup, lxml, EbookLib, Pillow, Markdown, HTTPX,
 Typer and Rich. Calibre and Pandoc are `Recommends`.
@@ -542,7 +542,7 @@ prefers `/usr/bin` so pybuild uses the system interpreter.
 ## Project layout
 
 ```
-src/ebook2pdf/
+src/ebookfmt/
   cli.py            Typer CLI and help
   pipeline.py       ingest -> optional LLM/agent -> render -> verify; batch runner
   model.py          Book/Chapter/CodeBlock model
@@ -551,7 +551,7 @@ src/ebook2pdf/
   render/           HTML/TOC, style CSS, WeasyPrint, attachments
   llm.py            OpenAI-compatible + Ollama client
   agent.py          skill-guided JSON repair pass
-  skill.py          locate/load the ebook2pdf skill
+  skill.py          locate/load the ebookfmt skill
   mcp_server.py     MCP tools for OpenCode/agent hosts
   AGENT_GUIDE.md    packaged fallback guide
   verify.py         margin/media checks

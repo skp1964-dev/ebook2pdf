@@ -146,7 +146,7 @@ DEFAULT_SERVERS: list[LLMServer] = [
 class LLMSettings:
     """Optional LLM overrides; empty fields mean auto-detect.
 
-    Without an ``api_url`` override, ebook2pdf probes local
+    Without an ``api_url`` override, ebookfmt probes local
     OpenAI/Anthropic-compatible servers in this order:
 
     1. Basalt at 127.0.0.1:18080 (this host's setup, model ``qwen4-stp-2``)
@@ -204,15 +204,15 @@ class LLMSettings:
 
 
 def find_toml_config() -> Path | None:
-    """Locate an ebook2pdf TOML config file.
+    """Locate an ebookfmt TOML config file.
 
-    Search order: ``./ebook2pdf.toml``, then
-    ``~/.config/ebook2pdf/ebook2pdf.toml``, then ``~/.ebook2pdf.toml``.
+    Search order: ``./ebookfmt.toml``, then
+    ``~/.config/ebookfmt/ebookfmt.toml``, then ``~/.ebookfmt.toml``.
     """
     candidates = [
-        Path.cwd() / "ebook2pdf.toml",
-        Path.home() / ".config" / "ebook2pdf" / "ebook2pdf.toml",
-        Path.home() / ".ebook2pdf.toml",
+        Path.cwd() / "ebookfmt.toml",
+        Path.home() / ".config" / "ebookfmt" / "ebookfmt.toml",
+        Path.home() / ".ebookfmt.toml",
     ]
     for candidate in candidates:
         if candidate.is_file():
@@ -248,7 +248,7 @@ def executable(name: str) -> str | None:
 
 
 def default_workdir(input_path: Path) -> Path:
-    return input_path.with_name(f".{input_path.stem}.ebook2pdf-work")
+    return input_path.with_name(f".{input_path.stem}.ebookfmt-work")
 
 
 def ensure_dir(path: Path) -> Path:

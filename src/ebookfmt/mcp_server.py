@@ -1,12 +1,12 @@
-"""MCP server exposing ebook2pdf's pipeline as agent tools.
+"""MCP server exposing ebookfmt's pipeline as agent tools.
 
 Run with::
 
-    ebook2pdf mcp
+    ebookfmt mcp
 
 The server is intentionally a thin adapter over the same deterministic
 pipeline and batch runner used by the CLI.  An MCP host (OpenCode, Claude,
-etc.) owns the conversation and tool loop; ebook2pdf supplies the tools.
+etc.) owns the conversation and tool loop; ebookfmt supplies the tools.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from .skill import load_skill_guide
 from .verify import Margins
 from .verify import verify_pdf as run_verify
 
-mcp = MCPServer("ebook2pdf")
+mcp = MCPServer("ebookfmt")
 
 
 def _tool[F: Callable[..., Any]](fn: F) -> F:
@@ -140,7 +140,7 @@ def doctor() -> list[dict]:
 
 @_tool
 def skill_info() -> dict:
-    """Show which ebook2pdf skill guide the repair agent will load."""
+    """Show which ebookfmt skill guide the repair agent will load."""
     guide = load_skill_guide()
     return {
         "source": str(guide.source) if guide.source else None,
@@ -326,7 +326,7 @@ def roundtrip_book(
     min_code: float = 0.90,
 ) -> dict:
     """Convert a book, compare source and PDF text, and report coverage."""
-    with tempfile.TemporaryDirectory(prefix="ebook2pdf-mcp-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ebookfmt-mcp-") as tmp:
         target = Path(output) if output else Path(tmp) / "roundtrip.pdf"
         result = convert(
             source,
@@ -347,12 +347,12 @@ def roundtrip_book(
         }
 
 
-@mcp.resource("ebook2pdf://userguide")
+@mcp.resource("ebookfmt://userguide")
 def userguide() -> str:
-    """The packaged ebook2pdf user guide."""
+    """The packaged ebookfmt user guide."""
     from importlib.resources import files
 
-    return files("ebook2pdf").joinpath("USERGUIDE.md").read_text(encoding="utf-8")
+    return files("ebookfmt").joinpath("USERGUIDE.md").read_text(encoding="utf-8")
 
 
 def run() -> None:

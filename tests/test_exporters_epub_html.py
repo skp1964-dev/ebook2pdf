@@ -5,9 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 from zipfile import ZipFile
 
-from ebook2pdf.exporters.epub import write_epub
-from ebook2pdf.exporters.html import write_single_html
-from ebook2pdf.model import Book, Chapter
+from ebookfmt.exporters.epub import write_epub
+from ebookfmt.exporters.html import write_single_html
+from ebookfmt.model import Book, Chapter
 
 
 def _make_image(tmp_path: Path, name: str = "img.png") -> Path:

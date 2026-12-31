@@ -1,4 +1,4 @@
-"""Optional agentic repair pass driven by the ebook2pdf skill.
+"""Optional agentic repair pass driven by the ebookfmt skill.
 
 The deterministic pipeline is complete on its own.  This module gives an
 available model a narrow, auditable job: inspect a compact list of ambiguous
@@ -66,7 +66,7 @@ class AgentReviewResult:
         )
 
 
-SYSTEM_PREFIX = """You are the optional ebook2pdf structure-repair agent.
+SYSTEM_PREFIX = """You are the optional ebookfmt structure-repair agent.
 Use the following skill guide as your operating policy.  You are inspecting
 only the ambiguous items supplied by the deterministic pipeline.  Do not
 rewrite body prose.  Do not change page layout, styles or margins.
@@ -86,7 +86,7 @@ SKILL GUIDE
 ===========
 """
 
-LAYOUT_SYSTEM_PREFIX = """You are the optional ebook2pdf layout-repair agent.
+LAYOUT_SYSTEM_PREFIX = """You are the optional ebookfmt layout-repair agent.
 You receive a post-render margin verification report for a PDF.  Choose only
 safe, predefined layout actions; you cannot rewrite prose, styles, page size or
 margins.

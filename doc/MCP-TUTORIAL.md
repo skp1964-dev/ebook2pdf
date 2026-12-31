@@ -1,12 +1,12 @@
-# ebook2pdf MCP tutorial
+# ebookfmt MCP tutorial
 
-A hands-on guide to driving the complete ebook2pdf pipeline from an MCP host
+A hands-on guide to driving the complete ebookfmt pipeline from an MCP host
 such as OpenCode or Claude Desktop.
 
 The short version:
 
 ```text
-You speak to the host. The host calls ebook2pdf tools. ebook2pdf does the
+You speak to the host. The host calls ebookfmt tools. ebookfmt does the
 deterministic work and returns JSON. The host explains the result.
 ```
 
@@ -14,7 +14,7 @@ deterministic work and returns JSON. The host explains the result.
 
 ## 1. What MCP integration gives you
 
-ebook2pdf has three front ends:
+ebookfmt has three front ends:
 
 | Front end | Best for |
 |-----------|----------|
@@ -23,13 +23,13 @@ ebook2pdf has three front ends:
 | MCP server | Letting an agent inspect, convert, verify and iterate in a conversation |
 
 MCP (Model Context Protocol) is the bridge between an agent host and
-ebook2pdf. The host owns the conversation and the tool loop. ebook2pdf exposes
+ebookfmt. The host owns the conversation and the tool loop. ebookfmt exposes
 small, typed operations and never embeds a second agent loop.
 
 ```mermaid
 flowchart LR
     You["You"] --> Host["MCP host<br/>OpenCode / Claude Desktop"]
-    Host -->|"stdio JSON-RPC"| Server["ebook2pdf mcp"]
+    Host -->|"stdio JSON-RPC"| Server["ebookfmt mcp"]
     Server --> Pipeline["deterministic pipeline"]
     Pipeline --> Ingest["ingest + repair"]
     Pipeline --> Render["render with WeasyPrint"]
@@ -64,9 +64,9 @@ flowchart LR
 ### From a source checkout
 
 ```bash
-cd /path/to/ebook2pdf
+cd /path/to/ebookfmt
 uv sync --extra mcp
-uv run ebook2pdf doctor
+uv run ebookfmt doctor
 ```
 
 The important line is:
@@ -80,10 +80,10 @@ If it says `optional — uv sync --extra mcp`, the MCP dependency is missing.
 ### From an installed package
 
 ```bash
-pip install 'ebook2pdf[mcp]'
+pip install 'ebookfmt[mcp]'
 # or
-uv pip install 'ebook2pdf[mcp]'
-ebook2pdf doctor
+uv pip install 'ebookfmt[mcp]'
+ebookfmt doctor
 ```
 
 ### Optional external tools
@@ -92,16 +92,16 @@ ebook2pdf doctor
 |------|------------|-------|
 | Calibre | MOBI/AZW3/PDF/DOCX/etc. imports | `ebook-convert --version` |
 | Pandoc | Optional DOCX path | `pandoc --version` |
-| PySide6 | Preferred GUI, not MCP | `ebook2pdf doctor` |
-| A model endpoint | Agentic repair | `ebook2pdf doctor` |
+| PySide6 | Preferred GUI, not MCP | `ebookfmt doctor` |
+| A model endpoint | Agentic repair | `ebookfmt doctor` |
 
 MCP itself needs none of these. The tools report what is missing when you try
 to use a format or feature that depends on them.
 
-### About `ebook2pdf mcp`
+### About `ebookfmt mcp`
 
 ```bash
-ebook2pdf mcp
+ebookfmt mcp
 ```
 
 This starts a **stdio** server and blocks. It is normally launched by the MCP
@@ -120,22 +120,22 @@ not add `print()` calls to the server; they would corrupt the protocol.
 On a current OpenCode installation, the easiest path is the built-in command:
 
 ```bash
-opencode mcp add ebook2pdf --global -- ebook2pdf mcp
+opencode mcp add ebookfmt --global -- ebookfmt mcp
 opencode mcp list
 ```
 
 The list should show:
 
 ```text
-✓ ebook2pdf             connected
+✓ ebookfmt             connected
 ```
 
-If you are running from a source checkout and `ebook2pdf` is not on `PATH`,
+If you are running from a source checkout and `ebookfmt` is not on `PATH`,
 use the absolute virtualenv script:
 
 ```bash
-opencode mcp add ebook2pdf --global -- \
-  /home/sysadmin/Projects/00-local/ebook2pdf/.venv/bin/ebook2pdf mcp
+opencode mcp add ebookfmt --global -- \
+  /home/sysadmin/Projects/00-local/ebookfmt/.venv/bin/ebookfmt mcp
 ```
 
 You can also edit the configuration directly. On this machine OpenCode reads
@@ -144,9 +144,9 @@ You can also edit the configuration directly. On this machine OpenCode reads
 ```json
 {
   "mcpServers": {
-    "ebook2pdf": {
+    "ebookfmt": {
       "type": "local",
-      "command": ["ebook2pdf", "mcp"]
+      "command": ["ebookfmt", "mcp"]
     }
   }
 }
@@ -159,9 +159,9 @@ Some OpenCode versions use `opencode.jsonc` with a nested `mcp.servers` object:
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "servers": {
-      "ebook2pdf": {
+      "ebookfmt": {
         "type": "local",
-        "command": ["ebook2pdf", "mcp"]
+        "command": ["ebookfmt", "mcp"]
       }
     }
   }
@@ -188,8 +188,8 @@ Add:
 ```json
 {
   "mcpServers": {
-    "ebook2pdf": {
-      "command": "/absolute/path/to/ebook2pdf",
+    "ebookfmt": {
+      "command": "/absolute/path/to/ebookfmt",
       "args": ["mcp"]
     }
   }
@@ -205,7 +205,7 @@ Use these settings:
 | Setting | Value |
 |---------|-------|
 | Transport | stdio |
-| Command | `ebook2pdf` (or an absolute path) |
+| Command | `ebookfmt` (or an absolute path) |
 | Arguments | `mcp` |
 | Environment | Optional `EBOOK2PDF_*` variables |
 
@@ -214,7 +214,7 @@ Use these settings:
 Ask the host:
 
 ```text
-Use the ebook2pdf tools to list supported formats and run the environment
+Use the ebookfmt tools to list supported formats and run the environment
 health check. Summarise anything that is missing.
 ```
 
@@ -223,7 +223,7 @@ You normally never type a tool name yourself; describe the task and let the
 host choose.
 
 Tool names may be prefixed by the host, for example
-`ebook2pdf_inspect_book` or `mcp__ebook2pdf__inspect_book`. They are the same
+`ebookfmt_inspect_book` or `mcp__ebookfmt__inspect_book`. They are the same
 tools described below.
 
 ---
@@ -247,7 +247,7 @@ tools described below.
 There is also one resource:
 
 ```text
-ebook2pdf://userguide
+ebookfmt://userguide
 ```
 
 It returns the packaged complete user guide.
@@ -283,7 +283,7 @@ Returns a list of environment checks.
   {"name": "WeasyPrint", "ok": true, "detail": "70.0"},
   {"name": "Calibre ebook-convert", "ok": true, "detail": "/usr/bin/ebook-convert"},
   {"name": "MCP server", "ok": true, "detail": "mcp available"},
-  {"name": "Agent skill", "ok": true, "detail": "/home/you/.config/opencode/skills/ebook2pdf/SKILL.md"}
+  {"name": "Agent skill", "ok": true, "detail": "/home/you/.config/opencode/skills/ebookfmt/SKILL.md"}
 ]
 ```
 
@@ -298,7 +298,7 @@ Shows which repair-agent guide will be loaded.
 
 ```json
 {
-  "source": "/home/you/.config/opencode/skills/ebook2pdf/SKILL.md",
+  "source": "/home/you/.config/opencode/skills/ebookfmt/SKILL.md",
   "fallback": false,
   "chars": 38549
 }
@@ -331,7 +331,7 @@ Response:
     {"label": "Chapter 1", "title": "Getting Started", "chars": 12034},
     {"label": "Chapter 2", "title": "Routing", "chars": 18330}
   ],
-  "cover": "/tmp/ebook2pdf-inspect-abc/assets/cover.jpg",
+  "cover": "/tmp/ebookfmt-inspect-abc/assets/cover.jpg",
   "warnings": [],
   "kind": "epub"
 }
@@ -541,7 +541,7 @@ Notes:
 
 ### 4.8 `verify_pdf`
 
-Checks text and media against margins on any PDF, whether or not ebook2pdf
+Checks text and media against margins on any PDF, whether or not ebookfmt
 created it.
 
 ```json
@@ -587,7 +587,7 @@ Interpretation:
 - `toc_pages` — pages detected as contents pages.
 - `strict_media=false` relaxes media checks for decorative full-page images.
 
-If you are diagnosing a PDF that ebook2pdf produced, the `verification` block in
+If you are diagnosing a PDF that ebookfmt produced, the `verification` block in
 `convert_book` already contains this information.
 
 ---
@@ -633,7 +633,7 @@ Notes:
 
 ---
 
-### 4.10 `ebook2pdf://userguide`
+### 4.10 `ebookfmt://userguide`
 
 Read the resource to get the complete packaged user guide, including CLI
 options and layout details that the MCP tools do not expose.
@@ -647,7 +647,7 @@ options and layout details that the MCP tools do not expose.
 **You**
 
 ```text
-Use ebook2pdf to list the supported formats and check whether the environment
+Use ebookfmt to list the supported formats and check whether the environment
 is healthy. Tell me what is optional.
 ```
 
@@ -821,7 +821,7 @@ It cannot rewrite body prose, styles, margins or page setup.
 #### Prerequisites
 
 ```bash
-ebook2pdf doctor
+ebookfmt doctor
 ```
 
 Look for `Agent skill OK` and `LLM model OK`. If no model is reachable, the
@@ -873,7 +873,7 @@ Example response `warnings`:
 
 ```json
 [
-  "agent: 1 candidates, 1 applied, 0 skipped; skill=/home/you/.config/opencode/skills/ebook2pdf/SKILL.md",
+  "agent: 1 candidates, 1 applied, 0 skipped; skill=/home/you/.config/opencode/skills/ebookfmt/SKILL.md",
   "agent fix: Key  Features -> Key Features"
 ]
 ```
@@ -1072,7 +1072,7 @@ Created /books/fastapi.pdf with the O'Reilly style.
 The PDF is 412 pages.
 ```
 
-This is the intended division of labour: the host explains, ebook2pdf executes.
+This is the intended division of labour: the host explains, ebookfmt executes.
 
 ---
 
@@ -1098,7 +1098,7 @@ def payload(result):
 
 async def main() -> None:
     params = StdioServerParameters(
-        command="ebook2pdf",       # or an absolute venv path
+        command="ebookfmt",       # or an absolute venv path
         args=["mcp"],
     )
     async with stdio_client(params) as (read, write):
@@ -1143,7 +1143,7 @@ async def main() -> None:
             )
             print(report["summary"])
 
-            guide = await session.read_resource("ebook2pdf://userguide")
+            guide = await session.read_resource("ebookfmt://userguide")
             print(guide.contents[0].text[:200])
 
 
@@ -1157,11 +1157,11 @@ Run it with the optional MCP dependency available:
 uv run python client.py
 ```
 
-If `ebook2pdf` is not on `PATH`, use:
+If `ebookfmt` is not on `PATH`, use:
 
 ```python
 params = StdioServerParameters(
-    command="/home/you/Projects/ebook2pdf/.venv/bin/ebook2pdf",
+    command="/home/you/Projects/ebookfmt/.venv/bin/ebookfmt",
     args=["mcp"],
 )
 ```
@@ -1181,7 +1181,7 @@ package-relative imports):
 
 ```python
 # /tmp/e2p_mcp_launcher.py
-from ebook2pdf.mcp_server import mcp
+from ebookfmt.mcp_server import mcp
 
 if __name__ == "__main__":
     mcp.run()
@@ -1269,7 +1269,7 @@ The output defaults to the current working directory when `output` is omitted.
 ### Read the complete guide
 
 ```text
-ebook2pdf://userguide
+ebookfmt://userguide
 ```
 
 ---
@@ -1286,8 +1286,8 @@ Error executing tool convert_book: Output already exists: /books/fastapi.pdf
 
 | Message or symptom | Cause | Fix |
 |--------------------|-------|-----|
-| `MCP support is not installed` | Optional dependency missing | `uv sync --extra mcp` or `pip install 'ebook2pdf[mcp]'` |
-| Host shows no `ebook2pdf` server | Wrong config file or stale process | Check `opencode mcp list`, restart the host, use an absolute path |
+| `MCP support is not installed` | Optional dependency missing | `uv sync --extra mcp` or `pip install 'ebookfmt[mcp]'` |
+| Host shows no `ebookfmt` server | Wrong config file or stale process | Check `opencode mcp list`, restart the host, use an absolute path |
 | `chapter must be between 1 and N` | Wrong 1-based chapter index | Call `inspect_book` first |
 | `Output already exists` | `force=false` | Ask the user, then set `force=true` |
 | `style must be one of: ...` | Bad `style` | Use `auto` or one of the ten template names |
@@ -1328,7 +1328,7 @@ If a user needs one of these, use the CLI and keep the agent in an advisory
 role:
 
 ```bash
-ebook2pdf convert book.epub --title "Custom Title" --strict
+ebookfmt convert book.epub --title "Custom Title" --strict
 ```
 
 Other limits:
@@ -1414,7 +1414,7 @@ await session.call_tool("roundtrip_book", {"source": "/books/book.epub"})
 Resource:
 
 ```text
-ebook2pdf://userguide
+ebookfmt://userguide
 ```
 
 ---
@@ -1425,10 +1425,10 @@ ebook2pdf://userguide
 |----------|----------|
 | `doc/MCP.md` | Configuration reference and tool summary |
 | `doc/DESIGN.md` | Architecture, UML views and design decisions |
-| `src/ebook2pdf/USERGUIDE.md` | Complete CLI/GUI/agent guide |
+| `src/ebookfmt/USERGUIDE.md` | Complete CLI/GUI/agent guide |
 | `doc/ROUNDTRIP.md` | Round-trip methodology |
-| `~/.config/opencode/skills/ebook2pdf/SKILL.md` | Repair-agent playbook |
+| `~/.config/opencode/skills/ebookfmt/SKILL.md` | Repair-agent playbook |
 
 If you are extending the server, keep new tools thin: validate inputs, call the
 pipeline, return JSON. Put conversation and planning in the host, not in
-ebook2pdf.
+ebookfmt.

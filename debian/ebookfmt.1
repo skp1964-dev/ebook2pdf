@@ -1,15 +1,15 @@
-.TH EBOOK2PDF 1 "2026-12-29" "ebook2pdf 0.3.0" "User Commands"
+.TH EBOOK2PDF 1 "2026-12-29" "ebookfmt 0.3.0" "User Commands"
 .SH NAME
-ebook2pdf, qEbook2pdf \- convert ebooks to PDF and editable document formats
+ebookfmt, qEbook2pdf \- convert ebooks to PDF and editable document formats
 .SH SYNOPSIS
-.B ebook2pdf
+.B ebookfmt
 .I command
 .RI [ options ]
 .br
 .B qEbook2pdf
 .RI [ options ]
 .SH DESCRIPTION
-.B ebook2pdf
+.B ebookfmt
 reads EPUB, PDF-derived EPUB, HTML, Markdown and other Calibre-supported
 formats.  By default it rebuilds them as paginated, margin-checked PDFs; the
 convert command can also write EPUB, single-file HTML, RTF, Typst or LaTeX.
@@ -76,26 +76,26 @@ feedback-file loader.
 .TP
 .B qEbook2pdf
 Equivalent to
-.B ebook2pdf gui
+.B ebookfmt gui
 with any options forwarded.
 .SH EXAMPLES
 .PP
 .nf
-ebook2pdf convert book.epub
-ebook2pdf convert book.mobi -o book.pdf --style oreilly
-ebook2pdf convert book.epub -o book.pdf --style packt
-ebook2pdf convert book.epub -o book.pdf --style auto
-ebook2pdf convert book.epub --format rtf -o book.rtf
-ebook2pdf convert book.epub -o book.typ
-ebook2pdf convert book.epub --format latex -o book.tex
-ebook2pdf fetch https://docs.example.com/guide/ --format epub
-ebook2pdf roundtrip book.epub --min-text 0.97
-ebook2pdf agent book.epub
-ebook2pdf agent book.epub --agent-prompt "Treat short lowercase lines as code."
-ebook2pdf convert a.epub b.mobi c.md -O out/
-ebook2pdf help convert
-ebook2pdf userguide
-ebook2pdf doctor
+ebookfmt convert book.epub
+ebookfmt convert book.mobi -o book.pdf --style oreilly
+ebookfmt convert book.epub -o book.pdf --style packt
+ebookfmt convert book.epub -o book.pdf --style auto
+ebookfmt convert book.epub --format rtf -o book.rtf
+ebookfmt convert book.epub -o book.typ
+ebookfmt convert book.epub --format latex -o book.tex
+ebookfmt fetch https://docs.example.com/guide/ --format epub
+ebookfmt roundtrip book.epub --min-text 0.97
+ebookfmt agent book.epub
+ebookfmt agent book.epub --agent-prompt "Treat short lowercase lines as code."
+ebookfmt convert a.epub b.mobi c.md -O out/
+ebookfmt help convert
+ebookfmt userguide
+ebookfmt doctor
 qEbook2pdf
 qEbook2pdf --backend tk
 .fi
@@ -115,7 +115,7 @@ For convert, a recognized -o suffix selects the output format unless
 .TP
 .B EBOOK2PDF_API_KEY, EBOOK2PDF_API_URL, EBOOK2PDF_API_MODEL
 Optional overrides for the LLM pass (\fB--llm\fR, \fB--agent\fR).
-Without them, ebook2pdf probes local OpenAI/Anthropic-compatible servers
+Without them, ebookfmt probes local OpenAI/Anthropic-compatible servers
 (Basalt :18080 first, then Strata :8090 and Ollama) and uses the model
 they serve.
 .TP
@@ -123,7 +123,7 @@ they serve.
 Local Ollama base URL probe candidate (default: http://127.0.0.1:11434).
 .TP
 .B EBOOK2PDF_SKILL_PATH
-Optional path to the ebook2pdf skill file or directory.
+Optional path to the ebookfmt skill file or directory.
 .SH FILES
 .TP
 .I .env

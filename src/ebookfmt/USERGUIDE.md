@@ -1,6 +1,6 @@
-# ebook2pdf — complete user guide
+# ebookfmt — complete user guide
 
-ebook2pdf converts ebooks and book-like HTML into clean, paginated,
+ebookfmt converts ebooks and book-like HTML into clean, paginated,
 margin-safe PDFs by default. It can also export EPUB, HTML, ODT, DOCX, Typst and
 LaTeX. The PDF pipeline is designed for programming and technical books that
 were produced by a PDF extractor or a lossy ebook converter: code split into
@@ -28,20 +28,20 @@ Requirements:
 From the project checkout:
 
 ```bash
-cd /home/sysadmin/Projects/00-local/ebook2pdf
+cd /home/sysadmin/Projects/00-local/ebookfmt
 mise trust
 mise install
 uv sync
 uv sync --extra gui        # optional PySide6 GUI
 uv sync --extra mcp        # optional MCP agent-server tools
-uv run ebook2pdf --help
+uv run ebookfmt --help
 ```
 
 From a Debian package:
 
 ```bash
-sudo dpkg -i ebook2pdf_0.3.0_all.deb
-ebook2pdf doctor
+sudo dpkg -i ebookfmt_0.3.0_all.deb
+ebookfmt doctor
 ```
 
 The package’s runtime dependencies are the Debian packages for WeasyPrint,
@@ -54,43 +54,43 @@ Rich. Calibre and Pandoc are recommendations.
 
 ```bash
 # EPUB -> PDF beside the input
-ebook2pdf convert book.epub
+ebookfmt convert book.epub
 
 # Explicit output
-ebook2pdf convert book.epub -o book.pdf
+ebookfmt convert book.epub -o book.pdf
 
 # Packt layout
-ebook2pdf convert book.epub --style packt
+ebookfmt convert book.epub --style packt
 
 # HTML directory
-ebook2pdf convert ./handbook --title "Internal Handbook"
+ebookfmt convert ./handbook --title "Internal Handbook"
 
 # Markdown with saveable code attachments
-ebook2pdf convert notes.md --attachments
+ebookfmt convert notes.md --attachments
 
 # Editable/source formats
-ebook2pdf convert book.epub --format odt -o book.odt
-ebook2pdf convert book.epub -o book.typ
-ebook2pdf convert book.epub --format latex -o book.tex
+ebookfmt convert book.epub --format odt -o book.odt
+ebookfmt convert book.epub -o book.typ
+ebookfmt convert book.epub --format latex -o book.tex
 
 # Fetch a documentation site to EPUB
-ebook2pdf fetch https://docs.example.com/guide/ --format epub
+ebookfmt fetch https://docs.example.com/guide/ --format epub
 
 # Inspect without rendering
-ebook2pdf inspect book.mobi
+ebookfmt inspect book.mobi
 
 # Measure source -> PDF coverage
-ebook2pdf roundtrip book.epub --min-text 0.97 --min-code 0.95
+ebookfmt roundtrip book.epub --min-text 0.97 --min-code 0.95
 
 # Full help
-ebook2pdf -h
-ebook2pdf help
-ebook2pdf help convert
-ebook2pdf userguide
+ebookfmt -h
+ebookfmt help
+ebookfmt help convert
+ebookfmt userguide
 ```
 
-`ebook2pdf userguide` uses `$PAGER`/`less` when stdout is a terminal. Use
-`ebook2pdf userguide --no-pager` to print the guide directly.
+`ebookfmt userguide` uses `$PAGER`/`less` when stdout is a terminal. Use
+`ebookfmt userguide --no-pager` to print the guide directly.
 
 ---
 
@@ -99,7 +99,7 @@ ebook2pdf userguide
 ### `convert`
 
 ```text
-ebook2pdf convert SOURCE... [OPTIONS]
+ebookfmt convert SOURCE... [OPTIONS]
 ```
 
 Ingests one book and rebuilds its structure. It writes PDF by default; use
@@ -142,15 +142,15 @@ Options:
 Examples:
 
 ```bash
-ebook2pdf convert book.epub
-ebook2pdf convert book.mobi -o book.pdf --style oreilly
-ebook2pdf convert ./docs --title "Internal Handbook" --toc-depth 3
-ebook2pdf convert book.epub --attachments --keep-work
-ebook2pdf convert book.epub --llm --strict
-ebook2pdf convert a.epub b.mobi c.md -O out/
-ebook2pdf convert ./books/*.epub -O out/ --fail-fast
-ebook2pdf convert book.epub --format typst -o book.typ
-ebook2pdf convert book.epub --format epub -O out/
+ebookfmt convert book.epub
+ebookfmt convert book.mobi -o book.pdf --style oreilly
+ebookfmt convert ./docs --title "Internal Handbook" --toc-depth 3
+ebookfmt convert book.epub --attachments --keep-work
+ebookfmt convert book.epub --llm --strict
+ebookfmt convert a.epub b.mobi c.md -O out/
+ebookfmt convert ./books/*.epub -O out/ --fail-fast
+ebookfmt convert book.epub --format typst -o book.typ
+ebookfmt convert book.epub --format epub -O out/
 ```
 
 #### Output formats
@@ -177,14 +177,14 @@ export the source.
 ### `agent`
 
 ```text
-ebook2pdf agent SOURCE [OPTIONS]
+ebookfmt agent SOURCE [OPTIONS]
 ```
 
-Converts with the optional repair agent. It loads the `ebook2pdf` skill from
-`~/.config/opencode/skills/ebook2pdf/SKILL.md` (or
+Converts with the optional repair agent. It loads the `ebookfmt` skill from
+`~/.config/opencode/skills/ebookfmt/SKILL.md` (or
 `EBOOK2PDF_SKILL_PATH`) and asks a reachable model for JSON decisions about
 ambiguous headings and unknown code labels. It is equivalent to
-`ebook2pdf convert --agent`.
+`ebookfmt convert --agent`.
 
 ### Batch conversion
 
@@ -200,8 +200,8 @@ workflow with a multi-select input list and **Convert all**.
 The agent can also receive feedback from a previous run:
 
 ```bash
-ebook2pdf agent book.epub --agent-prompt "Treat short lowercase lines as code."
-ebook2pdf agent book.epub --agent-prompt-file feedback.txt
+ebookfmt agent book.epub --agent-prompt "Treat short lowercase lines as code."
+ebookfmt agent book.epub --agent-prompt-file feedback.txt
 ```
 
 `--agent-prompt` is sent as authoritative guidance for the ambiguous items. It
@@ -210,7 +210,7 @@ never permits rewriting normal prose.
 ### `inspect`
 
 ```text
-ebook2pdf inspect SOURCE [--json]
+ebookfmt inspect SOURCE [--json]
 ```
 
 Shows format detection, title, author, cover, chapter list and extraction
@@ -219,7 +219,7 @@ warnings without rendering. `--json` is suitable for scripts.
 ### `verify`
 
 ```text
-ebook2pdf verify PDF [--top-cm N] [--bottom-cm N] [--left-cm N] [--right-cm N]
+ebookfmt verify PDF [--top-cm N] [--bottom-cm N] [--left-cm N] [--right-cm N]
 ```
 
 Re-checks a generated PDF. It reports text below the bottom border, text
@@ -230,7 +230,7 @@ media outside the box without failing.
 ### `roundtrip`
 
 ```text
-ebook2pdf roundtrip SOURCE [--min-text 0.95] [--min-code 0.90]
+ebookfmt roundtrip SOURCE [--min-text 0.95] [--min-code 0.90]
 ```
 
 Converts, extracts text with PyMuPDF, and compares it with the source book.
@@ -246,7 +246,7 @@ conversion formats.
 ### `fetch`
 
 ```text
-ebook2pdf fetch URL [OPTIONS]
+ebookfmt fetch URL [OPTIONS]
 ```
 
 Fetches one web page or crawls a bounded documentation site and writes PDF by
@@ -256,10 +256,10 @@ explicit format option (PDF by default) rather than inferring the format from
 the output suffix.
 
 ```bash
-ebook2pdf fetch https://docs.example.com/guide/ --format epub
-ebook2pdf fetch https://example.com/article.html -f odt -o article.odt
-ebook2pdf fetch https://docs.example.com/ --format typst --max-pages 40 --depth 2
-ebook2pdf fetch https://docs.example.com/guide/ --aggressive --max-pages 120
+ebookfmt fetch https://docs.example.com/guide/ --format epub
+ebookfmt fetch https://example.com/article.html -f odt -o article.odt
+ebookfmt fetch https://docs.example.com/ --format typst --max-pages 40 --depth 2
+ebookfmt fetch https://docs.example.com/guide/ --aggressive --max-pages 120
 ```
 
 The site crawl respects robots.txt and the site's crawl delay by default.
@@ -277,16 +277,16 @@ The local learning journal only stores entries you explicitly add. Each entry
 captures a category, symptom, resolution and reusable lesson. URLs, email
 addresses, home usernames and common credential assignments are redacted before
 storage. The journal is limited to 100 entries at
-`~/.local/var/ebook2pdf/learning.jsonl`; set `EBOOK2PDF_JOURNAL_PATH` to use a
+`~/.local/var/ebookfmt/learning.jsonl`; set `EBOOK2PDF_JOURNAL_PATH` to use a
 different location.
 
 ```bash
-ebook2pdf journal add --category layout \
+ebookfmt journal add --category layout \
   --symptom "A code block crossed the right margin" \
   --resolution "Wrapped long lines before rendering" \
   --lesson "Check extracted code width before final PDF verification" --verified
-ebook2pdf journal list
-ebook2pdf journal export --output lessons.md
+ebookfmt journal list
+ebookfmt journal export --output lessons.md
 ```
 
 Entries are unverified by default. Only `--verified` lessons appear in the
@@ -306,9 +306,9 @@ provider. Missing optional tools are warnings; missing required modules fail.
 ### `help`
 
 ```text
-ebook2pdf help
-ebook2pdf help convert
-ebook2pdf help userguide
+ebookfmt help
+ebookfmt help convert
+ebookfmt help userguide
 ```
 
 Shows the main help or the help for one command. `-h` and `--help` work on
@@ -321,13 +321,13 @@ Shows this complete guide. It uses the system pager when available.
 ### `mcp`
 
 ```text
-ebook2pdf mcp
+ebookfmt mcp
 ```
 
-Serves the ebook2pdf pipeline as MCP tools over stdio for OpenCode, Claude
+Serves the ebookfmt pipeline as MCP tools over stdio for OpenCode, Claude
 Desktop or another MCP host. Tools include `inspect_book`, `read_chapter`, `convert_book`,
 `convert_batch`, `verify_pdf`, `roundtrip_book`, `doctor` and `skill_info`;
-the complete user guide is available as `ebook2pdf://userguide`.
+the complete user guide is available as `ebookfmt://userguide`.
 
 Install the optional server:
 
@@ -338,7 +338,7 @@ uv sync --extra mcp
 OpenCode configuration:
 
 ```json
-{"mcpServers":{"ebook2pdf":{"type":"local","command":["ebook2pdf","mcp"],"enabled":true}}}
+{"mcpServers":{"ebookfmt":{"type":"local","command":["ebookfmt","mcp"],"enabled":true}}}
 ```
 
 See `doc/MCP.md` for the configuration reference and
@@ -355,8 +355,8 @@ bounded, polite web workflow; aggressive LLM-assisted crawling remains CLI-only.
 The journal tab reviews local sanitized entries and exports verified lessons.
 The CLI and GUI share the same conversion/fetch services.
 
-The package also installs `qEbook2pdf`, a shortcut for `ebook2pdf gui`.
-The shortcut launches the same Qt window as `ebook2pdf gui`.
+The package also installs `ebookfmt-gui`, a shortcut for `ebookfmt gui`.
+The shortcut launches the same Qt window as `ebookfmt gui`.
 
 ### `version`
 
@@ -498,7 +498,7 @@ It then:
    `vs..NET`-style artefacts;
 8. preserves genuine source truncations rather than inventing code.
 
-If a source code block is missing a brace or a line, ebook2pdf does not guess.
+If a source code block is missing a brace or a line, ebookfmt does not guess.
 Use the source or the original publisher to fill that gap.
 
 ---
@@ -532,7 +532,7 @@ Two common EPUB defects are repaired before rendering:
 
 Non-breaking spaces are normalised to ordinary spaces in prose and code lines.
 Dense index navigation rows can wrap instead of forming one unbreakable line.
-If an EPUB manifest lists files that are absent from the archive, ebook2pdf
+If an EPUB manifest lists files that are absent from the archive, ebookfmt
 reads a sanitized copy and records a warning instead of aborting.
 
 ## 8. Code attachments
@@ -558,7 +558,7 @@ Two levels of model assistance are available.
 ### `--llm`
 
 A conservative title/heading cleanup. No configuration is required: with
-`--llm`, ebook2pdf probes local OpenAI/Anthropic-compatible servers —
+`--llm`, ebookfmt probes local OpenAI/Anthropic-compatible servers —
 Basalt `http://127.0.0.1:18080` (highest priority), Strata
 `http://127.0.0.1:8090` and Ollama `http://127.0.0.1:11434` — and uses the
 model they serve. Embedding-only models are ignored.
@@ -572,9 +572,9 @@ export EBOOK2PDF_API_MODEL=gpt-4.1-mini             # pins the model
 export EBOOK2PDF_API_KEY=sk-...                     # Bearer token for remotes
 ```
 
-### `--agent` / `ebook2pdf agent`
+### `--agent` / `ebookfmt agent`
 
-The repair agent loads the `ebook2pdf` skill guide and inspects a compact list
+The repair agent loads the `ebookfmt` skill guide and inspects a compact list
 of ambiguous items: suspicious headings, code blocks with unknown language
 labels, and paragraphs that strongly look like code. It returns JSON decisions
 (`set_text`, `set_language`, `make_code`, `keep`) which the pipeline applies.
@@ -591,16 +591,16 @@ layout repair instead of being ignored by the structural agent.
 The agent looks for the skill in this order:
 
 1. `EBOOK2PDF_SKILL_PATH`
-2. `~/.config/opencode/skills/ebook2pdf/SKILL.md`
-3. `~/dotfiles/skills/ebook2pdf/SKILL.md`
+2. `~/.config/opencode/skills/ebookfmt/SKILL.md`
+3. `~/dotfiles/skills/ebookfmt/SKILL.md`
 4. packaged `AGENT_GUIDE.md` fallback
 
 Set `EBOOK2PDF_SKILL_PATH` to a file or directory to override it.
 
-If the API variables are not set, ebook2pdf probes
+If the API variables are not set, ebookfmt probes
 `http://127.0.0.1:11434/api/tags` (override with `EBOOK2PDF_OLLAMA_URL`) and
 uses the first non-embedding local model. A malformed answer or unreachable
-model is a warning, not a failure. `ebook2pdf doctor` shows the skill path,
+model is a warning, not a failure. `ebookfmt doctor` shows the skill path,
 provider, model and endpoint.
 
 Use `--agent-prompt` or `--agent-prompt-file` to add feedback from a previous
@@ -617,12 +617,12 @@ second agent loop:
 
 ```bash
 uv sync --extra mcp
-ebook2pdf mcp
+ebookfmt mcp
 ```
 
 Add it to OpenCode as a local MCP server, then ask the host to inspect,
 convert, verify or round-trip books. The host owns the conversation and tool
-loop; ebook2pdf supplies deterministic pipeline tools. `inspect_book`,
+loop; ebookfmt supplies deterministic pipeline tools. `inspect_book`,
 `convert_book`, `convert_batch`, `verify_pdf` and `roundtrip_book` are all
 available. See `doc/MCP.md` for the configuration reference and
 `doc/MCP-TUTORIAL.md` for a step-by-step tutorial with examples.
@@ -656,7 +656,7 @@ accepts explicit margins.
 
 ## 12. Round-trip testing
 
-`ebook2pdf roundtrip` measures source-to-PDF fidelity:
+`ebookfmt roundtrip` measures source-to-PDF fidelity:
 
 - token coverage over source text (default threshold 95%);
 - code-block coverage (default threshold 90%);
@@ -685,11 +685,11 @@ Install Calibre, or convert the input to EPUB/HTML/Markdown first.
 **WeasyPrint fails to import or render**
 
 Install the native libraries (`libpango`, `libcairo`, `libgdk-pixbuf`) or the
-distribution `weasyprint` package; then run `ebook2pdf doctor`.
+distribution `weasyprint` package; then run `ebookfmt doctor`.
 
 **No cover image**
 
-Some EPUBs carry only an SVG-wrapped cover or no cover at all. ebook2pdf uses
+Some EPUBs carry only an SVG-wrapped cover or no cover at all. ebookfmt uses
 the cover image when it can find it; otherwise the title page is the first
 page.
 
@@ -705,16 +705,16 @@ the deterministic repair missed a pattern.
 
 **LLM/agent says no model**
 
-Run `ebook2pdf doctor`. ebook2pdf probes Basalt (`:18080`), Strata (`:8090`)
+Run `ebookfmt doctor`. ebookfmt probes Basalt (`:18080`), Strata (`:8090`)
 and Ollama (`:11434`) by default — start one of them with a chat model, or
 set the `EBOOK2PDF_API_*` override variables. Embedding-only models are
 ignored.
 
 **Agent uses the fallback guide**
 
-`ebook2pdf doctor` prints the skill path it found. If it reports the packaged
+`ebookfmt doctor` prints the skill path it found. If it reports the packaged
 fallback, set `EBOOK2PDF_SKILL_PATH` or restore
-`~/.config/opencode/skills/ebook2pdf/SKILL.md`.
+`~/.config/opencode/skills/ebookfmt/SKILL.md`.
 
 **Okular shows a Note instead of saving**
 
@@ -740,9 +740,9 @@ double-click for the note window; the note contains the saving instructions.
 | `EBOOK2PDF_API_KEY` | Optional Bearer token for remote endpoints. |
 | `EBOOK2PDF_API_URL` | Optional override: replaces the local server probe list. |
 | `EBOOK2PDF_API_MODEL` | Optional: pins the model instead of auto-detection. |
-| `EBOOK2PDF_SKILL_PATH` | Override the `ebook2pdf` skill file/directory. |
+| `EBOOK2PDF_SKILL_PATH` | Override the `ebookfmt` skill file/directory. |
 | `EBOOK2PDF_OLLAMA_URL` | Ollama base URL; default `http://127.0.0.1:11434`. |
-| `PAGER` | Pager used by `ebook2pdf userguide`. |
+| `PAGER` | Pager used by `ebookfmt userguide`. |
 
 The project’s `mise.toml` loads `.env` automatically when using
 `mise run …` or `mise exec -- …`.

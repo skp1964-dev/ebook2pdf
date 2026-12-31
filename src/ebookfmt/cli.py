@@ -1,7 +1,7 @@
-"""ebook2pdf command line interface.
+"""ebookfmt command line interface.
 
-Run ``ebook2pdf --help`` for the command list, and
-``ebook2pdf <command> --help`` for examples.
+Run ``ebookfmt --help`` for the command list, and
+``ebookfmt <command> --help`` for examples.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ from .verify import Margins, verify_pdf
 console = Console()
 HELP_CONTEXT = {"help_option_names": ["-h", "--help"]}
 app = typer.Typer(
-    name="ebook2pdf",
+    name="ebookfmt",
     add_completion=False,
     rich_markup_mode="rich",
     no_args_is_help=True,
@@ -47,14 +47,14 @@ app = typer.Typer(
         "By default the layout is detected from publisher metadata; use --style "
         "manning, oreilly, packt, bpb or rheinwerk to override it.\n\n"
         "Examples:\n"
-        "  [bold]ebook2pdf convert book.epub[/bold]\n"
-        "  [bold]ebook2pdf fetch https://docs.example.com/guide/[/bold]\n"
-        "  [bold]ebook2pdf convert book.epub -o book.pdf --style packt --attachments[/bold]\n"
-        "  [bold]ebook2pdf inspect book.mobi[/bold]\n"
-        "  [bold]ebook2pdf roundtrip book.epub --min-text 0.97[/bold]\n"
-        "  [bold]ebook2pdf doctor[/bold]\n\n"
+        "  [bold]ebookfmt convert book.epub[/bold]\n"
+        "  [bold]ebookfmt fetch https://docs.example.com/guide/[/bold]\n"
+        "  [bold]ebookfmt convert book.epub -o book.pdf --style packt --attachments[/bold]\n"
+        "  [bold]ebookfmt inspect book.mobi[/bold]\n"
+        "  [bold]ebookfmt roundtrip book.epub --min-text 0.97[/bold]\n"
+        "  [bold]ebookfmt doctor[/bold]\n\n"
         "Environment:\n"
-        "  No LLM setup is required: ebook2pdf probes local servers (Basalt :18080,\n"
+        "  No LLM setup is required: ebookfmt probes local servers (Basalt :18080,\n"
         "  Strata :8090, Ollama :11434) and uses the model they serve.\n"
         "  EBOOK2PDF_API_URL, EBOOK2PDF_API_MODEL and EBOOK2PDF_API_KEY are\n"
         "  optional overrides."
@@ -70,7 +70,7 @@ app.add_typer(
 
 def _show_version(value: bool) -> None:
     if value:
-        console.print(f"ebook2pdf {__version__}")
+        console.print(f"ebookfmt {__version__}")
         raise typer.Exit()
 
 
@@ -89,7 +89,7 @@ def _main(
 
 
 def _fail(message: str, code: int = 1) -> None:
-    console.print(Panel.fit(message, title="ebook2pdf error", border_style="red"))
+    console.print(Panel.fit(message, title="ebookfmt error", border_style="red"))
     raise typer.Exit(code)
 
 
@@ -366,7 +366,7 @@ def convert_command(
     agent: bool = typer.Option(
         False,
         "--agent/--no-agent",
-        help="Use the ebook2pdf repair agent (loads the ebook2pdf skill; implies --llm).",
+        help="Use the ebookfmt repair agent (loads the ebookfmt skill; implies --llm).",
     ),
     agent_prompt: str = typer.Option(
         "",
@@ -410,14 +410,14 @@ def convert_command(
      suppresses those lines.
 
      Examples:
-       ebook2pdf convert novel.epub
-       ebook2pdf convert a.epub b.epub c.mobi -O out/
-       ebook2pdf convert ./books/*.epub -O out/ --fail-fast
-       ebook2pdf convert book.epub -o book.pdf --style oreilly
-       ebook2pdf convert book.epub --format docx -o book.docx
-       ebook2pdf convert book.epub --format docx -o book.docx
-    ebook2pdf convert book.epub --format latex -o book.tex
-       ebook2pdf convert book.epub --attachments --keep-work
+       ebookfmt convert novel.epub
+       ebookfmt convert a.epub b.epub c.mobi -O out/
+       ebookfmt convert ./books/*.epub -O out/ --fail-fast
+       ebookfmt convert book.epub -o book.pdf --style oreilly
+       ebookfmt convert book.epub --format docx -o book.docx
+       ebookfmt convert book.epub --format docx -o book.docx
+    ebookfmt convert book.epub --format latex -o book.tex
+       ebookfmt convert book.epub --attachments --keep-work
     """
     _run_conversion(
         sources,
@@ -519,11 +519,11 @@ def fetch_command(
     still same-site, capped, normally paced and always honors robots.txt.
 
     Examples:
-      ebook2pdf fetch https://docs.example.com/guide/
-      ebook2pdf fetch https://example.com/article.html -f epub
-      ebook2pdf fetch https://docs.example.com/ -o book.pdf --max-pages 40
-      ebook2pdf fetch https://example.com/post --depth 1 --title "My Post"
-      ebook2pdf fetch https://docs.example.com/ --aggressive --max-pages 120
+      ebookfmt fetch https://docs.example.com/guide/
+      ebookfmt fetch https://example.com/article.html -f epub
+      ebookfmt fetch https://docs.example.com/ -o book.pdf --max-pages 40
+      ebookfmt fetch https://example.com/post --depth 1 --title "My Post"
+      ebookfmt fetch https://docs.example.com/ --aggressive --max-pages 120
     """
     output_format = parse_output_format(fmt)
     if output_format is None:
@@ -619,14 +619,14 @@ def journal_list_command(
         console.print(table)
     else:
         console.print(
-            f"No journal entries yet. Use [bold]ebook2pdf journal add[/bold]. ({journal_path()})"
+            f"No journal entries yet. Use [bold]ebookfmt journal add[/bold]. ({journal_path()})"
         )
 
 
 @journal_app.command("export")
 def journal_export_command(
     output: Path = typer.Option(
-        Path("ebook2pdf-lessons.md"), "--output", "-o", help="Markdown handoff file."
+        Path("ebookfmt-lessons.md"), "--output", "-o", help="Markdown handoff file."
     ),
     force: bool = typer.Option(False, "--force", help="Overwrite the destination if it exists."),
 ) -> None:
@@ -811,10 +811,10 @@ def doctor_command() -> None:
 
 @_command("mcp")
 def mcp_command() -> None:
-    """Serve ebook2pdf's pipeline as MCP tools over stdio.
+    """Serve ebookfmt's pipeline as MCP tools over stdio.
 
     Add the server to an MCP host (OpenCode, Claude Desktop, etc.) with:
-      ebook2pdf mcp
+      ebookfmt mcp
 
     Requires the optional MCP extra:
       uv sync --extra mcp
@@ -884,9 +884,9 @@ def agent_command(
         help="Read extra agent guidance/feedback from a file.",
     ),
 ) -> None:
-    """Convert one or many books using the ebook2pdf repair agent.
+    """Convert one or many books using the ebookfmt repair agent.
 
-    The agent loads the ebook2pdf skill, inspects only ambiguous headings and
+    The agent loads the ebookfmt skill, inspects only ambiguous headings and
     code labels, returns JSON decisions, and leaves normal prose untouched.
     Batch mode runs each input sequentially.
     """
@@ -926,9 +926,9 @@ def help_command(
     """Show the main help or the help for one command.
 
     Examples:
-      ebook2pdf help
-      ebook2pdf help convert
-      ebook2pdf convert -h
+      ebookfmt help
+      ebookfmt help convert
+      ebookfmt convert -h
     """
     root_ctx = ctx.find_root()
     root: Any = root_ctx.command
@@ -938,7 +938,7 @@ def help_command(
     command = root.get_command(root_ctx, topic)
     if command is None:
         console.print(f"[red]Unknown command:[/red] {topic}")
-        console.print("Run [bold]ebook2pdf help[/bold] for the command list.")
+        console.print("Run [bold]ebookfmt help[/bold] for the command list.")
         raise typer.Exit(2)
     sub_ctx = click.Context(command, info_name=topic, parent=root_ctx)  # type: ignore[arg-type]
     click.echo(command.get_help(sub_ctx))
@@ -954,7 +954,7 @@ def userguide_command(
     from importlib.resources import files
 
     try:
-        guide = files("ebook2pdf").joinpath("USERGUIDE.md").read_text(encoding="utf-8")
+        guide = files("ebookfmt").joinpath("USERGUIDE.md").read_text(encoding="utf-8")
     except (FileNotFoundError, ModuleNotFoundError):
         _fail("USERGUIDE.md is missing from this installation.")
     if no_pager or not sys.stdout.isatty():
@@ -982,10 +982,10 @@ def version_command() -> None:
 
 
 def gui_shortcut() -> None:
-    """Launch the GUI directly; equivalent to ``ebook2pdf gui``.
+    """Launch the GUI directly; equivalent to ``ebookfmt gui``.
 
-    Installed as the ``qEbook2pdf`` console script so the GUI can be started
-    without remembering the subcommand.
+    Installed as the ``ebookfmt-gui`` console script so the GUI can be
+    started without remembering the subcommand.
     """
     app(args=["gui", *sys.argv[1:]])
 

@@ -8,7 +8,7 @@ Convert poorly formatted ebooks (EPUB, PDF-derived EPUB, HTML, Markdown, Calibre
 
 - **Branch:** `origin/master`, working tree clean
 - **Latest commit:** `0d480f4 test: raise coverage for common/docx/epub/html/mcp exporters`
-- **Version:** 0.4.0
+- **Version:** 0.4.1
 - **Test count:** 368 passing (run all test files individually — `pytest tests/` directory collection is flaky; pass individual files)
 - **Coverage:** 81% overall; key modules: html.py 100%, epub.py 99%, common.py 97%, docx.py 93%, mcp_server.py 93%, latex.py 94%, odt.py 84%, typst.py 80%, pipeline.py 79%, agent.py 79%, llm.py 90%
 
@@ -20,7 +20,7 @@ Convert poorly formatted ebooks (EPUB, PDF-derived EPUB, HTML, Markdown, Calibre
 - `EBOOK2PDF_API_URL`, `EBOOK2PDF_API_MODEL`, `EBOOK2PDF_API_KEY`, `EBOOK2PDF_OLLAMA_URL` env vars
 - CLI options: `--llm-api-url`, `--llm-api-key`, `--llm-model`, `--ollama-url` on `convert` and `fetch`
 - Precedence: **CLI > env > TOML > defaults**
-- TOML config searched at `./ebook2pdf.toml`, `~/.config/ebook2pdf/ebook2pdf.toml`, `~/.ebook2pdf.toml`
+- TOML config searched at `./ebookfmt.toml`, `~/.config/ebookfmt/ebookfmt.toml`, `~/.ebookfmt.toml`
 - Agentic repair pass (`--agent`) with skill-guided JSON decisions
 - LLM title-repair pass (`--llm`) for suspicious headings
 - All LLM code has comprehensive tests: probe order, overrides, malformed JSON, empty candidates, unreachable servers, prompt trimming
@@ -55,14 +55,14 @@ Convert poorly formatted ebooks (EPUB, PDF-derived EPUB, HTML, Markdown, Calibre
 ## Architecture Overview
 
 ```
-src/ebook2pdf/
+src/ebookfmt/
   cli.py            Typer CLI — convert, fetch, agent, inspect, verify, roundtrip, doctor, userguide, gui, mcp
   pipeline.py       ingest -> optional LLM/agent -> render -> verify; batch runner; ConvertOptions dataclass
   model.py          Book/Chapter/CodeBlock data model
   config.py         Style/Engine/PageSize enums; LLMSettings/LLMServer config; find_toml_config/load_llm_settings
   llm.py            LLMClient — server probing, chat, title repair; LLMStatus/ResolvedLLM dataclasses
   agent.py          AgentReviewer — skill-guided JSON repair pass
-  skill.py          locate/load ebook2pdf skill from ~/.config/opencode/skills/ebook2pdf/
+  skill.py          locate/load ebookfmt skill from ~/.config/opencode/skills/ebookfmt/
   ingest/           format detection, EPUB/HTML/Markdown/Calibre readers
   ingest/repair.py  PDF-derived EPUB reconstruction (class_s9→code, ●→bullets)
   render/           HTML/TOC, style CSS, WeasyPrint, attachments
@@ -78,7 +78,7 @@ tests/              unit, repair, render, round-trip, CLI, conversion quality te
 ```bash
 mise install              # uv sync
 mise run test             # uv run pytest (pass individual test files)
-mise run test-cov         # uv run pytest --cov=ebook2pdf --cov-report=term-missing
+mise run test-cov         # uv run pytest --cov=ebookfmt --cov-report=term-missing
 mise run lint             # uv run ruff check src tests
 mise run fmt              # uv run ruff format src tests
 mise run fmt --check      # format check
@@ -99,12 +99,12 @@ uv run pytest $(ls tests/test_*.py | tr '\n' ' ') -q
 
 Clear caches if collection fails:
 ```bash
-rm -rf .pytest_cache tests/__pycache__ src/ebook2pdf/__pycache__
+rm -rf .pytest_cache tests/__pycache__ src/ebookfmt/__pycache__
 ```
 
 ### LLM Configuration (for downstream agents)
 
-The `LLMSettings` dataclass in `src/ebook2pdf/config.py` holds:
+The `LLMSettings` dataclass in `src/ebookfmt/config.py` holds:
 - `api_key`, `api_url`, `model`, `ollama_url`, `timeout`, `servers`
 
 Loading precedence: **CLI options > environment variables > TOML config > defaults**.
@@ -115,7 +115,7 @@ Default probe order (`DEFAULT_SERVERS`):
 3. Ollama `127.0.0.1:11434/v1` — auto-detect model
 4. Strata `127.0.0.1:8090/v1` — auto-detect model
 
-TOML config example (`ebook2pdf.toml`):
+TOML config example (`ebookfmt.toml`):
 ```toml
 [llm]
 api_url = ""
@@ -145,8 +145,8 @@ url = "http://127.0.0.1:8090/v1"
 ## Deb Packaging
 
 Build: `mise run deb` or `dpkg-buildpackage -us -uc -b`
-Install: `sudo dpkg -i ../ebook2pdf_0.4.0_all.deb`
-Package path: `/home/sysadmin/Projects/00-local/ebook2pdf/../ebook2pdf_0.4.0_all.deb`
+Install: `sudo dpkg -i ../ebookfmt_0.4.1_all.deb`
+Package path: `/home/sysadmin/Projects/00-local/ebookfmt/../ebookfmt_0.4.1_all.deb`
 
 ## Pending Work / Next Steps
 
@@ -183,14 +183,14 @@ Key module improvements:
 
 ## Relevant Files for Changes
 
-- `src/ebook2pdf/config.py` — LLM settings, TOML loading, defaults
-- `src/ebook2pdf/llm.py` — LLM client, probing, chat, title repair
-- `src/ebook2pdf/pipeline.py` — conversion pipeline, `_llm_settings_from_options`
-- `src/ebook2pdf/cli.py` — CLI commands and options
-- `src/ebook2pdf/exporters/docx.py` — DOCX export with MathML/alignment
-- `src/ebook2pdf/exporters/odt.py` — ODT export with MathML/alignment
-- `src/ebook2pdf/exporters/common.py` — shared block walker, title-alignment rule (`title_is_left`)
-- `src/ebook2pdf/exporters/typst.py` / `latex.py` — style projection (page margins, title alignment)
+- `src/ebookfmt/config.py` — LLM settings, TOML loading, defaults
+- `src/ebookfmt/llm.py` — LLM client, probing, chat, title repair
+- `src/ebookfmt/pipeline.py` — conversion pipeline, `_llm_settings_from_options`
+- `src/ebookfmt/cli.py` — CLI commands and options
+- `src/ebookfmt/exporters/docx.py` — DOCX export with MathML/alignment
+- `src/ebookfmt/exporters/odt.py` — ODT export with MathML/alignment
+- `src/ebookfmt/exporters/common.py` — shared block walker, title-alignment rule (`title_is_left`)
+- `src/ebookfmt/exporters/typst.py` / `latex.py` — style projection (page margins, title alignment)
 - `tests/test_llm_config.py` — LLM config verification tests
 - `tests/test_conversion_quality.py` — output validation tests
 - `.github/workflows/ci.yml` — CI workflow

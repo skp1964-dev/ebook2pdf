@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from ebook2pdf.learning import JournalError, add_entry, export_lessons, list_entries, sanitize_text
+from ebookfmt.learning import JournalError, add_entry, export_lessons, list_entries, sanitize_text
 
 
 def test_sanitize_text_redacts_identifiers_and_secrets() -> None:

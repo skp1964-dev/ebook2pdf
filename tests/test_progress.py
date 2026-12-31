@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ebook2pdf.pipeline import ConvertOptions, convert, convert_many
-from ebook2pdf.progress import ProgressEvent, emit
+from ebookfmt.pipeline import ConvertOptions, convert, convert_many
+from ebookfmt.progress import ProgressEvent, emit
 
 STAGES = ("ingest", "style", "html", "layout", "pdf", "verify")
 

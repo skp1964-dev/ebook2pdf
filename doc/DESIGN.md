@@ -1,20 +1,20 @@
-# ebook2pdf — Design
+# ebookfmt — Design
 
 ## 1. Document control
 
 | Field | Value |
 |-------|-------|
-| Document title | ebook2pdf Design |
+| Document title | ebookfmt Design |
 | Document version | 2.0 |
 | Application version | 0.3.0 |
 | Status | Current |
 | Last updated | 2026-12-29 |
 | Audience | Maintainers, reviewers, agent/tool integrators |
 | Diagram notation | UML, rendered with Mermaid |
-| Version source of truth | `pyproject.toml` and `src/ebook2pdf/__init__.py` |
+| Version source of truth | `pyproject.toml` and `src/ebookfmt/__init__.py` |
 
 The application version is the single package version reported by
-`ebook2pdf version`. This document is versioned separately so design changes
+`ebookfmt version`. This document is versioned separately so design changes
 can be reviewed without forcing an application release.
 
 ### Revision history
@@ -37,7 +37,7 @@ can be reviewed without forcing an application release.
 
 ## 2. Purpose and scope
 
-ebook2pdf converts poorly formatted ebooks and book-like HTML into clean,
+ebookfmt converts poorly formatted ebooks and book-like HTML into clean,
 paginated, margin-safe PDFs by default, and can also export EPUB, HTML, RTF,
 Typst or LaTeX. It targets programming and technical books that a
 PDF extractor or lossy converter has reduced to one paragraph per visual code
@@ -86,11 +86,11 @@ deterministic pipeline is the center.
 flowchart LR
     User["Reader / operator"]
     Agent["Agent host<br/>OpenCode, Claude, etc."]
-    CLI["ebook2pdf CLI"]
-    GUI["ebook2pdf Qt GUI<br/>SDI tabs + dockable activity"]
+    CLI["ebookfmt CLI"]
+    GUI["ebookfmt Qt GUI<br/>SDI tabs + dockable activity"]
     MCP["MCP server<br/>stdio JSON-RPC"]
 
-    subgraph Core["ebook2pdf core"]
+    subgraph Core["ebookfmt core"]
         Pipeline["pipeline<br/>convert / convert_many"]
         Fetch["fetch<br/>web crawl + staged assets"]
         Export["exporters<br/>PDF / EPUB / HTML / RTF / Typst / LaTeX"]
@@ -101,7 +101,7 @@ flowchart LR
         Verify["verify<br/>margins/media"]
         RoundTrip["roundtrip<br/>coverage"]
         Model["model<br/>Book / Chapter / CodeBlock"]
-        Skill["skill<br/>load ebook2pdf guide"]
+        Skill["skill<br/>load ebookfmt guide"]
         AgentPass["agent<br/>JSON decisions"]
         LLM["llm<br/>OpenAI-compatible + Ollama"]
     end
@@ -612,7 +612,7 @@ sequenceDiagram
     autonumber
     actor O as Operator
     participant H as Agent host (OpenCode)
-    participant M as ebook2pdf MCP server
+    participant M as ebookfmt MCP server
     participant P as pipeline
     participant V as verify/roundtrip
 
@@ -670,7 +670,7 @@ flowchart LR
 - The learning journal records only explicit user/agent-curated resolutions,
   sanitizes common identifiers before local storage, and exports verified
   lessons only.
-- The `qEbook2pdf` console script forwards to `ebook2pdf gui`, so the GUI can
+- The `ebookfmt-gui` console script forwards to `ebookfmt gui`, so the GUI can
   be launched without the subcommand.
 - GUI code never imports ingestion/rendering internals; it calls the conversion,
   fetch and journal services.
@@ -682,7 +682,7 @@ flowchart LR
 `config.Style` is the single source of truth for the five built-in layouts.
 Each style maps to:
 
-- a CSS file in `src/ebook2pdf/styles/`;
+- a CSS file in `src/ebookfmt/styles/`;
 - a human label used by the `styles` command;
 - its page margins in `STYLE_MARGINS_CM`;
 - its attachment right margin in `STYLE_ATTACHMENT_RIGHT_CM`.
@@ -856,7 +856,7 @@ flowchart TD
 ## 16. Versioning and change management
 
 The package version lives in `pyproject.toml` and
-`src/ebook2pdf/__init__.py`. `ebook2pdf version` and `doctor` report it.
+`src/ebookfmt/__init__.py`. `ebookfmt version` and `doctor` report it.
 
 When changing behavior:
 
@@ -876,22 +876,22 @@ When changing behavior:
 
 | Design element | Implementation |
 |----------------|----------------|
-| Front ends | `src/ebook2pdf/cli.py`, `gui.py`, `qt_gui.py`, `mcp_server.py` |
-| Orchestration | `src/ebook2pdf/pipeline.py` |
-| Web fetching | `src/ebook2pdf/fetch.py` |
-| Domain | `src/ebook2pdf/model.py` |
-| Input detection/readers | `src/ebook2pdf/ingest/` |
-| Output format selection and writers | `src/ebook2pdf/exporters/` |
-| PDF-derived repair | `src/ebook2pdf/ingest/repair.py` |
-| PDF HTML preparation/ToC and rendering | `src/ebook2pdf/render/` |
-| Styles | `src/ebook2pdf/styles/*.css` — Manning, O'Reilly, Packt, BPB, Rheinwerk, Wiley, CRC, IOP, Leanpub, Zavora |
-| Style detection | `src/ebook2pdf/style_detect.py` |
-| Attachments | `src/ebook2pdf/render/attachments.py` |
-| LLM + agent | `src/ebook2pdf/llm.py`, `agent.py`, `skill.py` |
-| Reviewed lessons | `src/ebook2pdf/learning.py` |
-| Margin checks | `src/ebook2pdf/verify.py` |
-| Coverage checks | `src/ebook2pdf/roundtrip.py` |
-| Diagnostics | `src/ebook2pdf/diagnostics.py` |
+| Front ends | `src/ebookfmt/cli.py`, `gui.py`, `qt_gui.py`, `mcp_server.py` |
+| Orchestration | `src/ebookfmt/pipeline.py` |
+| Web fetching | `src/ebookfmt/fetch.py` |
+| Domain | `src/ebookfmt/model.py` |
+| Input detection/readers | `src/ebookfmt/ingest/` |
+| Output format selection and writers | `src/ebookfmt/exporters/` |
+| PDF-derived repair | `src/ebookfmt/ingest/repair.py` |
+| PDF HTML preparation/ToC and rendering | `src/ebookfmt/render/` |
+| Styles | `src/ebookfmt/styles/*.css` — Manning, O'Reilly, Packt, BPB, Rheinwerk, Wiley, CRC, IOP, Leanpub, Zavora |
+| Style detection | `src/ebookfmt/style_detect.py` |
+| Attachments | `src/ebookfmt/render/attachments.py` |
+| LLM + agent | `src/ebookfmt/llm.py`, `agent.py`, `skill.py` |
+| Reviewed lessons | `src/ebookfmt/learning.py` |
+| Margin checks | `src/ebookfmt/verify.py` |
+| Coverage checks | `src/ebookfmt/roundtrip.py` |
+| Diagnostics | `src/ebookfmt/diagnostics.py` |
 | Tests | `tests/` |
 | MCP operations | `doc/MCP.md` |
 | MCP tutorial | `doc/MCP-TUTORIAL.md` |

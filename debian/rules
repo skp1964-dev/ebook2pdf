@@ -1,5 +1,5 @@
 #!/usr/bin/make -f
-export PYBUILD_NAME=ebook2pdf
+export PYBUILD_NAME=ebookfmt
 export PATH := /usr/bin:/bin:$(PATH)
 
 %:
