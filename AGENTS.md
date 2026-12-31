@@ -7,7 +7,7 @@ Convert poorly formatted ebooks (EPUB, PDF-derived EPUB, HTML, Markdown, Calibre
 ## Current State (as of latest commit)
 
 - **Branch:** `origin/master`, working tree clean
-- **Latest commit:** `5144307 chore: rename project ebook2pdf -> ebookfmt`
+- **Latest commit:** `3f49f9e fix(deb): add missing maintainer trailer to 0.4.1 changelog entry`
 - **Version:** 0.4.1
 - **Test count:** 368 passing (run all test files individually — `pytest tests/` directory collection is flaky; pass individual files)
 - **Coverage:** 81% overall; key modules: html.py 100%, epub.py 99%, common.py 97%, docx.py 93%, mcp_server.py 93%, latex.py 94%, odt.py 84%, typst.py 80%, pipeline.py 79%, agent.py 79%, llm.py 90%
