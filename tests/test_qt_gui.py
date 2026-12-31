@@ -5,11 +5,15 @@ from pathlib import Path
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-# Guard the QtWidgets submodule, not just the top-level package: importing
-# it loads native Qt libraries (libEGL etc.) that headless CI runners lack.
-pytest.importorskip("PySide6.QtWidgets")
+pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication, QListWidgetItem  # noqa: E402
+try:
+    from PySide6.QtWidgets import QApplication, QListWidgetItem  # noqa: E402
+except ImportError as exc:
+    # Importing QtWidgets loads native Qt libraries (libEGL etc.) that are
+    # absent on headless CI runners. pytest 9's importorskip only skips a
+    # missing module (ModuleNotFoundError), not a broken import, so skip here.
+    pytest.skip(f"PySide6 native libraries unavailable: {exc}", allow_module_level=True)
 
 
 def test_qt_batch_conversion(markdown_book: Path, tmp_path: Path) -> None:
