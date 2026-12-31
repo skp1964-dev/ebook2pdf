@@ -141,8 +141,8 @@ Package path: `/home/sysadmin/Projects/00-local/ebook2pdf/../ebook2pdf_0.3.0_all
 
 ## Pending Work / Next Steps
 
-1. **CI hardening** — the GitHub Actions workflow exists but the deb job needs system deps verified on the runner
-2. **Coverage improvement** — remaining lowest modules: `qt_gui.py` (70%), `exporters/latex.py` (81%), `exporters/typst.py` (79%), `exporters/odt.py` (82%), `ingest/repair.py` (85%), `gui.py` (75%), `ingest/__init__.py` (92%), `ingest/calibre.py` (93%)
+1. **CI** — green on push to master: the test job passes (python-docx declared, Qt GUI tests skip cleanly on headless runners lacking libEGL, COLUMNS forced wide for stable help assertions) and the deb job verifies system deps against debian/control Build-Depends
+2. **Coverage improvement** — remaining lowest modules: `qt_gui.py` (70% local; skipped on CI runners), `exporters/typst.py` (79%), `exporters/odt.py` (82%), `ingest/repair.py` (85%), `gui.py` (75%), `ingest/__init__.py` (92%), `ingest/calibre.py` (93%)
 3. **GUI** — `qt_gui.py` (70%) and `gui.py` (75%) have partial coverage; optional PySide6 frontend
 4. **MCP server** — `mcp_server.py` (77%) has partial coverage via `test_mcp.py` (requires `mcp` extra)
 
@@ -157,7 +157,7 @@ Key module improvements:
 - `qt_gui.py`: 0% → 70% (`tests/test_qt_gui.py`)
 - `ingest/calibre.py`: 21% → 93% (`tests/test_calibre.py`)
 - `ingest/__init__.py`: 52% → 92% (`tests/test_ingest_init.py`)
-- `exporters/latex.py`: 70% → 81% (`tests/test_latex.py`)
+- `exporters/latex.py`: 70% → 92% (`tests/test_latex.py`)
 - `exporters/typst.py`: 68% → 79% (`tests/test_typst.py`)
 - `exporters/odt.py`: 78% → 82% (added tests in `tests/test_exporters.py`)
 
