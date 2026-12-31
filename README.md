@@ -171,6 +171,10 @@ Run `ebook2pdf <command> --help` for the full help text and examples.
 | `--agent/--no-agent` | Enable the repair agent; loads the `ebook2pdf` skill guide. |
 | `--agent-prompt` | Extra guidance/feedback for the agent; implies `--agent`. |
 | `--agent-prompt-file` | Read agent guidance/feedback from a file; implies `--agent`. |
+| `--llm-api-url` | LLM API endpoint URL; replaces the probe list entirely (env: `EBOOK2PDF_API_URL`). |
+| `--llm-api-key` | Bearer token for remote endpoints (env: `EBOOK2PDF_API_KEY`). |
+| `--llm-model` | Pin a model name instead of auto-detecting (env: `EBOOK2PDF_API_MODEL`). |
+| `--ollama-url` | Ollama base URL; moves the Ollama probe candidate (env: `EBOOK2PDF_OLLAMA_URL`). |
 
 ## Supported formats
 
@@ -394,25 +398,76 @@ GUI has the same field under **Agent guidance / feedback**, with a
 
 ## LLM support (optional)
 
-The deterministic pipeline is the default and needs no network. With `--llm`
-or `--agent`, ebook2pdf probes local OpenAI/Anthropic-compatible servers on
-their default ports — Basalt `http://127.0.0.1:18080` (highest priority),
-Strata `http://127.0.0.1:8090` and Ollama `http://127.0.0.1:11434` — and uses
-the model they serve. Embedding-only models are ignored. No configuration is
-required.
+The deterministic pipeline is the default and needs no network. With `--llm` or
+`--agent`, ebook2pdf probes local OpenAI/Anthropic-compatible servers in this
+order:
 
-The environment variables are optional overrides:
+1. Basalt `http://127.0.0.1:18080` (this host's setup; model `qwen4-stp-2`)
+2. Basalt `http://127.0.0.1:8080` (default port; model auto-detected)
+3. Ollama `http://127.0.0.1:11434` (model auto-detected)
+4. Strata `http://127.0.0.1:8090` (model auto-detected)
 
-```bash
-export EBOOK2PDF_API_URL=https://api.openai.com/v1  # replaces the probe list
-export EBOOK2PDF_API_MODEL=gpt-4.1-mini             # pins the model
-export EBOOK2PDF_API_KEY=sk-...                     # Bearer token for remotes
+Embedding-only models are ignored. The first reachable server wins. No
+configuration is required.
+
+### Configuration
+
+There are three sources, applied in order of precedence (**CLI > env > TOML > defaults**):
+
+#### 1. TOML config file
+
+ebook2pdf looks for `./ebook2pdf.toml`, then
+`~/.config/ebook2pdf/ebook2pdf.toml`, then `~/.ebook2pdf.toml`:
+
+```toml
+[llm]
+# Optional global overrides. Any empty field falls back to probing.
+api_url = ""          # e.g. "https://api.openai.com/v1" to skip probing
+api_key = ""          # Bearer token for remote endpoints
+model = ""            # e.g. "gpt-4.1-mini" to pin instead of auto-detect
+ollama_url = "http://127.0.0.1:11434"
+timeout = 60.0        # seconds per probe / chat request
+
+# Custom server list; overrides the default probe list when present.
+# Servers are probed in the order listed.
+[[llm.servers]]
+name = "basalt-host"
+url = "http://127.0.0.1:18080/v1"
+model = "qwen4-stp-2"
+
+[[llm.servers]]
+name = "basalt-default"
+url = "http://127.0.0.1:8080/v1"
+
+[[llm.servers]]
+name = "ollama"
+url = "http://127.0.0.1:11434/v1"
+
+[[llm.servers]]
+name = "strata"
+url = "http://127.0.0.1:8090/v1"
 ```
 
-`EBOOK2PDF_OLLAMA_URL` moves the Ollama probe candidate. Every prompt is
-capped (40 headings, 200 characters each, ~8K-token budget) so models with
-small context windows are never overwhelmed. The model pass only repairs
-**suspicious chapter titles/headings** and returns a warning if it is
+#### 2. Environment variables
+
+```bash
+export EBOOK2PDF_API_URL=http://127.0.0.1:18080/v1  # replaces probe list
+export EBOOK2PDF_API_MODEL=qwen4-stp-2              # pins the model
+export EBOOK2PDF_API_KEY=sk-...                     # Bearer token
+export EBOOK2PDF_OLLAMA_URL=http://127.0.0.1:11434  # moves Ollama candidate
+```
+
+#### 3. CLI options (on `convert` and `fetch`)
+
+```bash
+ebook2pdf convert book.epub --llm --llm-api-url https://api.openai.com/v1 \
+    --llm-api-key sk-... --llm-model gpt-4.1-mini
+ebook2pdf fetch https://docs.example.com/ --llm --ollama-url http://localhost:11434
+```
+
+Every prompt is capped (40 headings, 200 characters each, ~8K-token budget) so
+models with small context windows are never overwhelmed. The model pass only
+repairs **suspicious chapter titles/headings** and returns a warning if it is
 unreachable or returns malformed JSON. It never rewrites body prose.
 
 `ebook2pdf doctor` shows which server, provider and model was found.
