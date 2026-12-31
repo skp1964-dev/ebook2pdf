@@ -630,6 +630,9 @@ class Ebook2PDFWindow(QMainWindow):
         agent = self.agent.isChecked() or bool(agent_prompt)
         if agent_prompt and not self.agent.isChecked():
             self.append("Agent guidance supplied; enabling the repair agent.")
+        if agent and not self.llm.isChecked():
+            self.llm.setChecked(True)
+            self.append("Repair agent enabled; enabling LLM engine.")
         style_text = self.style_combo.currentText()
         style = None if style_text == "auto" else Style(style_text)
         options = ConvertOptions(
@@ -643,7 +646,7 @@ class Ebook2PDFWindow(QMainWindow):
         )
         self.append(
             f"Starting batch of {len(sources)} book(s); "
-            f"output: {output_dir or 'beside each source'}"
+            f"output: {output_dir or 'beside each source'}" + ("; agent: on" if agent else "")
         )
         self.convert_button.setEnabled(False)
         self.convert_action.setEnabled(False)
@@ -687,6 +690,13 @@ class Ebook2PDFWindow(QMainWindow):
             f"Batch finished: {len(batch.successes)}/{len(batch.items)} succeeded "
             f"in {batch.elapsed:.1f}s"
         )
+        agent_items = [
+            item
+            for item in batch.items
+            if item.result is not None and any("agent" in w.lower() for w in item.result.warnings)
+        ]
+        if agent_items:
+            self.append(f"Agent: {len(agent_items)} book(s) reviewed by the repair agent")
         if batch.failures and self.show_dialogs:
             QMessageBox.warning(
                 self,
