@@ -1,34 +1,40 @@
-# Session handoff — ebook2pdf ToC rendering fix
+# Session Handoff Summary — ebook2pdf
 
-## 1. State of Play
-Fixed the Manning-style PDF ToC defect (WeasyPrint `target-counter` rendering page numbers stacked/all-zero). CSS fix applied and confirmed; standalone geometry verification passes; a focused ToC rendering regression test added and passing. Working tree has numerous unrelated uncommitted edits (22 modified files, one deletion `src/ebook2pdf/tk_gui.py`) plus this fix's test — nothing committed or pushed.
+## 1. State of Play (one line)
+Adding test coverage for low-coverage modules, hardening CI deb build, and rebuilding/reinstalling the deb package for ebook2pdf v0.3.0.
 
 ## 2. Decisions Made
-- Preserved `_toc` markup and linked `.toc-title` spans; page numbers stay absolutely positioned so WeasyPrint `target-counter` works; no flex layout on ToC links.
-- `manning.css`: `.toc-page a { display: block; width: 100%; padding-right: 2.6em }` with `.toc-page a::after { content: target-counter(attr(href), page); position: absolute; right: 0; top: 0 }`.
-- Regression test hooks the existing `verify_pdf` all-zero ToC warning path and asserts page-number geometry (flush-right `x1`, y-advance > 4 pt).
-- Python verification scripts run via shell (`uv run python`), never the JS runtime.
+- Installed the `mcp` optional extra so `mcp_server.py` (0%→77%) can be tested via existing `tests/test_mcp.py`.
+- Rebuilt and reinstalled deb: `mise run deb && sudo dpkg -i ../ebook2pdf_0.3.0_all.deb`.
+- Committed and pushed all changes to `origin/master` (commits `f8f38e7`, `3b585a1`).
+- Updated `AGENTS.md` with coverage summary and remaining pending work.
 
 ## 3. Files Changed
-- `src/ebook2pdf/styles/manning.css` — ToC layout fix (lines ~146–153); untouched since confirmed.
-- `tests/test_repair_and_render.py` — added `test_toc_page_numbers_flush_right_and_real`.
-- `/tmp/opencode/test_toc_render.py` — standalone verification script (outside repo).
-- `src/ebook2pdf/render/css.py` — has unrelated working-tree edits; preserved, not touched here.
+- `tests/test_calibre.py` (new) — Calibre fallback converter tests (21%→93%).
+- `tests/test_gui.py` (new) — Qt GUI launcher tests (0%→75%).
+- `tests/test_ingest_init.py` (new) — ingest entry-point tests (52%→92%).
+- `tests/test_latex.py` (modified) — added br, images, relative links, strike, nested lists, empty columns, language aliases, h5/h6, figure/figcaption, cover image tests (70%→81%).
+- `tests/test_repair.py` (new) — PDF-derived EPUB repair tests (57%→85%).
+- `tests/test_typst.py` (new) — Typst exporter tests (68%→79%).
+- `tests/test_exporters.py` (modified) — added ODT lists/tables/code/blockquotes/headings tests (78%→82%).
+- `AGENTS.md` (modified) — coverage summary and pending-work update.
 
 ## 4. Commands Run
-- `uv run python /tmp/opencode/test_toc_render.py` → PASS: 30 page numbers, `x1=534.6` vs right edge `538.6`, y advances ~19 pt/line (not stacked), real numbers.
-- `uv run pytest tests/test_repair_and_render.py tests/test_output_alignment.py tests/test_verify.py tests/test_html_dir.py tests/test_basic.py -o addopts=""` → all pass (29 + 8 + 2).
+- `uv run coverage run --source=ebook2pdf -m pytest tests/test_*.py` — all tests pass (~199 total).
+- `mise run deb` — deb built successfully (`ebook2pdf_0.3.0_all.deb`).
+- `sudo dpkg -i ../ebook2pdf_0.3.0_all.deb` — installed.
+- `git add ... && git commit -m "..." && git push origin master` — pushed.
 
 ## 5. Open Questions / Blockers
-- Unrelated working-tree churn (incl. `tk_gui.py` deletion) must be preserved before any commit. Nothing committed/pushed.
+- **CI hardening** — deb job needs system dependencies verified on the GitHub Actions runner (.github/workflows/ci.yml installs them via apt-get).
 
-## 6. Next Steps
-1. (Optional) run full `uv run pytest` suite.
-2. Handoff summary written here — DONE.
-3. Start `opencode session create`, pasting section 8 first.
+## 6. Next Steps (numbered)
+1. Add tests for remaining uncovered lines in `qt_gui.py` (70%), `exporters/latex.py` (81%), `exporters/typst.py` (79%), `exporters/odt.py` (82%), `ingest/repair.py` (85%).
+2. Harden CI deb job — verify system deps on runner.
+3. Run `mise run deb && sudo dpkg -i ../ebook2pdf_0.3.0_all.deb` after any source change.
 
 ## 7. Context Window Status
-Comfortable.
+High — many turns used; recommend starting a new session now.
 
 ## 8. Handoff Message (copy-ready)
-Continue the ebook2pdf ToC rendering fix in /home/sysadmin/Projects/00-local/ebook2pdf (read ./.session-summary first). The `manning.css` ToC fix is applied (`.toc-page a` block + `padding-right`; `::after` absolutely positioned `target-counter`). Standalone check `/tmp/opencode/test_toc_render.py` passes (flush-right page numbers, y not stacked). Regression test `test_toc_page_numbers_flush_right_and_real` added to `tests/test_repair_and_render.py` and passing; related suites (`test_output_alignment`, `test_verify`, `test_html_dir`, `test_basic`) all pass. Working tree has 22 unrelated modified files + `tk_gui.py` deletion — preserve them, nothing committed. Next: optionally run full pytest, then commit/push.
+Resuming work on ebook2pdf (v0.3.0, branch master). Tests were added for low-coverage modules bringing total coverage from ~67% to 78%; deb was rebuilt, reinstalled, and pushed to origin/master. Next: add tests for remaining uncovered lines in qt_gui.py (70%), latex.py (81%), typst.py (79%), odt.py (82%), repair.py (85%), then harden the CI deb job. AGENTS.md has the full coverage summary.
