@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .config import Engine, PageSize, Style
+from .config import Engine, LLMSettings, PageSize, Style, load_llm_settings
 from .errors import Ebook2PDFError, VerificationError
 from .exporters import OutputFormat, resolve_output_format, write_export
 from .ingest import ingest_book
@@ -49,6 +49,10 @@ class ConvertOptions:
     agent: bool = False
     agent_prompt: str = ""
     llm_apply: bool = False
+    llm_api_url: str = ""
+    llm_api_key: str = ""
+    llm_model: str = ""
+    ollama_url: str = ""
 
 
 @dataclass(slots=True)
@@ -157,6 +161,20 @@ def _batch_target(
             n += 1
     used.add(target)
     return target
+
+
+def _llm_settings_from_options(options: ConvertOptions) -> LLMSettings:
+    """Build LLM settings from ConvertOptions, with CLI overrides taking precedence."""
+    settings = load_llm_settings()
+    if options.llm_api_url:
+        settings.api_url = options.llm_api_url
+    if options.llm_api_key:
+        settings.api_key = options.llm_api_key
+    if options.llm_model:
+        settings.model = options.llm_model
+    if options.ollama_url:
+        settings.ollama_url = options.ollama_url.rstrip("/")
+    return settings
 
 
 def convert_many(
@@ -289,7 +307,8 @@ def convert(
             emit(progress, STAGE_LLM, started=True)
             llm_began = time.monotonic()
             llm_detail = "unreachable"
-            client = LLMClient()
+            settings = _llm_settings_from_options(options)
+            client = LLMClient(settings)
             status = client.status()
             if status.reachable and status.model:
                 try:

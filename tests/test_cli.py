@@ -468,6 +468,7 @@ def test_convert_agent_gracefully_skips_when_unreachable(
     class _UnreachableClient:
         def status(self):
             from ebook2pdf.llm import LLMStatus
+
             return LLMStatus("none", "", "", False, "no server")
 
         def chat(self, system: str, user: str, *, timeout: float | None = None) -> str:
@@ -491,13 +492,11 @@ def test_convert_agent_gracefully_skips_when_unreachable(
     assert "skipped" in result.stdout.lower() or "unreachable" in result.stdout.lower()
 
 
-def test_convert_llm_runs_title_fix_when_model_reachable(
-    monkeypatch, tmp_path: Path
-) -> None:
+def test_convert_llm_runs_title_fix_when_model_reachable(monkeypatch, tmp_path: Path) -> None:
     from ebook2pdf import pipeline
 
-    client = _FakeLLMClient(answer='[]')
-    monkeypatch.setattr(pipeline, "LLMClient", lambda: client)
+    client = _FakeLLMClient(answer="[]")
+    monkeypatch.setattr(pipeline, "LLMClient", lambda settings=None: client)
 
     # Create a markdown file with suspicious headings to trigger the LLM pass.
     suspicious_md = tmp_path / "suspicious.md"

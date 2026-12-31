@@ -78,7 +78,7 @@ def test_probe_order_basalt_first(monkeypatch) -> None:
     status = LLMClient(LLMSettings()).status()
     assert status.reachable
     assert status.provider == "basalt"
-    assert status.model == "qwen4-stq-2"
+    assert status.model == "qwen4-stp-2"
     assert calls[0][1].startswith("http://127.0.0.1:18080/v1")
 
 

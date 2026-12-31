@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import os
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # pragma: no cover - Python < 3.11 fallback
+    import tomli as tomllib  # type: ignore[no-redef,import-not-found]
 
 
 class Style(StrEnum):
@@ -118,6 +123,22 @@ CALIBRE_EXTENSIONS = {
 
 
 @dataclass(slots=True)
+class LLMServer:
+    """A single LLM endpoint in the probe list."""
+
+    name: str
+    url: str
+    model: str = ""  # empty means auto-detect from /models
+
+
+DEFAULT_SERVERS: list[LLMServer] = [
+    LLMServer("basalt", "http://127.0.0.1:18080/v1", "qwen4-stp-2"),
+    LLMServer("strata", "http://127.0.0.1:8090/v1"),
+    LLMServer("ollama", "http://127.0.0.1:11434/v1"),
+]
+
+
+@dataclass(slots=True)
 class LLMSettings:
     """Optional LLM overrides; empty fields mean auto-detect.
 
@@ -125,6 +146,9 @@ class LLMSettings:
     OpenAI/Anthropic-compatible servers — Basalt (:18080) first, then
     Strata (:8090), then Ollama at ``ollama_url`` — and uses the model
     they serve.
+
+    On this host the basalt server at 127.0.0.1:18080 is probed first
+    and defaults to model ``qwen4-stp-2`` unless overridden.
     """
 
     api_key: str = ""
@@ -132,6 +156,7 @@ class LLMSettings:
     model: str = ""
     ollama_url: str = "http://127.0.0.1:11434"
     timeout: float = 60.0
+    servers: list[LLMServer] = field(default_factory=list)
 
     @classmethod
     def from_env(cls) -> LLMSettings:
@@ -141,6 +166,72 @@ class LLMSettings:
             model=os.environ.get("EBOOK2PDF_API_MODEL", "").strip(),
             ollama_url=os.environ.get("EBOOK2PDF_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/"),
         )
+
+    @classmethod
+    def from_toml(cls, path: Path) -> LLMSettings:
+        """Load LLM settings from a TOML configuration file."""
+        with path.open("rb") as fh:
+            data = tomllib.load(fh)
+        llm = data.get("llm", {})
+        servers = []
+        for srv in llm.get("servers", []):
+            servers.append(
+                LLMServer(
+                    name=str(srv.get("name", "custom")),
+                    url=str(srv.get("url", "")).rstrip("/") + "/v1"
+                    if not str(srv.get("url", "")).endswith("/v1")
+                    else str(srv.get("url", "")).rstrip("/"),
+                    model=str(srv.get("model", "")),
+                )
+            )
+        return cls(
+            api_key=str(llm.get("api_key", "")).strip(),
+            api_url=str(llm.get("api_url", "")).strip(),
+            model=str(llm.get("model", "")).strip(),
+            ollama_url=str(llm.get("ollama_url", "http://127.0.0.1:11434")).strip().rstrip("/"),
+            timeout=float(llm.get("timeout", 60.0)),
+            servers=servers,
+        )
+
+
+def find_toml_config() -> Path | None:
+    """Locate an ebook2pdf TOML config file.
+
+    Search order: ``./ebook2pdf.toml``, then
+    ``~/.config/ebook2pdf/ebook2pdf.toml``, then ``~/.ebook2pdf.toml``.
+    """
+    candidates = [
+        Path.cwd() / "ebook2pdf.toml",
+        Path.home() / ".config" / "ebook2pdf" / "ebook2pdf.toml",
+        Path.home() / ".ebook2pdf.toml",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def load_llm_settings() -> LLMSettings:
+    """Load LLM settings from TOML config, then environment, then defaults.
+
+    TOML values are the base; environment variables override them; CLI
+    options (applied later in the pipeline) override everything.
+    """
+    settings = LLMSettings()
+    toml_path = find_toml_config()
+    if toml_path is not None:
+        settings = LLMSettings.from_toml(toml_path)
+    env_settings = LLMSettings.from_env()
+    # Environment overrides TOML
+    if env_settings.api_key:
+        settings.api_key = env_settings.api_key
+    if env_settings.api_url:
+        settings.api_url = env_settings.api_url
+    if env_settings.model:
+        settings.model = env_settings.model
+    if env_settings.ollama_url != "http://127.0.0.1:11434":
+        settings.ollama_url = env_settings.ollama_url
+    return settings
 
 
 def executable(name: str) -> str | None:

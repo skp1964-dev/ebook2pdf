@@ -149,6 +149,10 @@ def _run_conversion(
     agent: bool,
     agent_prompt: str = "",
     agent_prompt_file: Path | None = None,
+    llm_api_url: str = "",
+    llm_api_key: str = "",
+    llm_model: str = "",
+    ollama_url: str = "",
     fail_fast: bool = False,
     quiet: bool = False,
 ) -> None:
@@ -197,6 +201,10 @@ def _run_conversion(
         llm=llm,
         agent=agent,
         agent_prompt=prompt,
+        llm_api_url=llm_api_url,
+        llm_api_key=llm_api_key,
+        llm_model=llm_model,
+        ollama_url=ollama_url,
         output_format=resolved_output_format,
     )
 
@@ -370,26 +378,46 @@ def convert_command(
         "--agent-prompt-file",
         help="Read extra agent guidance/feedback from a file; implies --agent.",
     ),
+    llm_api_url: str = typer.Option(
+        "",
+        "--llm-api-url",
+        help="LLM API endpoint URL (overrides server probing; env: EBOOK2PDF_API_URL).",
+    ),
+    llm_api_key: str = typer.Option(
+        "",
+        "--llm-api-key",
+        help="LLM API bearer key (env: EBOOK2PDF_API_KEY).",
+    ),
+    llm_model: str = typer.Option(
+        "",
+        "--llm-model",
+        help="LLM model name (defaults to server's first model; env: EBOOK2PDF_API_MODEL).",
+    ),
+    ollama_url: str = typer.Option(
+        "",
+        "--ollama-url",
+        help="Ollama base URL (env: EBOOK2PDF_OLLAMA_URL).",
+    ),
 ) -> None:
     """Convert one or many books to PDF or an editable output format.
 
-    Batch mode converts each input sequentially.  Without --output-dir, each
-    selected output is written beside its source; with --output-dir, outputs
-    are written there.  --output, --title, --author, --cover and --work-dir are
-    single-book options.
+     Batch mode converts each input sequentially.  Without --output-dir, each
+     selected output is written beside its source; with --output-dir, outputs
+     are written there.  --output, --title, --author, --cover and --work-dir are
+     single-book options.
 
-    Each stage prints a progress line with its duration; --quiet
-    suppresses those lines.
+     Each stage prints a progress line with its duration; --quiet
+     suppresses those lines.
 
-    Examples:
-      ebook2pdf convert novel.epub
-      ebook2pdf convert a.epub b.epub c.mobi -O out/
-      ebook2pdf convert ./books/*.epub -O out/ --fail-fast
-      ebook2pdf convert book.epub -o book.pdf --style oreilly
-      ebook2pdf convert book.epub --format docx -o book.docx
-      ebook2pdf convert book.epub --format docx -o book.docx
-   ebook2pdf convert book.epub --format latex -o book.tex
-      ebook2pdf convert book.epub --attachments --keep-work
+     Examples:
+       ebook2pdf convert novel.epub
+       ebook2pdf convert a.epub b.epub c.mobi -O out/
+       ebook2pdf convert ./books/*.epub -O out/ --fail-fast
+       ebook2pdf convert book.epub -o book.pdf --style oreilly
+       ebook2pdf convert book.epub --format docx -o book.docx
+       ebook2pdf convert book.epub --format docx -o book.docx
+    ebook2pdf convert book.epub --format latex -o book.tex
+       ebook2pdf convert book.epub --attachments --keep-work
     """
     _run_conversion(
         sources,
@@ -446,6 +474,26 @@ def fetch_command(
         False,
         "--llm/--no-llm",
         help="Use an available model to repair suspicious titles (PDF format).",
+    ),
+    llm_api_url: str = typer.Option(
+        "",
+        "--llm-api-url",
+        help="LLM API endpoint URL (env: EBOOK2PDF_API_URL).",
+    ),
+    llm_api_key: str = typer.Option(
+        "",
+        "--llm-api-key",
+        help="LLM API bearer key (env: EBOOK2PDF_API_KEY).",
+    ),
+    llm_model: str = typer.Option(
+        "",
+        "--llm-model",
+        help="LLM model name (env: EBOOK2PDF_API_MODEL).",
+    ),
+    ollama_url: str = typer.Option(
+        "",
+        "--ollama-url",
+        help="Ollama base URL (env: EBOOK2PDF_OLLAMA_URL).",
     ),
     ignore_robots: bool = typer.Option(
         False, "--ignore-robots", help="Do not consult robots.txt (use with care)."

@@ -23,7 +23,7 @@ from typing import Any
 import httpx
 from bs4 import BeautifulSoup
 
-from .config import LLMSettings
+from .config import DEFAULT_SERVERS, LLMServer, LLMSettings, load_llm_settings
 from .errors import Ebook2PDFError
 from .model import Book
 
@@ -98,11 +98,24 @@ def _probe_models(base_url: str, key: str) -> list[str] | None:
         return None
 
 
-def _candidates(settings: LLMSettings) -> list[tuple[str, str]]:
-    return [
-        *LOCAL_LLM_SERVERS,
-        ("ollama", settings.ollama_url.rstrip("/") + "/v1"),
-    ]
+def _candidates(settings: LLMSettings) -> list[LLMServer]:
+    """Return the server probe list: explicit servers, then defaults.
+
+    When ``ollama_url`` is customized, it replaces the default ollama
+    entry so the custom host/port is probed.
+    """
+    if settings.servers:
+        return settings.servers
+    servers = [LLMServer(s.name, s.url, s.model) for s in DEFAULT_SERVERS]
+    if settings.ollama_url != "http://127.0.0.1:11434":
+        for i, srv in enumerate(servers):
+            if srv.name == "ollama":
+                url = settings.ollama_url
+                if not url.endswith("/v1"):
+                    url = url + "/v1"
+                servers[i] = LLMServer("ollama", url, "")
+                break
+    return servers
 
 
 def resolve(settings: LLMSettings) -> ResolvedLLM | None:
@@ -123,32 +136,26 @@ def resolve(settings: LLMSettings) -> ResolvedLLM | None:
                 "endpoint override; model auto-detected",
             )
         return None
-    for provider, base in _candidates(settings):
+
+    for server in _candidates(settings):
+        base = server.url.rstrip("/")
         models = _probe_models(base, settings.api_key)
         if models is None:
             continue
-        if settings.model:
-            return ResolvedLLM(
-                provider,
-                base,
-                settings.model,
-                settings.api_key,
-                f"local {provider} server; model from environment",
-            )
-        if models:
-            return ResolvedLLM(
-                provider,
-                base,
-                models[0],
-                settings.api_key,
-                f"local {provider} server; model auto-detected",
-            )
+        # Use explicit model if set, else server's default model, else first served model.
+        chosen_model = settings.model or server.model or models[0]
+        detail = (
+            f"local {server.name} server; model from config"
+            if settings.model or server.model
+            else f"local {server.name} server; model auto-detected"
+        )
+        return ResolvedLLM(server.name, base, chosen_model, settings.api_key, detail)
     return None
 
 
 class LLMClient:
     def __init__(self, settings: LLMSettings | None = None) -> None:
-        self.settings = settings or LLMSettings.from_env()
+        self.settings = settings or load_llm_settings()
         self._resolved: ResolvedLLM | None = None
         self._resolution_done = False
 
@@ -178,13 +185,13 @@ class LLMClient:
                 False,
                 "override endpoint unreachable",
             )
-        probed = ", ".join(f"{name} {url}" for name, url in _candidates(settings))
+        probed = ", ".join(f"{s.name} {s.url}" for s in _candidates(settings))
         return LLMStatus("none", "", "", False, f"no reachable local LLM server (probed {probed})")
 
     def _endpoint(self) -> tuple[str, dict[str, str], str, str]:
         resolved = self._resolve()
         if resolved is None:
-            probed = "; ".join(f"{name} {url}" for name, url in _candidates(self.settings))
+            probed = "; ".join(f"{s.name} {s.url}" for s in _candidates(self.settings))
             raise Ebook2PDFError(
                 f"No reachable LLM server (probed {probed}). Start one of "
                 "them, or set EBOOK2PDF_API_URL (plus EBOOK2PDF_API_MODEL "
